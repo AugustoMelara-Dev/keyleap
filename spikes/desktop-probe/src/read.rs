@@ -180,7 +180,7 @@ pub fn open(command: &mut Command, class: &str) -> Any<(HWND, KillOnDrop)> {
     // SAFETY: handles only.
     unsafe {
         let _ = ShowWindow(window, SW_RESTORE);
-        SetWindowPos(window, Some(HWND_TOP), 0, 0, 1024, 720, SWP_SHOWWINDOW)?;
+        SetWindowPos(window, Some(HWND_TOP), 0, 0, 1440, 900, SWP_SHOWWINDOW)?;
         let _ = SetForegroundWindow(window);
     }
     std::thread::sleep(Duration::from_secs(2));
@@ -306,6 +306,25 @@ unsafe fn tally(element: &IUIAutomationElement, count: &mut (i32, i32)) -> Resul
 }
 
 /// # Safety
+/// As `walk`.
+unsafe fn collect(element: &IUIAutomationElement, rects: &mut Vec<[i32; 5]>) -> Result<()> {
+    // SAFETY: as documented above.
+    unsafe {
+        if let (Ok(r), Ok(kind)) = (element.CachedBoundingRectangle(), element.CachedControlType())
+            && CLICKABLE.contains(&kind)
+        {
+            rects.push([kind.0, r.left, r.top, r.right, r.bottom]);
+        }
+        if let Ok(children) = element.GetCachedChildren() {
+            for i in 0..children.Length()? {
+                collect(&children.GetElement(i)?, rects)?;
+            }
+        }
+        Ok(())
+    }
+}
+
+/// # Safety
 /// As `tally`; the element must hold a cached subtree.
 unsafe fn walk(element: &IUIAutomationElement, count: &mut (i32, i32)) -> Result<()> {
     // SAFETY: as documented above.
@@ -326,6 +345,7 @@ fn measure(app: &mut App, out: &std::path::Path) -> Any<()> {
     let name = app.name;
     let raw = window.0 as isize;
     println!("\n== {name}");
+    let rects_file = out.join(format!("rects-{name}.json"));
     on_uia_thread(move |uia| {
         // SAFETY: this closure runs on the COM-initialised UI Automation thread
         // and nothing it creates leaves it.
@@ -522,6 +542,12 @@ fn measure(app: &mut App, out: &std::path::Path) -> Any<()> {
                     counts[i]
                 );
             }
+
+            // Rectangles only, for the design work: labels over real elements.
+            let top = uia.ElementFromHandle(window)?.BuildUpdatedCache(&requests[7])?;
+            let mut rects = Vec::new();
+            collect(&top, &mut rects)?;
+            let _ = std::fs::write(rects_file, format!("{rects:?}"));
 
             // The safety check before a click: what is under this point now?
             let root = uia.ElementFromHandle(window)?;

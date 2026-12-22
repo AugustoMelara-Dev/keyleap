@@ -265,13 +265,23 @@ struct World {
     drawn: bool,
     escape: bool,
     pending: Vec<Turn>,
+    /// The only reading or click whose answer may still matter.
+    current: Option<Turn>,
     shown: Vec<(String, TargetId)>,
     typed: String,
+}
+
+impl World {
+    fn wait_for(&mut self, turn: Turn) {
+        self.pending.push(turn);
+        self.current = Some(turn);
+    }
 }
 
 fn event_from(kind: u8, a: u32, b: u32, s: &Session, world: &World) -> Event {
     let turn = match (a % 5, world.pending.last()) {
         (0, _) => Turn(a % 40),
+        (1, _) if !world.pending.is_empty() => world.pending[b as usize % world.pending.len()],
         (_, Some(&turn)) => turn,
         _ => s.turn,
     };
@@ -368,7 +378,20 @@ proptest! {
                 _ => None,
             };
             let from_key = matches!(event, Event::Key(_));
-            for effect in s.handle(now, event) {
+            let answers = match event {
+                Event::Found { turn, .. }
+                | Event::ReadFailed { turn, .. }
+                | Event::Clicked { turn }
+                | Event::ClickRefused { turn, .. } => Some(turn),
+                _ => None,
+            };
+            let before = labels(&s);
+            let effects = s.handle(now, event);
+            if answers.is_some_and(|turn| world.current != Some(turn)) {
+                prop_assert!(effects.is_empty(), "a late answer did something");
+                prop_assert_eq!(&before, &labels(&s));
+            }
+            for effect in effects {
                 match effect {
                     Effect::Capture(on) => {
                         prop_assert_ne!(world.captured, on, "capture asked twice");
@@ -380,9 +403,9 @@ proptest! {
                     }
                     Effect::Clear => world.drawn = false,
                     Effect::WatchEscape(on) => world.escape = on,
-                    Effect::Read { turn, .. } => world.pending.push(turn),
+                    Effect::Read { turn, .. } => world.wait_for(turn),
                     Effect::Click { turn, target, .. } => {
-                        world.pending.push(turn);
+                        world.wait_for(turn);
                         prop_assert!(from_key, "a click nobody asked for");
                         if searching {
                             prop_assert_eq!(Some(target), selected);
@@ -392,8 +415,9 @@ proptest! {
                             prop_assert_eq!(Some(target), owner, "clicked something else");
                         }
                     }
-                    Effect::ClickAt { turn, .. } => world.pending.push(turn),
-                    Effect::Abandon | Effect::Scroll { .. } | Effect::Tell(_) => {}
+                    Effect::ClickAt { turn, .. } => world.wait_for(turn),
+                    Effect::Abandon => world.current = None,
+                    Effect::Scroll { .. } | Effect::Tell(_) => {}
                 }
             }
             prop_assert_eq!(world.captured, s.is_showing());

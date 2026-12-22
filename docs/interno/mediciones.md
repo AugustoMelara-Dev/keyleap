@@ -2,7 +2,7 @@
 
 [EJECUTADO] en `windows-latest` (Windows Server 2025, sin GPU, 1920×1080). Los tiempos de un runner sirven para comparar; el número que se publica se mide también en la laptop de Augusto.
 
-Corridas: [dibujo](https://github.com/AugustoMelara-Dev/keyleap/actions/runs/51188125110) y [lectura, clic y menús](https://github.com/AugustoMelara-Dev/keyleap/actions/runs/51189437526).
+Corridas: [VS Code, Firefox y Explorador con ventana de 1024×720](https://github.com/AugustoMelara-Dev/keyleap/actions/runs/51190351630), [dibujo](https://github.com/AugustoMelara-Dev/keyleap/actions/runs/51188125110) y [lectura, clic y menús](https://github.com/AugustoMelara-Dev/keyleap/actions/runs/51189437526).
 
 ## Leer la ventana, en caliente
 
@@ -13,6 +13,17 @@ Página de prueba con 2744 elementos, 210 visibles. Carpeta `System32` en el Exp
 | Todo lo que se puede tocar, uno por uno | 665 / 684 ms | — | 98 / 99 ms |
 | Solo lo visible, uno por uno | 114 / 127 ms | 138 / 142 ms | 97 / 99 ms |
 | **Árbol visible en un solo viaje** | **55 / 60 ms** | **67 / 69 ms** | **71 / 72 ms** |
+
+Las otras dos, con la misma petición (árbol visible en un solo viaje, seis propiedades y referencia):
+
+| | p50 / p95 | Elementos leídos / tocables |
+|---|---|---|
+| VS Code | 41 / 44 ms | 494 / 84 |
+| Firefox | 45 / 54 ms | 334 / 209 |
+
+Firefox tarda entre 2 y 3 s la primera vez con la página de 2744 elementos. VS Code responde con su ventana completa entre 0.5 y 1.1 s después de la primera pregunta, y mientras arranca cambia su raíz: hay que pedirla de nuevo en cada lectura.
+
+**Condición de salida de la ola 1:** pedía que al menos una de Explorador, Edge o VS Code bajara de 200 ms en caliente. Bajaron las tres, y las tres leen en menos de 100 ms.
 
 **Decisión:** `BuildUpdatedCache` sobre la raíz, con `TreeScope_Subtree`, filtro `IsOffscreen = false`, seis propiedades y referencia completa. El tipo se filtra de nuestro lado: preguntar por 15 tipos cuesta hasta 15 consultas por elemento. Pedir seis propiedades en vez de dos cuesta menos de 3 ms.
 
@@ -37,3 +48,5 @@ Página de prueba con 2744 elementos, 210 visibles. Carpeta `System32` en el Exp
 ## Comprobar antes del clic
 
 Preguntar qué hay debajo de un punto cuesta de 1.3 a 2.4 ms, y releer un rectángulo 0.2 ms: se puede hacer siempre.
+
+La comprobación contra el elemento leído coincide (el mismo o uno de adentro) en 38 de 43 casos en Edge, 39 de 43 en VS Code, 40 de 42 en Firefox y 49 de 50 en el Explorador. Los que no coinciden son los tres botones de la ventana, que contesta el marco y no la app, y enlaces tapados por el borde o por otra cosa. Para los del marco hace falta comparar también tipo y rectángulo; para los tapados, no hacer clic es lo correcto.

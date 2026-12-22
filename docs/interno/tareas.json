@@ -4,6 +4,7 @@
   {"id": "0.3", "ola": 0, "que": "Investigación de competidores y Windows", "archivos": ["docs/interno/investigacion.md"], "comando": "workflow wave0-research", "estado": "hecha"},
   {"id": "0.4", "ola": 0, "que": "Diez nombres comprobados", "archivos": ["docs/interno/ESTADO.md"], "comando": "workflow wave0-research", "estado": "hecha"},
   {"id": "1.1", "ola": 1, "que": "Tiempos de lectura en Explorador, Edge, Chrome, Firefox y VS Code", "archivos": ["spikes/desktop-probe/src/read.rs"], "comando": "desktop-probe evidence read", "estado": "en curso"},
-  {"id": "1.2", "ola": 1, "que": "Dibujo: ventana por capas contra DirectComposition", "archivos": ["spikes/desktop-probe/src/draw.rs"], "comando": "desktop-probe evidence draw", "estado": "en curso"},
-  {"id": "1.3", "ola": 1, "que": "Clic por patrón contra entrada simulada; menús abiertos", "archivos": ["spikes/desktop-probe/src/act.rs"], "comando": "desktop-probe evidence act", "estado": "en curso"}
+  {"id": "1.2", "ola": 1, "que": "Dibujo: ventana por capas contra DirectComposition", "archivos": ["spikes/desktop-probe/src/draw.rs"], "comando": "desktop-probe evidence draw", "estado": "hecha"},
+  {"id": "1.3", "ola": 1, "que": "Clic por patrón contra entrada simulada; menús abiertos", "archivos": ["spikes/desktop-probe/src/act.rs"], "comando": "desktop-probe evidence act", "estado": "hecha"},
+  {"id": "2.1", "ola": 2, "que": "Núcleo completo con sus propiedades", "archivos": ["crates/core"], "comando": "PROPERTY_CASES=100000 cargo test --release -p keyleap-core", "estado": "en curso"}
 ]

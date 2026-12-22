@@ -1,0 +1,217 @@
+//! The words the session and the outside world share.
+
+use crate::geometry::{Point, Rect};
+use crate::keys::{Key, Modifiers};
+use crate::target::{Target, TargetId};
+
+/// Longest wait for an app to answer before showing what there is, or nothing.
+pub const READ_LIMIT_MS: u64 = 3000;
+/// Longest time a click may take. Later than this, the person has moved on.
+pub const CLICK_LIMIT_MS: u64 = 700;
+
+#[derive(Debug, Clone, Copy, PartialEq, Eq)]
+pub enum Scope {
+    ActiveWindow,
+    Everything,
+}
+
+/// The shortcuts.
+#[derive(Debug, Clone, Copy, PartialEq, Eq)]
+pub enum Activation {
+    Labels(Scope),
+    Search,
+    Grid,
+    Scroll,
+}
+
+#[derive(Debug, Clone, Copy, PartialEq, Eq)]
+pub enum Click {
+    Left,
+    Right,
+    Double,
+    Middle,
+    MoveOnly,
+}
+
+impl Click {
+    /// Held while typing the last letter.
+    pub fn from_modifiers(m: Modifiers) -> Self {
+        match (m.shift, m.ctrl, m.alt) {
+            (true, true, _) => Click::MoveOnly,
+            (true, false, _) => Click::Right,
+            (false, true, _) => Click::Middle,
+            (false, false, true) => Click::Double,
+            (false, false, false) => Click::Left,
+        }
+    }
+}
+
+#[derive(Debug, Clone, Copy, PartialEq, Eq)]
+pub enum Purpose {
+    Click,
+    Scroll,
+}
+
+/// Which reading or click an answer belongs to. Old answers are ignored.
+#[derive(Debug, Clone, Copy, PartialEq, Eq, Default, PartialOrd, Ord)]
+pub struct Turn(pub u32);
+
+/// Why a click did not happen.
+#[derive(Debug, Clone, Copy, PartialEq, Eq)]
+pub enum Refusal {
+    Moved,
+    Gone,
+    Covered,
+    /// The window belongs to a program running as administrator.
+    Elevated,
+    TimedOut,
+}
+
+/// Short messages for the person. The app words them in their language.
+#[derive(Debug, Clone, Copy, PartialEq, Eq)]
+pub enum Notice {
+    NothingFound,
+    AppNotAnswering,
+    Refused(Refusal),
+    KeyboardUnavailable,
+}
+
+#[derive(Debug, Clone, PartialEq, Eq)]
+pub enum Event {
+    Activate {
+        what: Activation,
+        screen: Rect,
+    },
+    Found {
+        turn: Turn,
+        targets: Vec<Target>,
+        last: bool,
+    },
+    ReadFailed {
+        turn: Turn,
+        why: Refusal,
+    },
+    Key(Key),
+    /// The window in front changed, moved or closed, or the displays did.
+    ScreenChanged,
+    Clicked {
+        turn: Turn,
+    },
+    ClickRefused {
+        turn: Turn,
+        why: Refusal,
+    },
+    /// The keyboard hook could not be installed or was lost.
+    CaptureLost,
+    Tick,
+    Stop,
+}
+
+#[derive(Debug, Clone, Copy, PartialEq, Eq)]
+pub enum Direction {
+    Up,
+    Down,
+    Left,
+    Right,
+}
+
+#[derive(Debug, Clone, Copy, PartialEq, Eq)]
+pub enum Amount {
+    Line,
+    HalfPage,
+    ToEnd,
+}
+
+#[derive(Debug, Clone, PartialEq, Eq)]
+pub enum Effect {
+    Read {
+        turn: Turn,
+        scope: Scope,
+        purpose: Purpose,
+    },
+    /// Forget the reading or click in progress.
+    Abandon,
+    /// Let `Esc` cancel while there is nothing on screen yet.
+    WatchEscape(bool),
+    Capture(bool),
+    /// Look at what `Session::view` returns now.
+    Draw,
+    Clear,
+    Click {
+        turn: Turn,
+        target: TargetId,
+        how: Click,
+    },
+    /// From the grid: a place, not an element.
+    ClickAt {
+        turn: Turn,
+        point: Point,
+        how: Click,
+    },
+    Scroll {
+        target: TargetId,
+        direction: Direction,
+        amount: Amount,
+    },
+    Tell(Notice),
+}
+
+#[derive(Debug, Clone, PartialEq, Eq)]
+pub struct Entry {
+    pub target: Target,
+    pub label: String,
+    pub place: Rect,
+}
+
+#[derive(Debug, Clone, PartialEq, Eq)]
+pub struct Query {
+    pub text: String,
+    /// Indices into the entries, best first.
+    pub matches: Vec<usize>,
+    pub selected: usize,
+}
+
+/// What is on screen, for whoever draws it.
+#[derive(Debug, Clone, PartialEq, Eq)]
+pub enum View<'a> {
+    Nothing,
+    Labels {
+        entries: &'a [Entry],
+        typed: &'a str,
+        keep_going: bool,
+    },
+    Search {
+        entries: &'a [Entry],
+        query: &'a Query,
+    },
+    Grid(GridView<'a>),
+    Scroll {
+        area: Rect,
+    },
+}
+
+#[derive(Debug, Clone, PartialEq, Eq)]
+pub struct GridView<'a> {
+    pub area: Rect,
+    pub cells: &'a [crate::grid::Cell],
+    pub typed: &'a str,
+}
+
+/// How labels look, as far as deciding goes.
+#[derive(Debug, Clone, PartialEq, Eq)]
+pub struct Settings {
+    pub alphabet: String,
+    /// Label height in pixels and width per letter, at the scale in use.
+    pub label_height: i32,
+    pub label_padding: i32,
+    pub letter_width: i32,
+}
+
+impl Settings {
+    pub(super) fn label_size(&self, letters: usize) -> (i32, i32) {
+        (
+            self.label_padding * 2 + self.letter_width * letters as i32,
+            self.label_height,
+        )
+    }
+}

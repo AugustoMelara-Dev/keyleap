@@ -1,0 +1,418 @@
+use super::*;
+use crate::geometry::Rect;
+use crate::keys::{Code, Key, Modifiers};
+use crate::labels::DEFAULT_ALPHABET;
+use crate::target::ForeignText;
+use proptest::prelude::*;
+
+const SCREEN: Rect = Rect::new(0, 0, 1920, 1080);
+
+fn session() -> Session {
+    let settings = Settings {
+        alphabet: DEFAULT_ALPHABET.to_owned(),
+        label_height: 20,
+        label_padding: 5,
+        letter_width: 9,
+    };
+    Session::new(settings, vec![SCREEN])
+}
+
+fn targets(from: u32, count: u32) -> Vec<Target> {
+    (from..from + count)
+        .map(|i| Target {
+            id: TargetId(i),
+            rect: Rect::sized(60 + (i % 12) as i32 * 150, 40 + (i / 12) as i32 * 34, 90, 24),
+            name: ForeignText::new(format!("Botón {i}")),
+        })
+        .collect()
+}
+
+const LABELS: Activation = Activation::Labels(Scope::ActiveWindow);
+
+/// Opens labels over `count` elements.
+fn open(count: u32) -> Session {
+    let mut s = session();
+    s.handle(
+        0,
+        Event::Activate {
+            what: LABELS,
+            screen: SCREEN,
+        },
+    );
+    let turn = s.turn;
+    s.handle(
+        50,
+        Event::Found {
+            turn,
+            targets: targets(0, count),
+            last: true,
+        },
+    );
+    s
+}
+
+fn labels(s: &Session) -> Vec<(String, TargetId)> {
+    match s.view() {
+        View::Labels { entries, .. } | View::Search { entries, .. } => {
+            entries.iter().map(|e| (e.label.clone(), e.target.id)).collect()
+        }
+        _ => Vec::new(),
+    }
+}
+
+fn press(s: &mut Session, letter: char) -> Vec<Effect> {
+    s.handle(100, Event::Key(Key::letter(letter)))
+}
+
+#[test]
+fn typing_a_label_clicks_its_element_and_frees_the_keyboard_first() {
+    let mut s = open(40);
+    let (label, id) = labels(&s)[30].clone();
+    let mut last = Vec::new();
+    for letter in label.chars() {
+        last = press(&mut s, letter);
+    }
+    assert_eq!(
+        last,
+        [
+            Effect::Capture(false),
+            Effect::Clear,
+            Effect::WatchEscape(true),
+            Effect::Click {
+                turn: s.turn,
+                target: id,
+                how: Click::Left
+            },
+        ]
+    );
+    let turn = s.turn;
+    assert!(
+        s.handle(120, Event::Clicked { turn })
+            .contains(&Effect::WatchEscape(false))
+    );
+    assert!(s.is_idle());
+}
+
+#[test]
+fn shift_on_the_last_letter_is_a_right_click() {
+    let mut s = open(3);
+    let shift = Modifiers {
+        shift: true,
+        ..Default::default()
+    };
+    let effects = s.handle(100, Event::Key(Key::letter('s').with(shift)));
+    assert!(matches!(
+        effects.last(),
+        Some(Effect::Click {
+            how: Click::Right,
+            ..
+        })
+    ));
+}
+
+#[test]
+fn a_letter_that_leads_nowhere_changes_nothing() {
+    let mut s = open(3);
+    assert!(press(&mut s, 'z').is_empty());
+    assert!(matches!(s.view(), View::Labels { typed: "", .. }));
+}
+
+#[test]
+fn a_late_batch_does_not_rename_what_is_on_screen() {
+    let mut s = session();
+    s.handle(
+        0,
+        Event::Activate {
+            what: LABELS,
+            screen: SCREEN,
+        },
+    );
+    let turn = s.turn;
+    s.handle(
+        30,
+        Event::Found {
+            turn,
+            targets: targets(0, 15),
+            last: false,
+        },
+    );
+    let before = labels(&s);
+    s.handle(
+        900,
+        Event::Found {
+            turn,
+            targets: targets(0, 200),
+            last: true,
+        },
+    );
+    let after = labels(&s);
+    assert_eq!(after.len(), 200);
+    assert_eq!(after[..15], before[..]);
+}
+
+#[test]
+fn a_silent_app_is_given_up_on() {
+    let mut s = session();
+    s.handle(
+        0,
+        Event::Activate {
+            what: LABELS,
+            screen: SCREEN,
+        },
+    );
+    assert_eq!(s.deadline(), Some(READ_LIMIT_MS));
+    let effects = s.handle(READ_LIMIT_MS, Event::Tick);
+    assert!(effects.contains(&Effect::Tell(Notice::AppNotAnswering)));
+    assert!(s.is_idle());
+}
+
+#[test]
+fn a_refused_click_says_why() {
+    let mut s = open(3);
+    press(&mut s, 's');
+    let turn = s.turn;
+    let effects = s.handle(
+        110,
+        Event::ClickRefused {
+            turn,
+            why: Refusal::Covered,
+        },
+    );
+    assert!(effects.contains(&Effect::Tell(Notice::Refused(Refusal::Covered))));
+}
+
+#[test]
+fn keep_going_reads_again_after_each_click() {
+    let mut s = open(3);
+    s.handle(90, Event::Key(Key::of(Code::Tab)));
+    press(&mut s, 's');
+    let turn = s.turn;
+    let effects = s.handle(110, Event::Clicked { turn });
+    assert!(matches!(effects[..], [Effect::Read { .. }]));
+    let turn = s.turn;
+    s.handle(
+        150,
+        Event::Found {
+            turn,
+            targets: targets(0, 3),
+            last: true,
+        },
+    );
+    assert!(matches!(s.view(), View::Labels { keep_going: true, .. }));
+}
+
+#[test]
+fn searching_by_name_clicks_the_selected_match() {
+    let mut s = open(30);
+    s.handle(60, Event::Key(Key::of(Code::Space)));
+    for c in "boton 2".chars() {
+        s.handle(
+            70,
+            Event::Key(Key {
+                text: Some(c),
+                ..Key::of(Code::Other)
+            }),
+        );
+    }
+    let View::Search { query, .. } = s.view() else {
+        panic!("not searching")
+    };
+    assert_eq!(query.matches.len(), 12);
+    s.handle(80, Event::Key(Key::of(Code::Down)));
+    let effects = s.handle(90, Event::Key(Key::of(Code::Enter)));
+    assert!(matches!(
+        effects.last(),
+        Some(Effect::Click {
+            target: TargetId(20),
+            ..
+        })
+    ));
+}
+
+#[test]
+fn a_single_panel_scrolls_without_asking_which() {
+    let mut s = session();
+    s.handle(
+        0,
+        Event::Activate {
+            what: Activation::Scroll,
+            screen: SCREEN,
+        },
+    );
+    let turn = s.turn;
+    s.handle(
+        20,
+        Event::Found {
+            turn,
+            targets: targets(7, 1),
+            last: true,
+        },
+    );
+    let mut held = Key::letter('j');
+    held.repeat = true;
+    let expected = Effect::Scroll {
+        target: TargetId(7),
+        direction: Direction::Down,
+        amount: Amount::Line,
+    };
+    assert_eq!(s.handle(30, Event::Key(held)), [expected]);
+}
+
+/// The outside world, tracking what the effects leave in place.
+#[derive(Default)]
+struct World {
+    captured: bool,
+    drawn: bool,
+    escape: bool,
+    pending: Vec<Turn>,
+    shown: Vec<(String, TargetId)>,
+    typed: String,
+}
+
+fn event_from(kind: u8, a: u32, b: u32, s: &Session, world: &World) -> Event {
+    let turn = match (a % 5, world.pending.last()) {
+        (0, _) => Turn(a % 40),
+        (_, Some(&turn)) => turn,
+        _ => s.turn,
+    };
+    let code = [
+        Code::Escape,
+        Code::Enter,
+        Code::Backspace,
+        Code::Tab,
+        Code::Space,
+        Code::Up,
+        Code::Down,
+        Code::PageDown,
+        Code::Other,
+    ];
+    let modifiers = Modifiers {
+        shift: b & 1 == 1,
+        ctrl: b & 2 == 2,
+        alt: b & 4 == 4,
+    };
+    match kind {
+        0..=2 => {
+            let what = [
+                LABELS,
+                Activation::Labels(Scope::Everything),
+                Activation::Search,
+                Activation::Grid,
+                Activation::Scroll,
+            ];
+            Event::Activate {
+                what: what[a as usize % what.len()],
+                screen: SCREEN,
+            }
+        }
+        3..=8 => Event::Found {
+            turn,
+            targets: targets(b % 30, a % 60),
+            last: !b.is_multiple_of(3),
+        },
+        9 => Event::ReadFailed {
+            turn,
+            why: Refusal::Elevated,
+        },
+        10..=12 => Event::Clicked { turn },
+        13 => Event::ClickRefused {
+            turn,
+            why: Refusal::Moved,
+        },
+        14 => Event::ScreenChanged,
+        15 => Event::CaptureLost,
+        16 | 17 => Event::Tick,
+        18 => Event::Stop,
+        19..=21 => Event::Key(Key {
+            text: b.is_multiple_of(2).then_some('b'),
+            ..Key::of(code[a as usize % code.len()]).with(modifiers)
+        }),
+        22..=24 => {
+            // Aim at a label that exists, so sequences get as far as a click.
+            let wanted = world.shown.get(a as usize % world.shown.len().max(1));
+            let next = wanted.and_then(|(label, _)| label.chars().nth(world.typed.chars().count()));
+            Event::Key(Key::letter(next.unwrap_or('s')).with(modifiers))
+        }
+        _ => {
+            let letters: Vec<char> = DEFAULT_ALPHABET.chars().collect();
+            Event::Key(Key::letter(letters[a as usize % letters.len()]).with(modifiers))
+        }
+    }
+}
+
+proptest! {
+    #![proptest_config(ProptestConfig { cases: crate::test_cases(), ..Default::default() })]
+
+    /// Properties 1, 3, 4, 5, 6 and 8 over random sequences, late answers,
+    /// failures and timeouts included.
+    #[test]
+    fn whatever_happens_the_rules_hold(
+        steps in prop::collection::vec((0u8..30, any::<u32>(), any::<u32>(), 0u64..900), 1..60)
+    ) {
+        let mut s = session();
+        let mut world = World::default();
+        let mut now = 0;
+        for (kind, a, b, wait) in steps {
+            now += wait;
+            let event = event_from(kind, a, b, &s, &world);
+            let searching = matches!(s.view(), View::Search { .. });
+            let selected = match s.view() {
+                View::Search { entries, query } => {
+                    query.matches.get(query.selected).map(|&i| entries[i].target.id)
+                }
+                _ => None,
+            };
+            let escape = matches!(event, Event::Key(Key { code: Code::Escape, .. }));
+            let letter = match event {
+                Event::Key(Key { code: Code::Letter(l), .. }) => Some(l),
+                _ => None,
+            };
+            let from_key = matches!(event, Event::Key(_));
+            for effect in s.handle(now, event) {
+                match effect {
+                    Effect::Capture(on) => {
+                        prop_assert_ne!(world.captured, on, "capture asked twice");
+                        world.captured = on;
+                    }
+                    Effect::Draw => {
+                        prop_assert!(world.captured, "labels visible while keys leak below");
+                        world.drawn = true;
+                    }
+                    Effect::Clear => world.drawn = false,
+                    Effect::WatchEscape(on) => world.escape = on,
+                    Effect::Read { turn, .. } => world.pending.push(turn),
+                    Effect::Click { turn, target, .. } => {
+                        world.pending.push(turn);
+                        prop_assert!(from_key, "a click nobody asked for");
+                        if searching {
+                            prop_assert_eq!(Some(target), selected);
+                        } else {
+                            let label = format!("{}{}", world.typed, letter.unwrap());
+                            let owner = world.shown.iter().find(|(l, _)| *l == label).map(|(_, id)| *id);
+                            prop_assert_eq!(Some(target), owner, "clicked something else");
+                        }
+                    }
+                    Effect::ClickAt { turn, .. } => world.pending.push(turn),
+                    Effect::Abandon | Effect::Scroll { .. } | Effect::Tell(_) => {}
+                }
+            }
+            prop_assert_eq!(world.captured, s.is_showing());
+            prop_assert_eq!(world.drawn, s.is_showing());
+            prop_assert_eq!(world.captured, !matches!(s.view(), View::Nothing));
+            prop_assert_eq!(world.escape, s.deadline().is_some(), "Esc would not cancel");
+            if escape {
+                prop_assert!(s.is_idle(), "Esc did not cancel");
+            }
+            world.shown = labels(&s);
+            world.typed = match s.view() {
+                View::Labels { typed, .. } => typed.to_owned(),
+                _ => String::new(),
+            };
+        }
+        // Left alone, it always lets go.
+        if let Some(deadline) = s.deadline() {
+            s.handle(deadline, Event::Tick);
+            prop_assert!(s.is_idle());
+        }
+    }
+}

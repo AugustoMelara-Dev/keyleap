@@ -95,6 +95,10 @@ fn apps() -> Vec<App> {
         .arg(temp.join("probe-firefox"))
         .arg(&page);
     let _ = std::fs::create_dir_all(temp.join("probe-firefox"));
+    let _ = std::fs::write(
+        temp.join("probe-firefox").join("user.js"),
+        "user_pref(\"termsofuse.bypassNotification\", true);\nuser_pref(\"browser.aboutwelcome.enabled\", false);\nuser_pref(\"datareporting.policy.dataSubmissionPolicyBypassNotification\", true);\nuser_pref(\"browser.shell.checkDefaultBrowser\", false);\n",
+    );
     list.push(App {
         name: "firefox",
         command: firefox,
@@ -340,14 +344,18 @@ fn measure(app: &mut App, out: &std::path::Path) -> Any<()> {
 
             // Cold: the first questions this app has ever been asked.
             let started = Instant::now();
-            let root = uia.ElementFromHandle(window)?;
+            uia.ElementFromHandle(window)?;
             println!("  cold: root in {:.1} ms", ms(started));
             let mut last = (-1, -1);
             let mut stable = 0;
             while started.elapsed() < Duration::from_secs(8) && stable < 10 {
                 let one = Instant::now();
-                let now = match root.FindAllBuildCache(TreeScope_Descendants, &clickable, &light) {
-                    Ok(found) => count_visible(&found)?,
+                let answer = uia
+                    .ElementFromHandle(window)
+                    .and_then(|root| root.FindAllBuildCache(TreeScope_Descendants, &clickable, &light))
+                    .and_then(|found| count_visible(&found));
+                let now = match answer {
+                    Ok(count) => count,
                     Err(error) => {
                         println!("  cold: query failed at {:.0} ms: {error}", ms(started));
                         (-1, -1)
@@ -474,23 +482,38 @@ fn measure(app: &mut App, out: &std::path::Path) -> Any<()> {
                 for (i, (_, find, ..)) in rows.iter().enumerate() {
                     let one = Instant::now();
                     let mut count = (0, 0);
-                    if let Some(condition) = find {
-                        let found =
-                            root.FindAllBuildCache(TreeScope_Descendants, *condition, &requests[i])?;
-                        remote[i].push(ms(one));
-                        for k in 0..found.Length()? {
-                            tally(&found.GetElement(k)?, &mut count)?;
+                    let mut read = || -> Result<f64> {
+                        let root = uia.ElementFromHandle(window)?;
+                        if let Some(condition) = find {
+                            let found =
+                                root.FindAllBuildCache(TreeScope_Descendants, *condition, &requests[i])?;
+                            let waited = ms(one);
+                            for k in 0..found.Length()? {
+                                tally(&found.GetElement(k)?, &mut count)?;
+                            }
+                            Ok(waited)
+                        } else {
+                            let top = root.BuildUpdatedCache(&requests[i])?;
+                            let waited = ms(one);
+                            walk(&top, &mut count)?;
+                            Ok(waited)
                         }
-                    } else {
-                        let top = root.BuildUpdatedCache(&requests[i])?;
-                        remote[i].push(ms(one));
-                        walk(&top, &mut count)?;
+                    };
+                    match read() {
+                        Ok(waited) => remote[i].push(waited),
+                        Err(error) => {
+                            println!("  {}: {error} after {:.0} ms", rows[i].0, ms(one));
+                            continue;
+                        }
                     }
                     times[i].push(ms(one));
                     counts[i] = count;
                 }
             }
             for (i, (label, ..)) in rows.iter().enumerate() {
+                if times[i].is_empty() {
+                    continue;
+                }
                 println!(
                     "  warm: {label:<38} p50 {:>6.1}  p95 {:>6.1}  (waiting for the app {:>6.1})  {:?}",
                     percentile(&mut times[i], 0.5),
@@ -501,6 +524,7 @@ fn measure(app: &mut App, out: &std::path::Path) -> Any<()> {
             }
 
             // The safety check before a click: what is under this point now?
+            let root = uia.ElementFromHandle(window)?;
             let found = root.FindAllBuildCache(TreeScope_Descendants, &clickable_on_screen, &full)?;
             let point_request = cache_request(uia, true)?;
             let (mut same, mut inside, mut other, mut failed) = (0, 0, 0, 0);
@@ -539,7 +563,19 @@ fn measure(app: &mut App, out: &std::path::Path) -> Any<()> {
                     }
                     parent = walker.GetParentElement(&p).ok();
                 }
-                if found_parent { inside += 1 } else { other += 1 }
+                if found_parent {
+                    inside += 1;
+                } else {
+                    other += 1;
+                    let h = hit.CachedBoundingRectangle()?;
+                    println!(
+                        "  mismatch: wanted type {} {:?}, hit type {} {:?}",
+                        element.CachedControlType()?.0,
+                        (r.left, r.top, r.right, r.bottom),
+                        hit.CachedControlType()?.0,
+                        (h.left, h.top, h.right, h.bottom)
+                    );
+                }
             }
             if !hits.is_empty() {
                 println!(

@@ -135,7 +135,7 @@ mod tests {
                     6 => capture.start(held.iter().copied()),
                     7 => capture.stop(now),
                     key => {
-                        let release = held.contains(&key) && wait % 3 != 0;
+                        let release = held.contains(&key) && !wait.is_multiple_of(3);
                         if release {
                             held.remove(&key);
                             let passed = capture.key_up(key) == Verdict::Pass;

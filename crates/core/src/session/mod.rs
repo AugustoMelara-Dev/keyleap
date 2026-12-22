@@ -1,0 +1,407 @@
+//! What happens between pressing the shortcut and the click.
+//!
+//! The session never blocks and never touches Windows: it takes events and the
+//! current time, and answers with effects. The one rule behind all of it: the
+//! click goes to the element that showed the label, or it does not happen.
+
+mod labels;
+mod types;
+
+pub use types::*;
+
+use crate::geometry::Rect;
+use crate::grid::Grid;
+use crate::keys::{Code, Key};
+use crate::labels::Labeler;
+use crate::layout::Layout;
+use crate::target::{Target, TargetId};
+use labels::{Labels, Outcome};
+
+enum State {
+    Idle,
+    Reading {
+        scope: Scope,
+        purpose: Purpose,
+        search: bool,
+        keep_going: bool,
+        until: u64,
+    },
+    Labels(Box<Labels>),
+    Grid {
+        grid: Grid,
+        typed: String,
+    },
+    Scroll {
+        target: TargetId,
+        area: Rect,
+    },
+    Clicking {
+        until: u64,
+        again: Option<Scope>,
+    },
+}
+
+pub struct Session {
+    settings: Settings,
+    screens: Vec<Rect>,
+    state: State,
+    turn: Turn,
+}
+
+impl Session {
+    /// `settings.alphabet` must be one that `Labeler::new` accepts.
+    pub fn new(settings: Settings, screens: Vec<Rect>) -> Self {
+        Session {
+            settings,
+            screens,
+            state: State::Idle,
+            turn: Turn(0),
+        }
+    }
+
+    pub fn configure(&mut self, settings: Settings, screens: Vec<Rect>) {
+        self.settings = settings;
+        self.screens = screens;
+    }
+
+    /// True when labels, grid or search are on screen: the only time the
+    /// keyboard may be captured.
+    pub fn is_showing(&self) -> bool {
+        matches!(
+            self.state,
+            State::Labels(_) | State::Grid { .. } | State::Scroll { .. }
+        )
+    }
+
+    pub fn is_idle(&self) -> bool {
+        matches!(self.state, State::Idle)
+    }
+
+    /// When `Tick` has to arrive, if nothing else does before.
+    pub fn deadline(&self) -> Option<u64> {
+        match self.state {
+            State::Reading { until, .. } | State::Clicking { until, .. } => Some(until),
+            _ => None,
+        }
+    }
+
+    pub fn view(&self) -> View<'_> {
+        match &self.state {
+            State::Idle | State::Reading { .. } | State::Clicking { .. } => View::Nothing,
+            State::Labels(l) => match &l.query {
+                Some(query) => View::Search {
+                    entries: &l.entries,
+                    query,
+                },
+                None => View::Labels {
+                    entries: &l.entries,
+                    typed: &l.typed,
+                    keep_going: l.keep_going,
+                },
+            },
+            State::Grid { grid, typed } => View::Grid(GridView {
+                area: grid.area(),
+                cells: grid.cells(),
+                typed,
+            }),
+            State::Scroll { area, .. } => View::Scroll { area: *area },
+        }
+    }
+
+    pub fn handle(&mut self, now: u64, event: Event) -> Vec<Effect> {
+        match event {
+            Event::Activate { what, screen } => self.activate(now, what, screen),
+            Event::Found { turn, targets, last } if turn == self.turn => self.found(targets, last),
+            Event::ReadFailed { turn, why } if turn == self.turn => self.read_failed(why),
+            Event::Clicked { turn } if turn == self.turn => self.clicked(now),
+            Event::ClickRefused { turn, why } if turn == self.turn => match self.state {
+                State::Clicking { .. } => self.close(Some(Notice::Refused(why))),
+                _ => Vec::new(),
+            },
+            Event::Found { .. }
+            | Event::ReadFailed { .. }
+            | Event::Clicked { .. }
+            | Event::ClickRefused { .. } => Vec::new(),
+            Event::Key(key) => self.key(now, key),
+            Event::ScreenChanged => match self.state {
+                State::Labels(_) | State::Grid { .. } | State::Scroll { .. } | State::Reading { .. } => {
+                    self.close(None)
+                }
+                // A click often changes the window: that is its job.
+                State::Clicking { .. } | State::Idle => Vec::new(),
+            },
+            Event::CaptureLost if self.is_showing() => self.close(Some(Notice::KeyboardUnavailable)),
+            Event::CaptureLost => Vec::new(),
+            Event::Tick => self.tick(now),
+            Event::Stop => self.close(None),
+        }
+    }
+
+    fn activate(&mut self, now: u64, what: Activation, screen: Rect) -> Vec<Effect> {
+        let mut effects = self.close(None);
+        self.turn.0 = self.turn.0.wrapping_add(1);
+        let (scope, purpose, search) = match what {
+            Activation::Labels(scope) => (scope, Purpose::Click, false),
+            Activation::Search => (Scope::ActiveWindow, Purpose::Click, true),
+            Activation::Scroll => (Scope::ActiveWindow, Purpose::Scroll, false),
+            Activation::Grid => {
+                let grid = Grid::new(screen, &self.settings.alphabet);
+                self.state = State::Grid {
+                    grid,
+                    typed: String::new(),
+                };
+                effects.extend([Effect::Capture(true), Effect::Draw]);
+                return effects;
+            }
+        };
+        self.state = State::Reading {
+            scope,
+            purpose,
+            search,
+            keep_going: false,
+            until: now + READ_LIMIT_MS,
+        };
+        effects.extend([
+            Effect::WatchEscape(true),
+            Effect::Read {
+                turn: self.turn,
+                scope,
+                purpose,
+            },
+        ]);
+        effects
+    }
+
+    fn found(&mut self, targets: Vec<Target>, last: bool) -> Vec<Effect> {
+        match &mut self.state {
+            State::Labels(labels) if !labels.complete => {
+                labels.complete = last;
+                let before = labels.entries.len();
+                labels.add(targets, last, &self.settings, &self.screens);
+                if labels.entries.len() == before {
+                    Vec::new()
+                } else {
+                    vec![Effect::Draw]
+                }
+            }
+            &mut State::Reading {
+                scope,
+                purpose,
+                search,
+                keep_going,
+                ..
+            } => {
+                let Ok(labeler) = Labeler::new(&self.settings.alphabet) else {
+                    return self.close(None);
+                };
+                let mut labels = Labels {
+                    scope,
+                    purpose,
+                    entries: Vec::new(),
+                    labeler,
+                    layout: Layout::default(),
+                    typed: String::new(),
+                    query: None,
+                    keep_going,
+                    complete: last,
+                };
+                labels.add(targets, last, &self.settings, &self.screens);
+                if labels.entries.is_empty() {
+                    return if last {
+                        self.close(Some(Notice::NothingFound))
+                    } else {
+                        Vec::new()
+                    };
+                }
+                if purpose == Purpose::Scroll && last && labels.entries.len() == 1 {
+                    let only = &labels.entries[0].target;
+                    self.state = State::Scroll {
+                        target: only.id,
+                        area: only.rect,
+                    };
+                } else {
+                    if search {
+                        labels.search(String::new());
+                    }
+                    self.state = State::Labels(Box::new(labels));
+                }
+                vec![Effect::WatchEscape(false), Effect::Capture(true), Effect::Draw]
+            }
+            _ => Vec::new(),
+        }
+    }
+
+    fn read_failed(&mut self, why: Refusal) -> Vec<Effect> {
+        match &mut self.state {
+            State::Reading { .. } => self.close(Some(match why {
+                Refusal::TimedOut => Notice::AppNotAnswering,
+                other => Notice::Refused(other),
+            })),
+            State::Labels(labels) => {
+                labels.complete = true;
+                Vec::new()
+            }
+            _ => Vec::new(),
+        }
+    }
+
+    fn clicked(&mut self, now: u64) -> Vec<Effect> {
+        let State::Clicking { again, .. } = self.state else {
+            return Vec::new();
+        };
+        let Some(scope) = again else {
+            return self.close(None);
+        };
+        self.turn.0 = self.turn.0.wrapping_add(1);
+        self.state = State::Reading {
+            scope,
+            purpose: Purpose::Click,
+            search: false,
+            keep_going: true,
+            until: now + READ_LIMIT_MS,
+        };
+        vec![Effect::Read {
+            turn: self.turn,
+            scope,
+            purpose: Purpose::Click,
+        }]
+    }
+
+    fn tick(&mut self, now: u64) -> Vec<Effect> {
+        match self.state {
+            State::Reading { until, .. } if now >= until => self.close(Some(Notice::AppNotAnswering)),
+            State::Clicking { until, .. } if now >= until => {
+                self.close(Some(Notice::Refused(Refusal::TimedOut)))
+            }
+            _ => Vec::new(),
+        }
+    }
+
+    /// Back to idle, undoing exactly what is in place.
+    fn close(&mut self, notice: Option<Notice>) -> Vec<Effect> {
+        let mut effects = Vec::new();
+        match std::mem::replace(&mut self.state, State::Idle) {
+            State::Idle => {}
+            State::Reading { .. } | State::Clicking { .. } => {
+                effects.extend([Effect::Abandon, Effect::WatchEscape(false)]);
+            }
+            State::Labels(labels) => {
+                effects.extend([Effect::Capture(false), Effect::Clear]);
+                if !labels.complete {
+                    effects.push(Effect::Abandon);
+                }
+            }
+            State::Grid { .. } | State::Scroll { .. } => {
+                effects.extend([Effect::Capture(false), Effect::Clear]);
+            }
+        }
+        // Whatever was on its way is now too late.
+        self.turn.0 = self.turn.0.wrapping_add(1);
+        effects.extend(notice.map(Effect::Tell));
+        effects
+    }
+
+    fn key(&mut self, now: u64, key: Key) -> Vec<Effect> {
+        if key.code == Code::Escape {
+            return self.close(None);
+        }
+        match &mut self.state {
+            State::Scroll { target, .. } => scroll_key(*target, key).into_iter().collect(),
+            _ if key.repeat && key.code != Code::Backspace => Vec::new(),
+            State::Labels(labels) => match labels.key(key) {
+                Outcome::Nothing => Vec::new(),
+                Outcome::Redraw => vec![Effect::Draw],
+                Outcome::Chosen(index, how) => self.choose(now, index, how),
+            },
+            State::Grid { grid, typed } => {
+                let mut point = None;
+                match key.code {
+                    Code::Letter(letter) => {
+                        typed.push(letter);
+                        if grid.cells().iter().any(|cell| cell.label == *typed) {
+                            point = grid.choose(typed);
+                            typed.clear();
+                        } else if !grid.cells().iter().any(|cell| cell.label.starts_with(&*typed)) {
+                            typed.pop();
+                            return Vec::new();
+                        }
+                    }
+                    Code::Backspace if typed.pop().is_none() && !grid.back() => return Vec::new(),
+                    Code::Backspace => {}
+                    Code::Space | Code::Enter => point = Some(grid.point()),
+                    _ => return Vec::new(),
+                }
+                let Some(point) = point else {
+                    return vec![Effect::Draw];
+                };
+                self.turn.0 = self.turn.0.wrapping_add(1);
+                self.state = State::Clicking {
+                    until: now + CLICK_LIMIT_MS,
+                    again: None,
+                };
+                vec![
+                    Effect::Capture(false),
+                    Effect::Clear,
+                    Effect::WatchEscape(true),
+                    Effect::ClickAt {
+                        turn: self.turn,
+                        point,
+                        how: Click::from_modifiers(key.modifiers),
+                    },
+                ]
+            }
+            State::Idle | State::Reading { .. } | State::Clicking { .. } => Vec::new(),
+        }
+    }
+
+    fn choose(&mut self, now: u64, index: usize, how: Click) -> Vec<Effect> {
+        let State::Labels(labels) = &self.state else {
+            return Vec::new();
+        };
+        let (target, area) = (labels.entries[index].target.id, labels.entries[index].target.rect);
+        if labels.purpose == Purpose::Scroll {
+            self.state = State::Scroll { target, area };
+            return vec![Effect::Draw];
+        }
+        let again = labels.keep_going.then_some(labels.scope);
+        self.turn.0 = self.turn.0.wrapping_add(1);
+        self.state = State::Clicking {
+            until: now + CLICK_LIMIT_MS,
+            again,
+        };
+        vec![
+            Effect::Capture(false),
+            Effect::Clear,
+            Effect::WatchEscape(true),
+            Effect::Click {
+                turn: self.turn,
+                target,
+                how,
+            },
+        ]
+    }
+}
+
+fn scroll_key(target: TargetId, key: Key) -> Option<Effect> {
+    use {Amount::*, Direction::*};
+    let (direction, amount) = match key.code {
+        Code::Letter('j') | Code::Down => (Down, Line),
+        Code::Letter('k') | Code::Up => (Up, Line),
+        Code::Letter('h') | Code::Left => (Left, Line),
+        Code::Letter('l') | Code::Right => (Right, Line),
+        Code::Letter('d') | Code::PageDown | Code::Space => (Down, HalfPage),
+        Code::Letter('u') | Code::PageUp => (Up, HalfPage),
+        Code::Letter('g') if key.modifiers.shift => (Down, ToEnd),
+        Code::Letter('g') | Code::Home => (Up, ToEnd),
+        Code::End => (Down, ToEnd),
+        _ => return None,
+    };
+    Some(Effect::Scroll {
+        target,
+        direction,
+        amount,
+    })
+}
+
+#[cfg(test)]
+mod tests;

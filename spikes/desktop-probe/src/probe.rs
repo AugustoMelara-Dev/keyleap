@@ -1,4 +1,4 @@
-use std::process::Command;
+use std::process::{Child, Command, Stdio};
 use std::sync::Mutex;
 use std::sync::atomic::{AtomicBool, AtomicU32, Ordering};
 use std::sync::mpsc;
@@ -30,7 +30,14 @@ pub fn run() -> std::result::Result<(), Box<dyn std::error::Error>> {
     unsafe { SetProcessDpiAwarenessContext(DPI_AWARENESS_CONTEXT_PER_MONITOR_AWARE_V2)? };
     describe_session();
 
-    Command::new("notepad.exe").spawn()?;
+    // Without our stdout: a child that inherits the pipe keeps the caller waiting.
+    let _child = KillOnDrop(
+        Command::new("notepad.exe")
+            .stdin(Stdio::null())
+            .stdout(Stdio::null())
+            .stderr(Stdio::null())
+            .spawn()?,
+    );
     let notepad = wait_for("Notepad window", 20, || {
         // SAFETY: both strings are static and null terminated.
         unsafe { FindWindowW(w!("Notepad"), PCWSTR::null()) }.ok()
@@ -169,6 +176,15 @@ fn round(
         (item.rect.top + item.rect.bottom) / 2,
     );
     Ok(())
+}
+
+struct KillOnDrop(Child);
+
+impl Drop for KillOnDrop {
+    fn drop(&mut self) {
+        let _ = self.0.kill();
+        let _ = self.0.wait();
+    }
 }
 
 fn describe_session() {

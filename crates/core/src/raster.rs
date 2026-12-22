@@ -18,7 +18,12 @@ pub struct Color(pub u32);
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
 pub enum Font {
     Label,
+    /// 600: what has to be read at a glance.
     Text,
+    /// 400.
+    Body,
+    /// 700.
+    Title,
 }
 
 impl Font {
@@ -26,6 +31,8 @@ impl Font {
         let table = match self {
             Font::Label => glyphs::LABEL,
             Font::Text => glyphs::TEXT,
+            Font::Body => glyphs::BODY,
+            Font::Title => glyphs::TITLE,
         };
         let find = |c: char| table.binary_search_by_key(&c, |g| g.character);
         // A sign we have no drawing for still takes its place.

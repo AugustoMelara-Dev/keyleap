@@ -70,4 +70,6 @@ out = [
 ]
 out += table("LABEL", "assets/fonts/label-700.woff2", label)
 out += table("TEXT", "assets/fonts/text-600.woff2", text)
+out += table("BODY", "assets/fonts/text-400.woff2", text)
+out += table("TITLE", "assets/fonts/text-700.woff2", text)
 open("crates/core/src/glyphs.rs", "w").write("\n".join(out) + "\n")

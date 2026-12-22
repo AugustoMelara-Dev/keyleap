@@ -47,6 +47,7 @@ jobs:
             foreach ($c in 'ffmpeg','msedge','chrome','firefox','code','wt') { "$c : " + (Get-Command $c -ErrorAction SilentlyContinue).Source }
             'C:\Program Files (x86)\Microsoft\Edge\Application\msedge.exe','C:\Program Files\Google\Chrome\Application\chrome.exe','C:\Program Files\Mozilla Firefox\firefox.exe' | ForEach-Object { "$_ : $(Test-Path $_)" }
           } *>&1 | Out-String -Width 200 | Tee-Object evidence/runner.txt
+          exit 0 # `query session` reports 1 even when it works
       - name: Install ffmpeg
         shell: pwsh
         run: if (-not (Get-Command ffmpeg -ErrorAction SilentlyContinue)) { choco install ffmpeg-full -y --no-progress | Select-Object -Last 5 }

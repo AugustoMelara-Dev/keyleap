@@ -285,6 +285,37 @@ unsafe fn count_visible(found: &IUIAutomationElementArray) -> Result<(i32, i32)>
     }
 }
 
+/// Counts everything received, and what we would put a label on.
+///
+/// # Safety
+/// COM must be initialised on this thread and the element needs cached values.
+unsafe fn tally(element: &IUIAutomationElement, count: &mut (i32, i32)) -> Result<()> {
+    // SAFETY: as documented above.
+    unsafe {
+        let r = element.CachedBoundingRectangle()?;
+        count.0 += 1;
+        if CLICKABLE.contains(&element.CachedControlType()?) && r.right > r.left && r.bottom > r.top {
+            count.1 += 1;
+        }
+        Ok(())
+    }
+}
+
+/// # Safety
+/// As `tally`; the element must hold a cached subtree.
+unsafe fn walk(element: &IUIAutomationElement, count: &mut (i32, i32)) -> Result<()> {
+    // SAFETY: as documented above.
+    unsafe {
+        let _ = tally(element, count);
+        if let Ok(children) = element.GetCachedChildren() {
+            for i in 0..children.Length()? {
+                walk(&children.GetElement(i)?, count)?;
+            }
+        }
+        Ok(())
+    }
+}
+
 fn measure(app: &mut App, out: &std::path::Path) -> Any<()> {
     let (window, _child) = open(&mut app.command, app.class)?;
     let memory_before = private_memory(app.process);
@@ -338,57 +369,136 @@ fn measure(app: &mut App, out: &std::path::Path) -> Any<()> {
             }
 
             // Warm: strategies, interleaved so drift hits all of them alike.
-            let strategies: [(&str, &IUIAutomationCondition, &IUIAutomationCacheRequest); 5] = [
-                ("control view, no reference", &control_view, &light),
-                ("clickable, no reference", &clickable, &light),
-                ("clickable, full reference", &clickable, &full),
-                (
-                    "clickable + on screen, no reference",
-                    &clickable_on_screen,
-                    &light,
-                ),
-                (
-                    "clickable + on screen, full reference",
-                    &clickable_on_screen,
-                    &full,
-                ),
+            let everything = uia.CreateTrueCondition()?;
+            let control_on_screen = uia.CreateAndCondition(&control_view, &on_screen)?;
+            let few = [UIA_ControlTypePropertyId, UIA_BoundingRectanglePropertyId];
+            let named = [
+                UIA_ControlTypePropertyId,
+                UIA_BoundingRectanglePropertyId,
+                UIA_NamePropertyId,
             ];
-            let mut times = vec![Vec::new(); strategies.len()];
-            let mut counts = vec![(0, 0); strategies.len()];
-            for _ in 0..25 {
-                for (i, (_, condition, request)) in strategies.iter().enumerate() {
+            let six = [
+                UIA_NamePropertyId,
+                UIA_ControlTypePropertyId,
+                UIA_BoundingRectanglePropertyId,
+                UIA_IsEnabledPropertyId,
+                UIA_RuntimeIdPropertyId,
+                UIA_IsOffscreenPropertyId,
+            ];
+            type Row<'a> = (
+                &'a str,
+                Option<&'a IUIAutomationCondition>,
+                &'a IUIAutomationCondition,
+                &'a [UIA_PROPERTY_ID],
+                bool,
+            );
+            let rows: [Row; 13] = [
+                (
+                    "find clickable+visible, 6 props",
+                    Some(&clickable_on_screen),
+                    &control_view,
+                    &six,
+                    false,
+                ),
+                (
+                    "find clickable+visible, 3 props",
+                    Some(&clickable_on_screen),
+                    &control_view,
+                    &named,
+                    false,
+                ),
+                (
+                    "find clickable+visible, 3 props, raw",
+                    Some(&clickable_on_screen),
+                    &everything,
+                    &named,
+                    false,
+                ),
+                (
+                    "find visible, 3 props",
+                    Some(&on_screen),
+                    &control_view,
+                    &named,
+                    false,
+                ),
+                (
+                    "find visible, 3 props, raw",
+                    Some(&on_screen),
+                    &everything,
+                    &named,
+                    false,
+                ),
+                ("tree clickable, 6 props", None, &clickable, &six, false),
+                (
+                    "tree clickable+visible, 6 props",
+                    None,
+                    &clickable_on_screen,
+                    &six,
+                    false,
+                ),
+                ("tree visible, 2 props", None, &on_screen, &few, false),
+                ("tree visible, 3 props", None, &on_screen, &named, false),
+                ("tree visible, 6 props", None, &on_screen, &six, false),
+                ("tree visible, 6 props, references", None, &on_screen, &six, true),
+                (
+                    "tree control+visible, 3 props",
+                    None,
+                    &control_on_screen,
+                    &named,
+                    false,
+                ),
+                ("tree control, 6 props", None, &control_view, &six, false),
+            ];
+            let mut requests = Vec::new();
+            for (_, find, filter, props, references) in &rows {
+                let request = uia.CreateCacheRequest()?;
+                for property in *props {
+                    request.AddProperty(*property)?;
+                }
+                request.SetTreeFilter(*filter)?;
+                if find.is_none() {
+                    request.SetTreeScope(TreeScope_Subtree)?;
+                }
+                let mode = if *references {
+                    AutomationElementMode_Full
+                } else {
+                    AutomationElementMode_None
+                };
+                request.SetAutomationElementMode(mode)?;
+                requests.push(request);
+            }
+            let mut times = vec![Vec::new(); rows.len()];
+            let mut remote = vec![Vec::new(); rows.len()];
+            let mut counts = vec![(0, 0); rows.len()];
+            for _ in 0..12 {
+                for (i, (_, find, ..)) in rows.iter().enumerate() {
                     let one = Instant::now();
-                    let found = root.FindAllBuildCache(TreeScope_Descendants, *condition, *request)?;
-                    counts[i] = count_visible(&found)?;
+                    let mut count = (0, 0);
+                    if let Some(condition) = find {
+                        let found =
+                            root.FindAllBuildCache(TreeScope_Descendants, *condition, &requests[i])?;
+                        remote[i].push(ms(one));
+                        for k in 0..found.Length()? {
+                            tally(&found.GetElement(k)?, &mut count)?;
+                        }
+                    } else {
+                        let top = root.BuildUpdatedCache(&requests[i])?;
+                        remote[i].push(ms(one));
+                        walk(&top, &mut count)?;
+                    }
                     times[i].push(ms(one));
+                    counts[i] = count;
                 }
             }
-            for (i, (label, ..)) in strategies.iter().enumerate() {
+            for (i, (label, ..)) in rows.iter().enumerate() {
                 println!(
-                    "  warm: {label:<38} p50 {:>6.1}  p95 {:>6.1}  max {:>6.1} ms  {:?}",
+                    "  warm: {label:<38} p50 {:>6.1}  p95 {:>6.1}  (waiting for the app {:>6.1})  {:?}",
                     percentile(&mut times[i], 0.5),
                     percentile(&mut times[i], 0.95),
-                    percentile(&mut times[i], 1.0),
+                    percentile(&mut remote[i], 0.5),
                     counts[i]
                 );
             }
-
-            // Subtree in one trip, filtered here instead of over there.
-            let tree = cache_request(uia, false)?;
-            tree.SetTreeScope(TreeScope_Subtree)?;
-            tree.SetTreeFilter(&clickable)?;
-            let mut subtree = Vec::new();
-            for _ in 0..15 {
-                let one = Instant::now();
-                let _ = root.BuildUpdatedCache(&tree)?;
-                subtree.push(ms(one));
-            }
-            println!(
-                "  warm: {:<38} p50 {:>6.1}  p95 {:>6.1} ms",
-                "one cached subtree",
-                percentile(&mut subtree, 0.5),
-                percentile(&mut subtree, 0.95)
-            );
 
             // The safety check before a click: what is under this point now?
             let found = root.FindAllBuildCache(TreeScope_Descendants, &clickable_on_screen, &full)?;

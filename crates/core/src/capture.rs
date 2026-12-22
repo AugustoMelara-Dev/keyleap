@@ -54,6 +54,11 @@ impl Capture {
         !self.active && (self.ours.is_empty() || now >= self.tail_ends)
     }
 
+    /// Down right now, whoever saw it go down.
+    pub fn holds(&self, key: u32) -> bool {
+        self.ours.contains(&key) || self.held_before.contains(&key)
+    }
+
     pub fn is_active(&self) -> bool {
         self.active
     }

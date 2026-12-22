@@ -62,6 +62,42 @@ pub fn notice(tongue: Tongue, notice: Notice) -> String {
     .to_owned()
 }
 
+/// The tray menu, top to bottom.
+#[derive(Debug, Clone, Copy, PartialEq, Eq)]
+pub enum MenuItem {
+    Pause,
+    Resume,
+    Settings,
+    Exit,
+}
+
+pub fn menu(tongue: Tongue, item: MenuItem) -> &'static str {
+    let (english, spanish) = match item {
+        MenuItem::Pause => ("Pause", "Pausar"),
+        MenuItem::Resume => ("Resume", "Reanudar"),
+        MenuItem::Settings => ("Settings", "Ajustes"),
+        MenuItem::Exit => ("Exit", "Salir"),
+    };
+    match tongue {
+        Tongue::English => english,
+        Tongue::Spanish => spanish,
+    }
+}
+
+/// When the pointer rests on the tray icon. `taken` are the shortcuts another
+/// program keeps for itself.
+pub fn tray(tongue: Tongue, paused: bool, taken: &[String]) -> String {
+    let state = match (tongue, paused, taken) {
+        (Tongue::English, true, _) => "paused".to_owned(),
+        (Tongue::Spanish, true, _) => "en pausa".to_owned(),
+        (Tongue::English, _, []) => "on".to_owned(),
+        (Tongue::Spanish, _, []) => "encendida".to_owned(),
+        (Tongue::English, ..) => format!("another program uses {}", taken.join(", ")),
+        (Tongue::Spanish, ..) => format!("otro programa usa {}", taken.join(", ")),
+    };
+    format!("{APP_NAME}: {state}")
+}
+
 pub fn keep_going(tongue: Tongue) -> &'static str {
     match tongue {
         Tongue::English => "Keep clicking. Esc to stop",

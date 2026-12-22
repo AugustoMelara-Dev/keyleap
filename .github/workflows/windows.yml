@@ -43,7 +43,7 @@ jobs:
           # The runner's own console window would sit under everything we test.
           (New-Object -ComObject Shell.Application).MinimizeAll()
           Get-Item target\release\keyleap.exe | ForEach-Object { "keyleap.exe: $($_.Length) bytes" } | Tee-Object evidence\size.txt
-          target\release\driver.exe evidence 200 2>&1 | Tee-Object evidence\driver.txt
+          target\release\driver.exe evidence 1000 2>&1 | Tee-Object evidence\driver.txt
           exit $LASTEXITCODE
       - uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
         if: always()

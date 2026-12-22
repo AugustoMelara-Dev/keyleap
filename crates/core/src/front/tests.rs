@@ -51,6 +51,7 @@ impl Platform for Fake {
             9 => (Code::Tab, None),
             8 => (Code::Backspace, None),
             13 => (Code::Enter, None),
+            0xBE => (Code::Other, Some('.')),
             letter => {
                 let letter = char::from_u32(letter).unwrap().to_ascii_lowercase();
                 (Code::Letter(letter), Some(letter))
@@ -140,6 +141,25 @@ fn holding_the_shortcut_does_not_change_the_click() {
     f.key_down(51, u32::from('S'), 0);
     assert_eq!(f.platform.clicks, [(TargetId(0), Click::Left)]);
     assert!(!f.key_up(60, ALT), "the app that saw Alt down must see it up");
+}
+
+#[test]
+fn the_shortcut_again_closes_the_labels() {
+    const PERIOD: u32 = 0xBE;
+    let shortcut = crate::config::Shortcut::parse("Alt+Period").unwrap();
+    for alt_held_since in ["before", "after", "never"] {
+        let mut f = front();
+        f.set_shortcuts(&[None, Some(shortcut)]);
+        if alt_held_since == "before" {
+            f.platform.held.insert(ALT);
+        }
+        open(&mut f, 3);
+        if alt_held_since == "after" {
+            f.key_down(50, ALT, 0);
+        }
+        assert!(f.key_down(51, PERIOD, 0), "it opened them again");
+        assert_eq!(f.platform.drawn, alt_held_since == "never");
+    }
 }
 
 #[test]

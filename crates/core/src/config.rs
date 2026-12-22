@@ -63,6 +63,17 @@ impl Shortcut {
         }
     }
 
+    /// Whether this is what is pressed, given the keys held. In the hook every
+    /// modifier has a left and a right code.
+    pub fn is_pressed(&self, key: u32, holds: impl Fn(u32) -> bool) -> bool {
+        let either = |a: u32, b: u32| holds(a) || holds(b);
+        self.key == key
+            && self.shift == either(0xA0, 0xA1)
+            && self.ctrl == either(0xA2, 0xA3)
+            && self.alt == either(0xA4, 0xA5)
+            && self.win == either(0x5B, 0x5C)
+    }
+
     /// `Ctrl+Alt+J`. A lone key is refused: it would stop working everywhere
     /// else. Function keys are fine alone, except F12, which Windows keeps.
     pub fn parse(text: &str) -> Option<Self> {

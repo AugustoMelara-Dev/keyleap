@@ -4,6 +4,7 @@ use keyleap_core::config::Shortcut;
 use keyleap_core::front::Platform;
 use keyleap_core::geometry::{Point, Screen};
 use keyleap_core::keys::{Meaning, Modifiers};
+use keyleap_core::paint::{Mark, Palette};
 use keyleap_core::session::{Amount, Click, Direction, Notice, Purpose, Scope, Turn, View};
 use keyleap_core::target::TargetId;
 use keyleap_core::words;
@@ -11,22 +12,25 @@ use windows::Win32::Foundation::HWND;
 use windows::Win32::UI::WindowsAndMessaging::GetForegroundWindow;
 use windows::core::Result;
 
-use crate::host::{Mailbox, end_message_later, open_mailbox};
+use crate::host::{Mailbox, Watch, end_message_later, open_mailbox};
 use crate::keyboard::{self, Hook};
 use crate::mouse;
 use crate::overlay::{Look, Overlay};
 use crate::reader::Reader;
+use crate::tray::Tray;
 use crate::windows_list::screen_under_foreground;
 
 pub struct Desktop {
     window: HWND,
     reader: Reader,
     hook: Option<Hook>,
+    watch: Option<Watch>,
     overlay: Overlay,
     /// The window in front when the labels were asked for.
     front: HWND,
     shortcuts: usize,
     telling: bool,
+    tray: Tray,
 }
 
 impl Desktop {
@@ -36,10 +40,12 @@ impl Desktop {
             window,
             reader: Reader::new(answer),
             hook: None,
+            watch: None,
             overlay: Overlay::new(look),
             front: HWND::default(),
             shortcuts: 0,
             telling: false,
+            tray: Tray::new(window),
         })
     }
 
@@ -63,6 +69,10 @@ impl Desktop {
 
     pub fn screens(&self) -> &[Screen] {
         &self.overlay.look.screens
+    }
+
+    pub fn show_in_tray(&mut self, mark: Mark, palette: &Palette, tip: &str) {
+        self.tray.show(mark, palette, tip);
     }
 
     /// The message has been up long enough.
@@ -103,10 +113,12 @@ impl Platform for Desktop {
     fn hook(&mut self, on: bool) -> bool {
         // Always a new one: Windows removes a slow hook without telling us.
         self.hook = None;
+        self.watch = None;
         if on {
             self.remember_front();
             mouse::hide_shortcut_from_menus();
             self.hook = Hook::install();
+            self.watch = Some(Watch::start(self.front));
         }
         self.hook.is_some()
     }

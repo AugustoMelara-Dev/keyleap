@@ -1,0 +1,81 @@
+//! Where the settings live, and how the settings window and the resident talk.
+//!
+//! The file is `%APPDATA%\\<name>\\settings.txt`: what the person chose and
+//! nothing else.
+
+use std::io;
+use std::path::PathBuf;
+
+use keyleap_core::config::Config;
+use keyleap_core::name::APP_NAME;
+use windows::Win32::Foundation::*;
+use windows::Win32::UI::WindowsAndMessaging::*;
+use windows::core::{PCWSTR, w};
+
+use crate::host::{RELOAD, STATUS};
+
+pub fn settings_file() -> Option<PathBuf> {
+    let folder = std::env::var_os("APPDATA").filter(|v| !v.is_empty())?;
+    Some(PathBuf::from(folder).join(APP_NAME).join("settings.txt"))
+}
+
+/// The defaults when there is no file or it cannot be read.
+pub fn load() -> Config {
+    let text = settings_file().and_then(|path| std::fs::read_to_string(path).ok());
+    text.map_or_else(Config::default, |text| Config::parse(&text))
+}
+
+/// Writes next to the file and then swaps them, so that a power cut never
+/// leaves half a file. Tells the resident.
+pub fn save(config: &Config) -> io::Result<()> {
+    let path = settings_file().ok_or(io::ErrorKind::NotFound)?;
+    std::fs::create_dir_all(path.parent().unwrap_or(&path))?;
+    let draft = path.with_extension("new");
+    std::fs::write(&draft, config.to_string())?;
+    std::fs::rename(&draft, &path)?;
+    if let Some(resident) = resident() {
+        // SAFETY: plain values; it fails if the resident just closed.
+        let _ = unsafe { PostMessageW(Some(resident), RELOAD, WPARAM(0), LPARAM(0)) };
+    }
+    Ok(())
+}
+
+pub(crate) fn resident() -> Option<HWND> {
+    // SAFETY: static strings.
+    unsafe { FindWindowW(w!("KeyleapHost"), PCWSTR::null()) }.ok()
+}
+
+#[derive(Debug, Clone, Copy, PartialEq, Eq)]
+pub enum Resident {
+    NotRunning,
+    Paused,
+    /// `taken` has a bit for each shortcut that another program keeps.
+    Running {
+        taken: u32,
+    },
+}
+
+/// How the resident is doing. Waits a quarter of a second at most.
+pub fn resident_status() -> Resident {
+    let Some(window) = resident() else {
+        return Resident::NotRunning;
+    };
+    let mut answer = 0usize;
+    // SAFETY: `answer` outlives the call.
+    let sent = unsafe {
+        SendMessageTimeoutW(
+            window,
+            STATUS,
+            WPARAM(0),
+            LPARAM(0),
+            SMTO_ABORTIFHUNG,
+            250,
+            Some(&mut answer),
+        )
+    };
+    match answer as u32 {
+        _ if sent.0 == 0 => Resident::NotRunning,
+        1 => Resident::Paused,
+        bits => Resident::Running { taken: bits >> 1 },
+    }
+}

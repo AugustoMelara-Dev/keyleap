@@ -6,8 +6,9 @@
 use std::collections::BTreeSet;
 
 use crate::capture::{Capture, TAIL_LIMIT_MS, Verdict};
+use crate::config::Shortcut;
 use crate::geometry::{Point, Screen};
-use crate::keys::{Key, Meaning, Modifier, Modifiers};
+use crate::keys::{Code, Key, Meaning, Modifier, Modifiers};
 use crate::session::{
     Amount, Click, Direction, Effect, Event, Notice, Purpose, Scope, Session, Settings, Turn, View,
 };
@@ -44,6 +45,7 @@ pub struct Front<P> {
     hook_ends: Option<u64>,
     /// Modifier keys pressed since labels appeared.
     modifiers: BTreeSet<(u32, u8)>,
+    shortcuts: Vec<Shortcut>,
     pub platform: P,
 }
 
@@ -55,12 +57,18 @@ impl<P: Platform> Front<P> {
             hooked: false,
             hook_ends: None,
             modifiers: BTreeSet::new(),
+            shortcuts: Vec::new(),
             platform,
         }
     }
 
     pub fn configure(&mut self, settings: Settings, screens: Vec<Screen>) {
         self.session.configure(settings, screens);
+    }
+
+    /// While labels show, any of these closes them.
+    pub fn set_shortcuts(&mut self, shortcuts: &[Option<Shortcut>]) {
+        self.shortcuts = shortcuts.iter().flatten().copied().collect();
     }
 
     pub fn view(&self) -> View<'_> {
@@ -101,6 +109,9 @@ impl<P: Platform> Front<P> {
                     self.modifiers.insert((key, modifier as u8));
                 }
             }
+            Meaning::Key { .. } if fresh && self.is_shortcut(key) => {
+                self.handle(now, Event::Key(Key::of(Code::Escape)));
+            }
             Meaning::Key { code, text } => {
                 let key = Key {
                     code,
@@ -120,6 +131,11 @@ impl<P: Platform> Front<P> {
         let swallow = self.capture.key_up(key) != Verdict::Pass;
         self.release_hook(now);
         swallow
+    }
+
+    fn is_shortcut(&self, key: u32) -> bool {
+        let holds = |code| self.capture.holds(code);
+        self.shortcuts.iter().any(|s| s.is_pressed(key, holds))
     }
 
     fn held_modifiers(&self) -> Modifiers {

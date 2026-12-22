@@ -7,15 +7,18 @@ use std::sync::{Arc, OnceLock};
 use std::time::Instant;
 
 use keyleap_core::session::Event;
+use keyleap_core::words::MenuItem;
 use windows::Win32::Foundation::*;
 use windows::Win32::System::LibraryLoader::GetModuleHandleW;
 use windows::Win32::UI::Accessibility::{HWINEVENTHOOK, SetWinEventHook, UnhookWinEvent};
 use windows::Win32::UI::HiDpi::*;
+use windows::Win32::UI::Shell::NIN_SELECT;
 use windows::Win32::UI::WindowsAndMessaging::*;
 use windows::core::{PCWSTR, Result, w};
 
 use crate::keyboard::ESCAPE_ID;
 use crate::reader::Answer;
+use crate::tray;
 
 /// What the app does with the news. Everything arrives on the main thread.
 pub trait Host {
@@ -30,6 +33,14 @@ pub trait Host {
     fn foreground_changed(&mut self);
     /// A message has been up long enough.
     fn message_over(&mut self);
+    /// The settings file changed.
+    fn reload(&mut self);
+    /// 1 when paused; otherwise a bit for each shortcut that is taken, from bit 1.
+    fn status(&self) -> u32;
+    fn menu(&self) -> Vec<(MenuItem, &'static str)>;
+    fn chosen(&mut self, item: MenuItem);
+    /// The taskbar started again and lost its icons.
+    fn taskbar_restarted(&mut self);
     /// Monitors, scales or theme are different.
     fn display_changed(&mut self);
 }
@@ -39,11 +50,19 @@ thread_local! {
     static ANSWERS: RefCell<Option<Receiver<Event>>> = const { RefCell::new(None) };
     /// Keys that arrived while the host was busy with something else.
     static LATE_KEYS: RefCell<Vec<(u32, u32, bool)>> = const { RefCell::new(Vec::new()) };
+    static TASKBAR: Cell<u32> = const { Cell::new(0) };
+    static WATCHED: Cell<(isize, RECT)> = const { Cell::new((0, RECT { left: 0, top: 0, right: 0, bottom: 0 })) };
     static WINDOW: Cell<isize> = const { Cell::new(0) };
 }
 
 const ANSWER: u32 = WM_APP + 1;
 const LATE_KEY: u32 = WM_APP + 2;
+pub(crate) const TRAY: u32 = WM_APP + 3;
+/// From the settings window, which is another process.
+pub(crate) const RELOAD: u32 = WM_APP + 4;
+pub(crate) const STATUS: u32 = WM_APP + 5;
+/// `NIN_SELECT | NINF_KEY`, which the bindings leave out.
+const NIN_KEYSELECT: u32 = NIN_SELECT | 1;
 const TIMER: usize = 1;
 const MESSAGE_TIMER: usize = 2;
 /// Enough to read one short line.
@@ -71,6 +90,7 @@ pub(crate) fn open_mailbox() -> Result<Mailbox> {
     let window = unsafe {
         let _ = SetProcessDpiAwarenessContext(DPI_AWARENESS_CONTEXT_PER_MONITOR_AWARE_V2);
         let instance = HINSTANCE(GetModuleHandleW(None)?.0);
+        TASKBAR.set(RegisterWindowMessageW(w!("TaskbarCreated")));
         let class = WNDCLASSW {
             lpfnWndProc: Some(window_proc),
             hInstance: instance,
@@ -105,6 +125,12 @@ pub(crate) fn open_mailbox() -> Result<Mailbox> {
     Ok(Mailbox { window, answer })
 }
 
+/// Ends `run`.
+pub fn quit() {
+    // SAFETY: plain call.
+    unsafe { PostQuitMessage(0) }
+}
+
 /// Runs until `WM_QUIT`.
 pub fn run(host: Box<dyn Host>) {
     HOST.set(Some(host));
@@ -127,6 +153,60 @@ pub fn run(host: Box<dyn Host>) {
         let _ = UnhookWinEvent(front);
     }
     HOST.take();
+}
+
+/// Tells the host when a window moves or changes size, while it exists.
+pub(crate) struct Watch(HWINEVENTHOOK);
+
+impl Watch {
+    pub fn start(window: HWND) -> Self {
+        WATCHED.set((window.0 as isize, frame_of(window)));
+        let mut process = 0;
+        // SAFETY: `on_move` is static, and the hook goes away on this thread when dropped.
+        unsafe {
+            let thread = GetWindowThreadProcessId(window, Some(&mut process));
+            Watch(SetWinEventHook(
+                EVENT_OBJECT_LOCATIONCHANGE,
+                EVENT_OBJECT_LOCATIONCHANGE,
+                None,
+                Some(on_move),
+                process,
+                thread,
+                WINEVENT_OUTOFCONTEXT,
+            ))
+        }
+    }
+}
+
+impl Drop for Watch {
+    fn drop(&mut self) {
+        // SAFETY: created by `start` on this thread, removed once.
+        let _ = unsafe { UnhookWinEvent(self.0) };
+    }
+}
+
+fn frame_of(window: HWND) -> RECT {
+    let mut frame = RECT::default();
+    // SAFETY: `frame` outlives the call.
+    let _ = unsafe { GetWindowRect(window, &mut frame) };
+    frame
+}
+
+unsafe extern "system" fn on_move(
+    _: HWINEVENTHOOK,
+    _: u32,
+    window: HWND,
+    object: i32,
+    _: i32,
+    _: u32,
+    _: u32,
+) {
+    let (watched, frame) = WATCHED.get();
+    // Everything inside the window reports here too; only the frame matters.
+    if object == OBJID_WINDOW.0 && window.0 as isize == watched && frame != frame_of(window) {
+        WATCHED.set((watched, frame_of(window)));
+        with_host(|host| host.event(Event::ScreenChanged));
+    }
 }
 
 fn with_host(act: impl FnOnce(&mut dyn Host)) {
@@ -196,6 +276,26 @@ unsafe extern "system" fn window_proc(window: HWND, message: u32, wparam: WPARAM
                 });
             }
         }
+        RELOAD => with_host(|host| host.reload()),
+        STATUS => {
+            let mut status = 1;
+            with_host(|host| status = host.status());
+            return LRESULT(status as isize);
+        }
+        TRAY => match lparam.0 as u32 & 0xFFFF {
+            NIN_SELECT | NIN_KEYSELECT => with_host(|host| host.chosen(MenuItem::Settings)),
+            WM_CONTEXTMENU => {
+                let mut items = Vec::new();
+                with_host(|host| items = host.menu());
+                let names: Vec<&str> = items.iter().map(|(_, name)| *name).collect();
+                // Outside `with_host`: the menu runs its own message loop.
+                if let Some(chosen) = tray::choose(window, &names) {
+                    with_host(|host| host.chosen(items[chosen].0));
+                }
+            }
+            _ => {}
+        },
+        _ if message == TASKBAR.get() && message != 0 => with_host(|host| host.taskbar_restarted()),
         WM_DISPLAYCHANGE | WM_SETTINGCHANGE | WM_DPICHANGED => with_host(|host| host.display_changed()),
         WM_DESTROY => {
             // SAFETY: plain call.

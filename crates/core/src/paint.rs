@@ -106,6 +106,62 @@ pub fn label(canvas: &mut Canvas<'_>, place: Rect, text: &str, typed: usize, sca
     }
 }
 
+/// What the tray icon says.
+#[derive(Debug, Clone, Copy, PartialEq, Eq)]
+pub enum Mark {
+    On,
+    Paused,
+    Problem,
+}
+
+/// The label as an icon, `size` pixels wide and high. States differ in shape
+/// and fill, not only in colour.
+pub fn icon(canvas: &mut Canvas<'_>, size: i32, mark: Mark, palette: &Palette) {
+    let s = size as f32;
+    let unit = s / 16.0;
+    let (cut, line) = ((6.5 * unit).round(), unit.round().max(1.0));
+    let radius = 2.5 * unit;
+    let outer = plate(0.0, 0.0, s, s, cut, radius);
+    let bold = line * 1.5;
+    match mark {
+        Mark::On => canvas.fill(&[outer], palette.plate),
+        Mark::Problem => canvas.fill(&[outer], palette.accent),
+        Mark::Paused => {
+            let mut hole = plate(
+                bold,
+                bold,
+                s - bold,
+                s - bold,
+                cut - bold * 0.586,
+                (radius - bold).max(0.0),
+            );
+            // The other way round, so that it takes away.
+            hole.reverse();
+            canvas.fill(&[outer, hole], palette.plate);
+            for x in [5.5, 9.0] {
+                let left = (x * unit).round() as i32;
+                let (top, bottom) = ((5.0 * unit).round() as i32, (12.0 * unit).round() as i32);
+                let width = (2.0 * unit).round() as i32;
+                canvas.fill_rect(Rect::new(left, top, left + width, bottom), palette.plate);
+            }
+        }
+    }
+    let (sign, ink) = match mark {
+        Mark::On => ("K", palette.letter),
+        Mark::Problem => ("!", palette.on_accent),
+        Mark::Paused => return,
+    };
+    if mark == Mark::On {
+        let leg = cut - (1.5 * unit).round();
+        canvas.fill(&[vec![(0.0, 0.0), (leg, 0.0), (0.0, leg)]], palette.accent);
+    }
+    let letter = 14.0 * unit;
+    let capital = (letter * CAPITAL).round();
+    let x = (s - Font::Label.width(sign, letter)) / 2.0 + 0.5 * unit;
+    let y = ((s - capital) / 2.0 + unit).round() + capital - unit * 0.5;
+    canvas.text(Font::Label, letter, (x, y.round()), sign, ink);
+}
+
 /// The four sides of a rectangle, `width` thick, inwards.
 fn sides(canvas: &mut Canvas<'_>, r: Rect, width: i32, color: Color) {
     canvas.fill_rect(Rect::new(r.left, r.top, r.right, r.top + width), color);

@@ -2,16 +2,23 @@
 
 use keyleap_core::config::{ACTIVATIONS, Config, Theme};
 use keyleap_core::front::Front;
-use keyleap_core::paint::{DARK, LABEL_HEIGHT, LABEL_PADDING, LETTER_WIDTH, LIGHT};
+use keyleap_core::paint::{DARK, LABEL_HEIGHT, LABEL_PADDING, LETTER_WIDTH, LIGHT, Mark};
 use keyleap_core::session::{Event, Settings};
-use keyleap_core::words::Tongue;
+use keyleap_core::words::{self, MenuItem, Tongue};
 use keyleap_win::{
-    Desktop, Host, Look, high_contrast, language, now, prefers_dark, screen_under_foreground, screens,
+    Desktop, Host, Look, high_contrast, is_the_only_one, language, load, now, prefers_dark, program_in_front,
+    quit, screen_under_foreground, screens, start_ours, taskbar_is_dark,
 };
 
 pub struct Resident {
     config: Config,
     front: Front<Desktop>,
+    /// From the tray menu.
+    paused: bool,
+    /// An excluded program is in front.
+    resting: bool,
+    /// Shortcuts another program keeps, by their place in the list.
+    taken: Vec<usize>,
 }
 
 fn settings(config: &Config) -> Settings {
@@ -39,21 +46,61 @@ fn look(config: &Config) -> Look {
 
 impl Resident {
     pub fn new(config: Config) -> Result<Self, Box<dyn std::error::Error>> {
-        let mut desktop = Desktop::new(look(&config))?;
-        desktop.set_shortcuts(&config.shortcuts);
+        let desktop = Desktop::new(look(&config))?;
         let screens = desktop.screens().to_vec();
         let front = Front::new(settings(&config), screens, desktop);
-        Ok(Resident { config, front })
+        let mut resident = Resident {
+            config,
+            front,
+            paused: false,
+            resting: false,
+            taken: Vec::new(),
+        };
+        resident.apply_shortcuts();
+        Ok(resident)
     }
 
     pub fn front(&self) -> &Front<Desktop> {
         &self.front
     }
 
-    fn refresh_screens(&mut self) {
+    /// Follows a change in the settings, the theme or the monitors.
+    fn refresh(&mut self) {
         let look = look(&self.config);
         self.front.configure(settings(&self.config), look.screens.clone());
         self.front.platform.set_look(look);
+        self.show_state();
+    }
+
+    /// Asks Windows for the shortcuts, or gives them back while there is a
+    /// reason not to have them.
+    fn apply_shortcuts(&mut self) {
+        let wanted: &[_] = if self.paused || self.resting {
+            &[]
+        } else {
+            &self.config.shortcuts
+        };
+        self.taken = self.front.platform.set_shortcuts(wanted);
+        self.front.set_shortcuts(wanted);
+        self.show_state();
+    }
+
+    fn show_state(&mut self) {
+        let mark = match (self.paused, self.taken.is_empty()) {
+            (true, _) => Mark::Paused,
+            (_, true) => Mark::On,
+            (_, false) => Mark::Problem,
+        };
+        let names = self.taken.iter().filter_map(|&i| self.config.shortcuts[i]);
+        let names: Vec<String> = names.map(|s| s.to_string()).collect();
+        let tip = words::tray(self.tongue(), self.paused, &names);
+        // The opposite of the taskbar, so that it stands out.
+        let palette = high_contrast().unwrap_or(if taskbar_is_dark() { LIGHT } else { DARK });
+        self.front.platform.show_in_tray(mark, &palette, &tip);
+    }
+
+    fn tongue(&self) -> Tongue {
+        Tongue::choose(self.config.language, &language())
     }
 }
 
@@ -82,6 +129,13 @@ impl Host for Resident {
     }
 
     fn foreground_changed(&mut self) {
+        // Programs where the person wants us out of the way.
+        let resting = !self.config.excluded.is_empty()
+            && program_in_front().is_some_and(|name| self.config.excluded.contains(&name));
+        if resting != self.resting {
+            self.resting = resting;
+            self.apply_shortcuts();
+        }
         if !self.front.platform.front_is_the_same() {
             self.front.handle(now(), Event::ScreenChanged);
         }
@@ -93,11 +147,67 @@ impl Host for Resident {
 
     fn display_changed(&mut self) {
         self.front.handle(now(), Event::ScreenChanged);
-        self.refresh_screens();
+        self.refresh();
+    }
+
+    fn reload(&mut self) {
+        self.front.handle(now(), Event::Stop);
+        self.config = keyleap_win::load();
+        self.refresh();
+        self.apply_shortcuts();
+    }
+
+    fn status(&self) -> u32 {
+        if self.paused {
+            return 1;
+        }
+        self.taken.iter().fold(0, |bits, i| bits | 2 << i)
+    }
+
+    fn menu(&self) -> Vec<(MenuItem, &'static str)> {
+        let pause = if self.paused {
+            MenuItem::Resume
+        } else {
+            MenuItem::Pause
+        };
+        [pause, MenuItem::Settings, MenuItem::Exit]
+            .map(|item| (item, words::menu(self.tongue(), item)))
+            .into()
+    }
+
+    fn chosen(&mut self, item: MenuItem) {
+        self.front.handle(now(), Event::Stop);
+        match item {
+            MenuItem::Pause | MenuItem::Resume => {
+                self.paused = item == MenuItem::Pause;
+                self.apply_shortcuts();
+            }
+            MenuItem::Settings => open_settings(&[]),
+            MenuItem::Exit => quit(),
+        }
+    }
+
+    fn taskbar_restarted(&mut self) {
+        self.show_state();
     }
 }
 
+fn open_settings(arguments: &[&str]) {
+    let _ = start_ours("keyleap-settings.exe", arguments);
+}
+
 pub fn run() -> Result<(), Box<dyn std::error::Error>> {
-    keyleap_win::run(Box::new(Resident::new(Config::default())?));
+    if !is_the_only_one() {
+        // Opening the app again is how people look for its window.
+        open_settings(&[]);
+        return Ok(());
+    }
+    let config = load();
+    let welcomed = config.welcomed;
+    let resident = Resident::new(config)?;
+    if !welcomed {
+        open_settings(&["--welcome"]);
+    }
+    keyleap_win::run(Box::new(resident));
     Ok(())
 }

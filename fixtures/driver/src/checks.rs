@@ -1,6 +1,6 @@
 //! What must hold on a real desktop. Each check prints one line.
 
-use std::path::PathBuf;
+use std::path::{Path, PathBuf};
 use std::time::{Duration, Instant};
 
 use keyleap_core::geometry::Rect;
@@ -59,10 +59,16 @@ fn many_clicks(eyes: &Eyes, fixture: &Fixture, limit: Duration, wanted: usize) -
     let (mut times, started) = (Vec::new(), Instant::now());
     let mut memory = 0;
     let mut random = 7u32;
+    let mut previous = 0;
     while times.len() < wanted && started.elapsed() < limit {
         let i = times.len();
         random = random.wrapping_mul(1_103_515_245).wrapping_add(12_345);
-        let button = (random >> 16) as i32 % 60 + 1;
+        let mut button = (random >> 16) as i32 % 60 + 1;
+        // Twice in a row on the same one is a double click, as with a mouse.
+        if button == previous {
+            button = button % 60 + 1;
+        }
+        previous = button;
         let pressed = alt(DOT);
         let seen = eyes
             .wait(4000, |s| !s.labels.is_empty())
@@ -134,8 +140,6 @@ fn click_kinds(eyes: &Eyes, fixture: &Fixture) -> Result<String, String> {
 
 fn keys_are_given_back(eyes: &Eyes, fixture: &Fixture) -> Result<String, String> {
     // The last clicked button has the focus: give it back to the text field.
-    let field = Rect::new(0, 0, 0, 0);
-    let _ = field;
     let seen = open_labels(eyes)?;
     let top = fixture.button_rect(1).top;
     let edit = seen
@@ -193,16 +197,61 @@ fn hung_app(eyes: &Eyes, fixture: &Fixture) -> Result<String, String> {
     ))
 }
 
-fn grid(eyes: &Eyes, fixture: &Fixture) -> Result<String, String> {
-    let before = fixture.said();
+fn grid(eyes: &Eyes, fixture: &Fixture, out: &Path) -> Result<String, String> {
+    let button = fixture.button_rect(27);
+    let middle = button.center();
     alt(VK_OEM_COMMA);
-    eyes.wait(1000, |s| s.showing).ok_or("no grid")?;
-    tap(VK_ESCAPE);
-    idle(eyes)?;
-    if fixture.said() != before {
-        return Err("Esc clicked".into());
+    let mut seen = eyes.wait(1000, |s| s.showing).ok_or("no grid")?;
+    let mut steps = 0;
+    while seen.showing {
+        pause(60);
+        save_screen(&out.join(format!("grid-{steps}.png")));
+        // Straight to the middle of the button.
+        let cell = seen.labels.iter().find(|(_, rect)| rect.contains(middle));
+        let (label, area) = cell.cloned().ok_or("no cell there")?;
+        type_letters(&label);
+        steps += 1;
+        let next = |s: &Seen| !s.showing || !s.labels.iter().any(|(_, r)| *r == area);
+        seen = eyes.wait(1000, next).ok_or("the grid stopped")?;
+        if button.encloses(&area) && seen.showing {
+            tap(VK_RETURN);
+            break;
+        }
     }
-    Ok("opens and closes".into())
+    wait(1500, || fixture.said().ends_with("left 27").then_some(()))
+        .ok_or_else(|| format!("the app says {:?}", fixture.said()))?;
+    idle(eyes)?;
+    Ok(format!("reached a button in {steps} steps"))
+}
+
+fn search(eyes: &Eyes, fixture: &Fixture, out: &Path) -> Result<String, String> {
+    down(VK_LCONTROL);
+    alt(VK_F);
+    up(VK_LCONTROL);
+    eyes.wait(4000, |s| s.showing).ok_or("no search")?;
+    type_letters("but");
+    pause(60);
+    save_screen(&out.join("search.png"));
+    type_letters("ton 31");
+    pause(60);
+    tap(VK_RETURN);
+    wait(1500, || fixture.said().ends_with("left 31").then_some(()))
+        .ok_or_else(|| format!("the app says {:?}", fixture.said()))?;
+    idle(eyes)?;
+    Ok("typing its name and Enter clicked it".into())
+}
+
+/// The shortcut again closes the labels.
+fn twice(eyes: &Eyes, fixture: &Fixture) -> Result<String, String> {
+    let before = fixture.said();
+    open_labels(eyes)?;
+    alt(DOT);
+    idle(eyes)?;
+    pause(100);
+    if fixture.said() != before || eyes.now().showing {
+        return Err("it did something else".into());
+    }
+    Ok("the labels went away".into())
 }
 
 pub fn run(eyes: Eyes) -> bool {
@@ -262,7 +311,9 @@ pub fn run(eyes: Eyes) -> bool {
         }),
     );
     drop(covering);
-    report.check("grid", grid(&eyes, &fixture));
+    report.check("grid", grid(&eyes, &fixture, &out));
+    report.check("search", search(&eyes, &fixture, &out));
+    report.check("shortcut again", twice(&eyes, &fixture));
     report.check("app that hangs", hung_app(&eyes, &fixture));
     println!("resident after everything: {} KB private", memory_kb());
     println!("{} checks failed", report.failed);

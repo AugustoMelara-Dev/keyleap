@@ -7,6 +7,7 @@ use keyleap::resident::Resident;
 use keyleap_core::config::Config;
 use keyleap_core::geometry::Rect;
 use keyleap_core::session::{Event, View};
+use keyleap_core::words::MenuItem;
 use keyleap_win::Host;
 
 #[derive(Clone, Default)]
@@ -52,6 +53,7 @@ impl Spy {
             View::Labels { entries, .. } | View::Search { entries, .. } => {
                 entries.iter().map(|e| (e.label.clone(), e.target.rect)).collect()
             }
+            View::Grid(grid) => grid.cells.iter().map(|c| (c.label.clone(), c.rect)).collect(),
             _ => Vec::new(),
         };
         let showing = !matches!(front.view(), View::Nothing);
@@ -91,6 +93,23 @@ impl Host for Spy {
     fn message_over(&mut self) {
         self.resident.message_over();
     }
+    fn reload(&mut self) {
+        self.resident.reload();
+        self.look();
+    }
+    fn status(&self) -> u32 {
+        self.resident.status()
+    }
+    fn menu(&self) -> Vec<(MenuItem, &'static str)> {
+        self.resident.menu()
+    }
+    fn chosen(&mut self, item: MenuItem) {
+        self.resident.chosen(item);
+        self.look();
+    }
+    fn taskbar_restarted(&mut self) {
+        self.resident.taskbar_restarted();
+    }
     fn display_changed(&mut self) {
         self.resident.display_changed();
         self.look();
@@ -99,7 +118,8 @@ impl Host for Spy {
 
 /// Runs `test` next to a live resident and exits with its verdict.
 pub fn start(test: fn(Eyes) -> bool) {
-    let resident = Resident::new(Config::default()).expect("the resident could not start");
+    let resident =
+        Resident::new(Config::parse("shortcut.search = Ctrl+Alt+F")).expect("the resident could not start");
     let eyes = Eyes::default();
     let spy = Spy {
         resident,

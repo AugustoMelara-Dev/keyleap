@@ -7,7 +7,7 @@ use windows::Win32::Graphics::Gdi::*;
 use windows::Win32::System::Registry::*;
 use windows::Win32::UI::Accessibility::{HCF_HIGHCONTRASTON, HIGHCONTRASTW};
 use windows::Win32::UI::WindowsAndMessaging::*;
-use windows::core::w;
+use windows::core::{PCWSTR, w};
 
 /// Like `es-HN`.
 pub fn language() -> String {
@@ -19,13 +19,21 @@ pub fn language() -> String {
 
 /// Whether apps are set to dark.
 pub fn prefers_dark() -> bool {
+    is_dark(w!("AppsUseLightTheme"))
+}
+
+pub fn taskbar_is_dark() -> bool {
+    is_dark(w!("SystemUsesLightTheme"))
+}
+
+fn is_dark(setting: PCWSTR) -> bool {
     let (mut light, mut size) = (1u32, 4u32);
     // SAFETY: static strings, and `light` is the four bytes we say.
     let read = unsafe {
         RegGetValueW(
             HKEY_CURRENT_USER,
             w!(r"Software\Microsoft\Windows\CurrentVersion\Themes\Personalize"),
-            w!("AppsUseLightTheme"),
+            setting,
             RRF_RT_REG_DWORD,
             None,
             Some((&raw mut light).cast()),

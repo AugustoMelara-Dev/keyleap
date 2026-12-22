@@ -47,6 +47,50 @@ impl Index {
 }
 
 /// Places labels one batch at a time; what is placed does not move.
+const SPOTS: usize = 10;
+
+/// Where a label may go, best first: beside its element, then hanging from a
+/// corner, and over it only when nothing else is left.
+fn spots(target: Rect, (width, height): (i32, i32), screen: &Rect) -> [Rect; SPOTS] {
+    let middle = target.top + (target.height() - height) / 2;
+    let tuck = height / 4;
+    let center = target.center().x - width / 2;
+    [
+        (target.left - width, middle),
+        (target.left - tuck, target.bottom - tuck),
+        (target.left - tuck, target.top - height + tuck),
+        (target.left, target.bottom - height),
+        (center, target.bottom - tuck),
+        (center, target.top - height + tuck),
+        (target.right - width / 2, target.bottom - height / 2),
+        (target.right - width / 2, target.top - height / 2),
+        (target.right, middle),
+        (target.left, middle),
+    ]
+    .map(|(x, y)| Rect::sized(x, y, width, height).moved_inside(screen))
+}
+
+/// Splits items into rows and columns, longest first. A list whose labels jump
+/// from side to side is hard to scan, so each line decides together.
+fn lines_of(items: &[(Rect, (i32, i32))]) -> Vec<Vec<usize>> {
+    let mut lines: HashMap<(bool, i32, i32), Vec<usize>> = HashMap::new();
+    for (i, (rect, _)) in items.iter().enumerate() {
+        lines.entry((true, rect.left, rect.height())).or_default().push(i);
+        lines.entry((false, rect.top, rect.height())).or_default().push(i);
+    }
+    let mut lines: Vec<_> = lines.into_iter().collect();
+    lines.sort_by_key(|(key, line)| (std::cmp::Reverse(line.len()), *key));
+    let mut taken = vec![false; items.len()];
+    let mut result = Vec::new();
+    for (_, mut line) in lines {
+        line.retain(|&i| !std::mem::replace(&mut taken[i], true));
+        if !line.is_empty() {
+            result.push(line);
+        }
+    }
+    result
+}
+
 #[derive(Default)]
 pub struct Layout {
     labels: Index,
@@ -63,45 +107,69 @@ impl Layout {
                 self.elements.add(*rect);
             }
         }
-        items
-            .iter()
-            .map(|&(rect, size)| self.place_one(rect, size, screens))
-            .collect()
-    }
-
-    fn place_one(&mut self, target: Rect, (width, height): (i32, i32), screens: &[Rect]) -> Rect {
-        let screen = screen_of(target.center(), screens);
-        let label_area = i64::from(width) * i64::from(height);
-        let middle = target.top + (target.height() - height) / 2;
-        let tuck = height / 4;
-        let spots = [
-            (target.left - width, middle),
-            (target.left - tuck, target.bottom - tuck),
-            (target.left - tuck, target.top - height + tuck),
-            (target.center().x - width / 2, target.bottom - tuck),
-            (target.center().x - width / 2, target.top - height + tuck),
-            (target.right - width / 2, target.bottom - height / 2),
-            (target.right - width / 2, target.top - height / 2),
-            (target.right, middle),
-            (target.left, middle),
-        ];
-        let mut best: Option<(i64, Rect)> = None;
-        for (order, (x, y)) in spots.into_iter().enumerate() {
-            let spot = Rect::sized(x, y, width, height).moved_inside(&screen);
-            let (over_labels, worst) = self.labels.overlap(&spot);
-            if worst * 100 > label_area * MAX_COVER {
-                continue;
-            }
-            let (over_elements, _) = self.elements.overlap(&spot);
-            let cost = over_labels * 12 + over_elements + label_area * order as i64 / 24;
-            if best.is_none_or(|(lowest, _)| cost < lowest) {
-                best = Some((cost, spot));
+        let mut places = vec![None; items.len()];
+        for group in lines_of(items) {
+            let spot = self.shared_spot(&group, items, screens);
+            for i in group {
+                let (rect, size) = items[i];
+                places[i] = Some(self.place_one(rect, size, screens, spot));
             }
         }
-        let place = match best {
-            Some((_, spot)) => spot,
-            None => self.nearest_gap(target.center(), width, height, &screen),
-        };
+        places.into_iter().flatten().collect()
+    }
+
+    /// The side that suits a whole row or column best.
+    fn shared_spot(&self, group: &[usize], items: &[(Rect, (i32, i32))], screens: &[Rect]) -> Option<usize> {
+        if group.len() < 2 {
+            return None;
+        }
+        (0..SPOTS).min_by_key(|&order| {
+            let mut previous = Rect::default();
+            let mut total = 0;
+            for &i in group {
+                let (rect, size) = items[i];
+                let spot = spots(rect, size, &screen_of(rect.center(), screens))[order];
+                let area = i64::from(size.0) * i64::from(size.1);
+                // One that cannot go there breaks the line: count it dearly.
+                total += self.cost(rect, spot, order, area).unwrap_or(area * 12)
+                    + previous.intersect(&spot).area() * 12;
+                previous = spot;
+            }
+            total
+        })
+    }
+
+    /// Lower is better; `None` when it would hide another label.
+    fn cost(&self, target: Rect, spot: Rect, order: usize, label_area: i64) -> Option<i64> {
+        let (over_labels, worst) = self.labels.overlap(&spot);
+        if worst * 100 > label_area * MAX_COVER {
+            return None;
+        }
+        let (mut over_elements, _) = self.elements.overlap(&spot);
+        // A tall button has room around its icon. Better there than on the
+        // button next to it, where nobody could tell whose label it is.
+        if target.height() * 2 >= spot.height() * 3 {
+            over_elements -= target.intersect(&spot).area() * 3 / 4;
+        }
+        Some(over_labels * 12 + over_elements + label_area * order as i64 / 24)
+    }
+
+    fn place_one(&mut self, target: Rect, size: (i32, i32), screens: &[Rect], shared: Option<usize>) -> Rect {
+        let screen = screen_of(target.center(), screens);
+        let label_area = i64::from(size.0) * i64::from(size.1);
+        let spots = spots(target, size, &screen);
+        let with_the_others = shared
+            .map(|order| spots[order])
+            .filter(|&spot| self.cost(target, spot, 0, label_area).is_some());
+        let place = with_the_others
+            .or_else(|| {
+                let costs = spots.iter().enumerate().filter_map(|(order, &spot)| {
+                    self.cost(target, spot, order, label_area)
+                        .map(|cost| (cost, spot))
+                });
+                costs.min_by_key(|&(cost, _)| cost).map(|(_, spot)| spot)
+            })
+            .unwrap_or_else(|| self.nearest_gap(target.center(), size.0, size.1, &screen));
         self.labels.add(place);
         place
     }
@@ -182,6 +250,29 @@ mod tests {
                 assert_eq!(a.intersect(b).area(), 0, "{a:?} {b:?}");
             }
         }
+    }
+
+    #[test]
+    fn a_label_in_a_packed_toolbar_stays_on_its_own_button() {
+        let mut targets: Vec<Rect> = (0..8).map(|i| Rect::sized(110 + i * 48, 90, 47, 46)).collect();
+        targets.push(Rect::sized(110, 136, 380, 26));
+        targets.push(Rect::sized(110, 64, 380, 26));
+        let labels = place(&targets);
+        for (label, button) in labels.iter().zip(&targets).take(8) {
+            assert!(
+                label.intersect(button).area() * 2 > label.area(),
+                "{label:?} {button:?}"
+            );
+        }
+    }
+
+    #[test]
+    fn a_list_beside_icons_keeps_its_labels_in_one_column() {
+        let mut targets: Vec<Rect> = (0..5).map(|i| Rect::sized(12, 40 + i * 44, 38, 38)).collect();
+        targets.extend((0..18).map(|i| Rect::sized(62, 70 + i * 22, 290, 22)));
+        let labels = place(&targets);
+        let column: Vec<i32> = labels[5..].iter().map(|l| l.left).collect();
+        assert!(column.iter().all(|&left| left == column[0]), "{column:?}");
     }
 
     proptest! {

@@ -35,7 +35,7 @@ jobs:
       - name: Build
         run: cargo build --release -p keyleap -p driver -p fixture-win32
       - name: Use the app on a desktop
-        timeout-minutes: 6
+        timeout-minutes: 9
         shell: pwsh
         run: |
           New-Item -ItemType Directory -Force evidence | Out-Null

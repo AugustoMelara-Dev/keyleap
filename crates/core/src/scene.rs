@@ -34,7 +34,7 @@ pub struct Scene {
     pieces: Vec<Piece>,
 }
 
-const BAR_MARGIN: i32 = 48;
+const BAR_MARGIN: i32 = 72;
 
 impl Scene {
     /// Splits a view among the monitors that show some of it.

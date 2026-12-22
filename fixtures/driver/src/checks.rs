@@ -56,12 +56,12 @@ fn percentile(values: &mut [f64], p: f64) -> f64 {
 
 /// Many clicks in a row, each on a known button, with a key typed right after.
 fn many_clicks(eyes: &Eyes, fixture: &Fixture, limit: Duration, wanted: usize) -> Result<String, String> {
-    let (mut times, started) = (Vec::new(), Instant::now());
-    let mut memory = 0;
+    let (mut done, started) = (0, Instant::now());
+    let mut memory = Vec::new();
     let mut random = 7u32;
     let mut previous = 0;
-    while times.len() < wanted && started.elapsed() < limit {
-        let i = times.len();
+    while done < wanted && started.elapsed() < limit {
+        let i = done;
         random = random.wrapping_mul(1_103_515_245).wrapping_add(12_345);
         let mut button = (random >> 16) as i32 % 60 + 1;
         // Twice in a row on the same one is a double click, as with a mouse.
@@ -69,11 +69,7 @@ fn many_clicks(eyes: &Eyes, fixture: &Fixture, limit: Duration, wanted: usize) -
             button = button % 60 + 1;
         }
         previous = button;
-        let pressed = alt(DOT);
-        let seen = eyes
-            .wait(4000, |s| !s.labels.is_empty())
-            .ok_or(format!("no labels, round {i}"))?;
-        times.push((seen.since.unwrap() - pressed).as_secs_f64() * 1000.0);
+        let seen = open_labels(eyes).map_err(|e| format!("{e}, round {i}"))?;
         let label = label_of(&seen, fixture.button_rect(button))?;
         type_letters(&label);
         let expected = format!("{} left {button}", i + 1);
@@ -84,23 +80,45 @@ fn many_clicks(eyes: &Eyes, fixture: &Fixture, limit: Duration, wanted: usize) -
             )
         })?;
         idle(eyes)?;
-        if i == wanted.min(100) / 2 {
-            memory = memory_kb();
+        done += 1;
+        if i % (wanted / 10).max(1) == 0 {
+            memory.push(memory_kb());
         }
     }
     let text = fixture.typed();
     if !text.is_empty() {
         return Err(format!("{} keys leaked", text.chars().count()));
     }
-    let grown = memory_kb() as i64 - memory as i64;
     Ok(format!(
-        "{} clicks, all on their button, no key leaked; labels in p50 {:.0} ms, p95 {:.0} ms; memory {} KB, {grown:+} KB since half way; {:.1} s",
-        times.len(),
-        percentile(&mut times.clone(), 0.5),
-        percentile(&mut times, 0.95),
-        memory_kb(),
+        "{done} clicks, all on their button, no key leaked, {:.1} s; memory in KB along the way: {memory:?}",
         started.elapsed().as_secs_f64()
     ))
+}
+
+/// From the shortcut to the labels, at the pace of a person.
+fn speed(eyes: &Eyes, rounds: usize) -> Result<String, String> {
+    let mut times = Vec::new();
+    for _ in 0..rounds {
+        pause(250);
+        let pressed = alt(DOT);
+        let seen = eyes.wait(4000, |s| !s.labels.is_empty()).ok_or("no labels")?;
+        times.push((seen.since.unwrap() - pressed).as_secs_f64() * 1000.0);
+        tap(VK_ESCAPE);
+        idle(eyes)?;
+    }
+    Ok(format!(
+        "{} labels in p50 {:.0} ms, p95 {:.0} ms, {rounds} times",
+        eyes_count(eyes)?,
+        percentile(&mut times.clone(), 0.5),
+        percentile(&mut times, 0.95)
+    ))
+}
+
+fn eyes_count(eyes: &Eyes) -> Result<usize, String> {
+    let count = open_labels(eyes)?.labels.len();
+    tap(VK_ESCAPE);
+    idle(eyes)?;
+    Ok(count)
 }
 
 /// Opens labels, disturbs the window, types the label and expects no click.
@@ -268,9 +286,10 @@ pub fn run(eyes: Eyes) -> bool {
         save_screen(&out.join("labels.png"));
         tap(VK_ESCAPE);
     }
+    report.check("speed", speed(&eyes, 40));
     report.check(
         "many clicks",
-        many_clicks(&eyes, &fixture, Duration::from_secs(150), rounds),
+        many_clicks(&eyes, &fixture, Duration::from_secs(330), rounds),
     );
     report.check("kinds of click", click_kinds(&eyes, &fixture));
     report.check("keys are given back", keys_are_given_back(&eyes, &fixture));

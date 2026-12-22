@@ -21,3 +21,8 @@
 | 2026-12-22 | Gana la propuesta «faro»: los dos jueces la eligieron sin verse | Se le sumó de `mora` y `teja` el bloque de color en la letra que falta, se angostó y se le sacó la sombra |
 | 2026-12-22 | Las letras se dibujan con un rasterizador propio de 150 líneas en `core`, con los contornos guardados en el código | El mismo dibujo sirve en la app y en la página, sin cargar DirectWrite en reposo |
 | 2026-12-22 | El acento es rosa y solo significa «tu próxima tecla actúa acá» | Azul es de Windows y VS Code, amarillo de carpetas, rojo error y verde éxito |
+| 2026-12-22 | La ventana de ajustes usa controles de Windows de verdad, pintados con nuestro dibujo, y no GPUI, WebView2 ni Slint | GPUI Kit no compila con Rust 1.97. WebView2 abre conexiones propias y rompería «ninguna conexión de red». La licencia de Slint obliga a terceros. Un botón de Windows ya trae foco, teclado y Narrador |
+| 2026-12-22 | El mismo atajo, con las etiquetas en pantalla, las cierra | Es lo que la mano intenta primero |
+| 2026-12-22 | Dos clics nuestros seguidos en el mismo botón cuentan como doble clic, igual que con un mouse | Windows lo decide por tiempo y distancia. Falsearlo sería sorprender a la app |
+| 2026-12-22 | Si la ventana se mueve con las etiquetas puestas, se cierran | Una etiqueta que ya no está sobre su botón confunde, aunque el clic se fuera a cancelar |
+| 2026-12-22 | Los ajustes se guardan en un texto `clave = valor` en `%APPDATA%`, y el residente relee cuando la otra ventana avisa | Se puede leer y arreglar a mano, y no hace falta una librería |

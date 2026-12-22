@@ -6,7 +6,14 @@
   {"id": "1.1", "ola": 1, "que": "Tiempos de lectura en Explorador, Edge, Chrome, Firefox y VS Code", "archivos": ["spikes/desktop-probe/src/read.rs"], "comando": "desktop-probe evidence read", "estado": "hecha"},
   {"id": "1.2", "ola": 1, "que": "Dibujo: ventana por capas contra DirectComposition", "archivos": ["spikes/desktop-probe/src/draw.rs"], "comando": "desktop-probe evidence draw", "estado": "hecha"},
   {"id": "1.3", "ola": 1, "que": "Clic por patrón contra entrada simulada; menús abiertos", "archivos": ["spikes/desktop-probe/src/act.rs"], "comando": "desktop-probe evidence act", "estado": "hecha"},
-  {"id": "2.1", "ola": 2, "que": "Núcleo completo con sus propiedades", "archivos": ["crates/core"], "comando": "PROPERTY_CASES=100000 cargo test --release -p keyleap-core", "estado": "en curso"},
-  {"id": "2.2", "ola": 2, "que": "Contratos de Windows, captura de teclado y clic seguro", "archivos": ["crates/win", "crates/app"], "comando": "corrida del workflow windows", "estado": "en curso"},
-  {"id": "2.3", "ola": 2, "que": "Cinco propuestas visuales, elección a ciegas y docs/design.md", "archivos": ["docs/design.md"], "comando": "workflow de diseño", "estado": "hecha"}
+  {"id": "2.1", "ola": 2, "que": "Núcleo completo con sus propiedades", "archivos": ["crates/core"], "comando": "PROPERTY_CASES=100000 cargo test --release -p keyleap-core", "estado": "hecha"},
+  {"id": "2.2", "ola": 2, "que": "Contratos de Windows, captura de teclado y clic seguro", "archivos": ["crates/win", "crates/app"], "comando": "corrida del workflow windows", "estado": "hecha"},
+  {"id": "2.3", "ola": 2, "que": "Cinco propuestas visuales, elección a ciegas y docs/design.md", "archivos": ["docs/design.md"], "comando": "workflow de diseño", "estado": "hecha"},
+  {"id": "3.1", "ola": 3, "que": "Búsqueda y cuadrícula en Windows real", "archivos": ["crates/core/src/scene.rs", "fixtures/driver"], "comando": "corrida del workflow windows", "estado": "hecha"},
+  {"id": "3.2", "ola": 3, "que": "Desplazamiento, monitores y escalas en Windows real", "archivos": ["fixtures/driver"], "comando": "corrida del workflow windows", "estado": "pendiente"},
+  {"id": "3.3", "ola": 3, "que": "Ajustes y primer uso", "archivos": ["crates/settings", "crates/win/src/ui"], "comando": "scripts/verify y corrida del workflow windows", "estado": "en curso"},
+  {"id": "3.4", "ola": 3, "que": "Página web con el núcleo en WASM", "archivos": ["site"], "comando": "site/check", "estado": "en curso"},
+  {"id": "3.5", "ola": 3, "que": "Instalador, versión portable e íconos", "archivos": ["packaging"], "comando": "corrida del workflow package", "estado": "en curso"},
+  {"id": "3.6", "ola": 3, "que": "Apps de prueba y matriz", "archivos": ["fixtures"], "comando": "corrida del workflow matrix", "estado": "en curso"},
+  {"id": "3.7", "ola": 3, "que": "Video de cada función", "archivos": [".github/workflows"], "comando": "corrida del workflow windows", "estado": "pendiente"}
 ]

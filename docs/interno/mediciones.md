@@ -50,3 +50,19 @@ Firefox tarda entre 2 y 3 s la primera vez con la página de 2744 elementos. VS 
 Preguntar qué hay debajo de un punto cuesta de 1.3 a 2.4 ms, y releer un rectángulo 0.2 ms: se puede hacer siempre.
 
 La comprobación contra el elemento leído coincide (el mismo o uno de adentro) en 38 de 43 casos en Edge, 39 de 43 en VS Code, 40 de 42 en Firefox y 49 de 50 en el Explorador. Los que no coinciden son los tres botones de la ventana, que contesta el marco y no la app, y enlaces tapados por el borde o por otra cosa. Para los del marco hace falta comparar también tipo y rectángulo; para los tapados, no hacer clic es lo correcto.
+
+## Ola 2 · La app en un escritorio real
+
+[EJECUTADO] https://github.com/AugustoMelara-Dev/keyleap/actions/runs/51202234021, Windows Server 2025, `driver.exe evidence 1000`.
+
+| Qué | Resultado |
+|---|---|
+| Activaciones seguidas | 1 000, todas en su botón, ninguna tecla perdida, 230 s |
+| Memoria privada en reposo, recién abierta | 2.2 MB |
+| Memoria privada en cada décima parte del recorrido, en KB | 3420, 3612, 4368, 3896, 3988, 3780, 4280, 3996, 4280, 4248 |
+| Del atajo a 65 etiquetas, ventana clásica de Win32 | p50 103 ms, p95 120 ms, 40 veces |
+| `Esc` con la app de abajo colgada | 1 ms |
+| Se rinde sola con una app colgada | 1.7 s |
+| `keyleap.exe` | 343 KB (corrida 51194378396) |
+
+Las propiedades del núcleo pasaron con 100 000 casos cada una en 74 s: `PROPERTY_CASES=100000 PROPTEST_CASES=100000 cargo test --release -p keyleap-core`, 59 pruebas.

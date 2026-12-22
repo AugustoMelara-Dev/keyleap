@@ -1,8 +1,8 @@
 # Estado
 
-**Ola:** 2 · Núcleo y dirección visual. Las olas 0 y 1 cerraron. El diseño está congelado en `docs/design.md`.
+**Ola:** 3 · La app completa. Las olas 0, 1 y 2 cerraron. Contratos y diseño están congelados (`docs/design.md`, `crates/core`).
 
-**Siguiente paso exacto:** mirar la última corrida del workflow `windows` (artefacto `evidence`, `driver.txt`): cada línea es una comprobación de la app en un escritorio real. Arreglar lo que diga FAIL. Después, 100 000 casos por propiedad y cerrar la ola.
+**Siguiente paso exacto:** integrar de a uno lo que entreguen los cuatro constructores (ajustes, página, instalador, apps de prueba), correr en Windows y grabar el video de cada función.
 
 ## Bloqueado por Augusto
 1. **El nombre.** Mientras tanto sigue Keyleap, que está libre en crates.io y winget. Tiene dos repos chicos con el mismo nombre en GitHub y se parece a keyhop, un rival. Las diez opciones, de mejor a peor:

@@ -1,0 +1,323 @@
+//! What the person can change, and the text file it lives in.
+//!
+//! One `key = value` per line. A line we do not understand is skipped and the
+//! default stays, so a typo never leaves the app without its shortcuts.
+
+use crate::labels::{DEFAULT_ALPHABET, Labeler};
+use crate::session::{Activation, Scope};
+
+#[derive(Debug, Clone, Copy, PartialEq, Eq)]
+pub enum Theme {
+    Auto,
+    Light,
+    Dark,
+}
+
+#[derive(Debug, Clone, Copy, PartialEq, Eq)]
+pub enum Language {
+    Auto,
+    English,
+    Spanish,
+}
+
+/// A system shortcut: modifiers plus a virtual key code.
+#[derive(Debug, Clone, Copy, PartialEq, Eq)]
+pub struct Shortcut {
+    pub ctrl: bool,
+    pub alt: bool,
+    pub shift: bool,
+    pub win: bool,
+    pub key: u32,
+}
+
+const NAMED: [(&str, u32); 19] = [
+    ("Space", 0x20),
+    ("PageUp", 0x21),
+    ("PageDown", 0x22),
+    ("End", 0x23),
+    ("Home", 0x24),
+    ("Left", 0x25),
+    ("Up", 0x26),
+    ("Right", 0x27),
+    ("Down", 0x28),
+    ("Insert", 0x2D),
+    ("Delete", 0x2E),
+    ("CapsLock", 0x14),
+    ("Tab", 0x09),
+    ("Enter", 0x0D),
+    ("Plus", 0xBB),
+    ("Comma", 0xBC),
+    ("Minus", 0xBD),
+    ("Period", 0xBE),
+    ("Pause", 0x13),
+];
+
+impl Shortcut {
+    const fn alt(key: u32, shift: bool) -> Self {
+        Shortcut {
+            ctrl: false,
+            alt: true,
+            shift,
+            win: false,
+            key,
+        }
+    }
+
+    /// `Ctrl+Alt+J`. A lone key is refused: it would stop working everywhere
+    /// else. Function keys are fine alone, except F12, which Windows keeps.
+    pub fn parse(text: &str) -> Option<Self> {
+        let mut shortcut = Shortcut::alt(0, false);
+        shortcut.alt = false;
+        for part in text.split('+').map(str::trim) {
+            let part_of = |name: &str| part.eq_ignore_ascii_case(name);
+            let flag = if part_of("Ctrl") {
+                &mut shortcut.ctrl
+            } else if part_of("Alt") {
+                &mut shortcut.alt
+            } else if part_of("Shift") {
+                &mut shortcut.shift
+            } else if part_of("Win") {
+                &mut shortcut.win
+            } else {
+                if shortcut.key != 0 {
+                    return None;
+                }
+                shortcut.key = key_code(part)?;
+                continue;
+            };
+            *flag = true;
+        }
+        let alone = !(shortcut.ctrl || shortcut.alt || shortcut.win);
+        let function_key = (0x70..=0x87).contains(&shortcut.key) && shortcut.key != 0x7B;
+        (shortcut.key != 0 && (!alone || function_key)).then_some(shortcut)
+    }
+}
+
+fn key_code(name: &str) -> Option<u32> {
+    if let Some(&(_, code)) = NAMED.iter().find(|(n, _)| n.eq_ignore_ascii_case(name)) {
+        return Some(code);
+    }
+    let upper = name.to_ascii_uppercase();
+    match upper.as_bytes() {
+        [c] if c.is_ascii_alphanumeric() => Some(u32::from(*c)),
+        [b'F', rest @ ..] if !rest.is_empty() => {
+            let number: u32 = upper[1..].parse().ok()?;
+            (1..=24).contains(&number).then(|| 0x6F + number)
+        }
+        // Keys whose sign depends on the layout.
+        [b'#', ..] => u32::from_str_radix(&upper[1..], 16)
+            .ok()
+            .filter(|c| (1..255).contains(c)),
+        _ => None,
+    }
+}
+
+impl std::fmt::Display for Shortcut {
+    fn fmt(&self, f: &mut std::fmt::Formatter<'_>) -> std::fmt::Result {
+        for (on, name) in [
+            (self.ctrl, "Ctrl+"),
+            (self.alt, "Alt+"),
+            (self.shift, "Shift+"),
+            (self.win, "Win+"),
+        ] {
+            if on {
+                f.write_str(name)?;
+            }
+        }
+        match self.key {
+            key @ (0x30..=0x39 | 0x41..=0x5A) => write!(f, "{}", key as u8 as char),
+            key @ 0x70..=0x87 => write!(f, "F{}", key - 0x6F),
+            key => match NAMED.iter().find(|&&(_, code)| code == key) {
+                Some((name, _)) => f.write_str(name),
+                None => write!(f, "#{key:02X}"),
+            },
+        }
+    }
+}
+
+/// Every shortcut, in the order settings shows them.
+pub const ACTIVATIONS: [(&str, Activation); 5] = [
+    ("labels", Activation::Labels(Scope::ActiveWindow)),
+    ("everywhere", Activation::Labels(Scope::Everything)),
+    ("search", Activation::Search),
+    ("grid", Activation::Grid),
+    ("scroll", Activation::Scroll),
+];
+
+#[derive(Debug, Clone, PartialEq, Eq)]
+pub struct Config {
+    /// In the order of `ACTIVATIONS`. `None` is a shortcut turned off.
+    pub shortcuts: [Option<Shortcut>; ACTIVATIONS.len()],
+    pub alphabet: String,
+    /// Label size in percent.
+    pub size: i32,
+    pub theme: Theme,
+    pub language: Language,
+    /// File names of programs where the shortcuts stay off, in lower case.
+    pub excluded: Vec<String>,
+    /// The first run was finished or skipped.
+    pub welcomed: bool,
+}
+
+pub const SIZES: std::ops::RangeInclusive<i32> = 80..=200;
+
+impl Default for Config {
+    fn default() -> Self {
+        Config {
+            shortcuts: [
+                Some(Shortcut::alt(0xBE, false)),
+                Some(Shortcut::alt(0xBE, true)),
+                None,
+                Some(Shortcut::alt(0xBC, false)),
+                Some(Shortcut::alt(0xBD, false)),
+            ],
+            alphabet: DEFAULT_ALPHABET.to_owned(),
+            size: 100,
+            theme: Theme::Auto,
+            language: Language::Auto,
+            excluded: Vec::new(),
+            welcomed: false,
+        }
+    }
+}
+
+const THEMES: [(&str, Theme); 3] = [
+    ("auto", Theme::Auto),
+    ("light", Theme::Light),
+    ("dark", Theme::Dark),
+];
+const LANGUAGES: [(&str, Language); 3] = [
+    ("auto", Language::Auto),
+    ("en", Language::English),
+    ("es", Language::Spanish),
+];
+
+fn pick<T: Copy>(options: &[(&str, T)], value: &str) -> Option<T> {
+    options.iter().find(|(name, _)| *name == value).map(|&(_, v)| v)
+}
+
+fn name_of<'a, T: PartialEq>(options: &[(&'a str, T)], value: &T) -> &'a str {
+    options
+        .iter()
+        .find(|(_, v)| v == value)
+        .map_or("", |(name, _)| name)
+}
+
+impl Config {
+    pub fn parse(text: &str) -> Self {
+        let mut config = Config::default();
+        for line in text.trim_start_matches('\u{feff}').lines() {
+            if let Some((key, value)) = line.split_once('=') {
+                config.set(key.trim(), value.trim());
+            }
+        }
+        config
+    }
+
+    /// Changes one setting. False, and nothing changes, when it makes no sense.
+    pub fn set(&mut self, key: &str, value: &str) -> bool {
+        let done = match key {
+            "letters" => Labeler::new(value).ok().map(|_| self.alphabet = value.to_owned()),
+            "size" => value
+                .parse()
+                .ok()
+                .filter(|size| SIZES.contains(size))
+                .map(|size| self.size = size),
+            "theme" => pick(&THEMES, value).map(|theme| self.theme = theme),
+            "language" => pick(&LANGUAGES, value).map(|language| self.language = language),
+            "welcomed" => value.parse().ok().map(|yes| self.welcomed = yes),
+            "excluded" => {
+                let names = value.split(',').map(|name| name.trim().to_lowercase());
+                self.excluded = names.filter(|name| !name.is_empty()).collect();
+                Some(())
+            }
+            _ => ACTIVATIONS
+                .iter()
+                .position(|(name, _)| key.strip_prefix("shortcut.") == Some(name))
+                .and_then(|i| self.set_shortcut(i, value)),
+        };
+        done.is_some()
+    }
+
+    fn set_shortcut(&mut self, index: usize, value: &str) -> Option<()> {
+        if value == "off" {
+            self.shortcuts[index] = None;
+            return Some(());
+        }
+        let shortcut = Shortcut::parse(value)?;
+        let taken = self.shortcuts.iter().position(|s| *s == Some(shortcut));
+        if taken.is_some_and(|other| other != index) {
+            return None;
+        }
+        self.shortcuts[index] = Some(shortcut);
+        Some(())
+    }
+}
+
+impl std::fmt::Display for Config {
+    fn fmt(&self, f: &mut std::fmt::Formatter<'_>) -> std::fmt::Result {
+        // Off first: otherwise swapping two shortcuts could not be read back.
+        for (name, _) in ACTIVATIONS {
+            writeln!(f, "shortcut.{name} = off")?;
+        }
+        for ((name, _), shortcut) in ACTIVATIONS.iter().zip(&self.shortcuts) {
+            if let Some(shortcut) = shortcut {
+                writeln!(f, "shortcut.{name} = {shortcut}")?;
+            }
+        }
+        writeln!(f, "letters = {}", self.alphabet)?;
+        writeln!(f, "size = {}", self.size)?;
+        writeln!(f, "theme = {}", name_of(&THEMES, &self.theme))?;
+        writeln!(f, "language = {}", name_of(&LANGUAGES, &self.language))?;
+        writeln!(f, "excluded = {}", self.excluded.join(", "))?;
+        writeln!(f, "welcomed = {}", self.welcomed)
+    }
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+    use proptest::prelude::*;
+
+    #[test]
+    fn a_broken_line_keeps_the_default() {
+        let config = Config::parse("size = huge\nshortcut.labels = J\nletters = aa\nnonsense\ntheme = dark");
+        assert_eq!(
+            config,
+            Config {
+                theme: Theme::Dark,
+                ..Config::default()
+            }
+        );
+    }
+
+    #[test]
+    fn two_actions_cannot_share_a_shortcut() {
+        let mut config = Config::default();
+        assert!(!config.set("shortcut.grid", "Alt+Period"));
+        assert!(config.set("shortcut.grid", "Ctrl+Alt+G"));
+    }
+
+    #[test]
+    fn a_lone_letter_or_f12_is_not_a_shortcut() {
+        assert_eq!(Shortcut::parse("Shift+A"), None);
+        assert_eq!(Shortcut::parse("F12"), None);
+        assert!(Shortcut::parse("F8").is_some());
+    }
+
+    proptest! {
+        #[test]
+        fn what_is_saved_is_what_is_read(
+            keys in prop::collection::vec((any::<bool>(), any::<bool>(), 1u32..255), 5),
+            size in SIZES,
+            excluded in prop::collection::vec("[a-z]{1,8}\\.exe", 0..4),
+        ) {
+            let mut config = Config { size, excluded, ..Config::default() };
+            for (i, (ctrl, shift, key)) in keys.into_iter().enumerate() {
+                let shortcut = Shortcut { ctrl, alt: true, shift, win: false, key };
+                config.shortcuts[i] = (!config.shortcuts.contains(&Some(shortcut))).then_some(shortcut);
+            }
+            prop_assert_eq!(Config::parse(&config.to_string()), config);
+        }
+    }
+}

@@ -15,6 +15,13 @@ pub struct Rect {
     pub bottom: i32,
 }
 
+/// A monitor and its scale, in percent.
+#[derive(Debug, Clone, Copy, PartialEq, Eq)]
+pub struct Screen {
+    pub area: Rect,
+    pub scale: i32,
+}
+
 impl Rect {
     pub const fn new(left: i32, top: i32, right: i32, bottom: i32) -> Self {
         Rect {

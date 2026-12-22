@@ -30,6 +30,20 @@ pub struct Modifiers {
     pub alt: bool,
 }
 
+#[derive(Debug, Clone, Copy, PartialEq, Eq)]
+pub enum Modifier {
+    Shift,
+    Ctrl,
+    Alt,
+}
+
+/// What the keyboard layout makes of a physical key.
+#[derive(Clone, Copy, PartialEq, Eq)]
+pub enum Meaning {
+    Modifier(Modifier),
+    Key { code: Code, text: Option<char> },
+}
+
 /// What was typed never leaves memory, and printing a key does not show it.
 #[derive(Clone, Copy, PartialEq, Eq)]
 pub struct Key {

@@ -1,10 +1,10 @@
 //! Labels on screen: growing, typing and searching by name.
 
 use super::types::*;
-use crate::geometry::Rect;
+use crate::geometry::{Rect, Screen};
 use crate::keys::{Code, Key};
 use crate::labels::Labeler;
-use crate::layout::Layout;
+use crate::layout::{Layout, screen_of};
 use crate::search;
 use crate::target::{Target, tidy};
 
@@ -27,7 +27,7 @@ pub(super) enum Outcome {
 }
 
 impl Labels {
-    pub(super) fn add(&mut self, targets: Vec<Target>, last: bool, settings: &Settings, screens: &[Rect]) {
+    pub(super) fn add(&mut self, targets: Vec<Target>, last: bool, settings: &Settings, screens: &[Screen]) {
         let mut targets = tidy(targets);
         targets.retain(|t| {
             !self.entries.iter().any(|e| {
@@ -37,13 +37,18 @@ impl Labels {
                 }
             })
         });
+        let areas: Vec<Rect> = screens.iter().map(|s| s.area).collect();
         let texts = self.labeler.take(targets.len(), last);
         let items: Vec<_> = targets
             .iter()
             .zip(&texts)
-            .map(|(t, text)| (t.rect, settings.label_size(text.len())))
+            .map(|(t, text)| {
+                let area = screen_of(t.rect.center(), &areas);
+                let scale = screens.iter().find(|s| s.area == area).map_or(100, |s| s.scale);
+                (t.rect, settings.label_size(text.len(), scale))
+            })
             .collect();
-        let places = self.layout.place(&items, screens);
+        let places = self.layout.place(&items, &areas);
         self.entries.extend(
             targets
                 .into_iter()

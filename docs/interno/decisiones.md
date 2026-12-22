@@ -14,3 +14,10 @@
 | 2026-12-22 | Mientras se lee la ventana, `Esc` cancela por un atajo del sistema, no por captura | Todavía no hay etiquetas en pantalla y la propiedad 4 prohíbe capturar |
 | 2026-12-22 | Una etiqueta que ya se ve no cambia nunca; lo que llega tarde crece desde una rama reservada | Cambiarla justo antes de la tecla haría clic en otro elemento |
 | 2026-12-22 | `Shift` clic derecho, `Ctrl` central, `Alt` doble, `Ctrl+Shift` solo mover; `Espacio` busca, `Tab` sigue haciendo clics | Se decide con la última letra, sin atajos aparte |
+| 2026-12-22 | Los elementos de una misma fila o columna eligen juntos de qué lado va la etiqueta | Cada uno por su cuenta saltaba de lado y una lista se leía en zigzag |
+| 2026-12-22 | Sesión, captura y Windows se unen en `core/front.rs`, detrás del trait `Platform` | La unión también se prueba con secuencias al azar: ahí apareció una tecla que quedaba apretada |
+| 2026-12-22 | Los modificadores se sueltan antes del clic y no se vuelven a apretar | Volver a apretarlos es la forma clásica de dejar uno pegado |
+| 2026-12-22 | Atajos de fábrica: `Alt+.` etiquetas, `Alt+Shift+.` todas las ventanas, `Alt+,` cuadrícula, `Alt+-` desplazar | Una mano, sin chocar con Windows ni con los menús. Se cambian en ajustes |
+| 2026-12-22 | Gana la propuesta «faro»: los dos jueces la eligieron sin verse | Se le sumó de `mora` y `teja` el bloque de color en la letra que falta, se angostó y se le sacó la sombra |
+| 2026-12-22 | Las letras se dibujan con un rasterizador propio de 150 líneas en `core`, con los contornos guardados en el código | El mismo dibujo sirve en la app y en la página, sin cargar DirectWrite en reposo |
+| 2026-12-22 | El acento es rosa y solo significa «tu próxima tecla actúa acá» | Azul es de Windows y VS Code, amarillo de carpetas, rojo error y verde éxito |

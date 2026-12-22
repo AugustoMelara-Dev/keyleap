@@ -1,0 +1,208 @@
+//! The message loop. One hidden window receives everything: shortcuts, answers
+//! from the reader, timers and news about other windows.
+
+use std::cell::{Cell, RefCell};
+use std::sync::mpsc::{Receiver, Sender, channel};
+use std::sync::{Arc, OnceLock};
+use std::time::Instant;
+
+use keyleap_core::session::Event;
+use windows::Win32::Foundation::*;
+use windows::Win32::System::LibraryLoader::GetModuleHandleW;
+use windows::Win32::UI::Accessibility::{HWINEVENTHOOK, SetWinEventHook, UnhookWinEvent};
+use windows::Win32::UI::HiDpi::*;
+use windows::Win32::UI::WindowsAndMessaging::*;
+use windows::core::{PCWSTR, Result, w};
+
+use crate::keyboard::ESCAPE_ID;
+use crate::reader::Answer;
+
+/// What the app does with the news. Everything arrives on the main thread.
+pub trait Host {
+    /// One of the shortcuts, by its place in the list.
+    fn shortcut(&mut self, index: usize);
+    fn event(&mut self, event: Event);
+    /// True when the app below must not see the key.
+    fn key(&mut self, key: u32, scan: u32, up: bool) -> bool;
+    /// When to call `event(Tick)`, in `now()` time.
+    fn deadline(&self) -> Option<u64>;
+    /// Another window came to the front.
+    fn foreground_changed(&mut self);
+    /// A message has been up long enough.
+    fn message_over(&mut self);
+    /// Monitors, scales or theme are different.
+    fn display_changed(&mut self);
+}
+
+thread_local! {
+    static HOST: RefCell<Option<Box<dyn Host>>> = const { RefCell::new(None) };
+    static ANSWERS: RefCell<Option<Receiver<Event>>> = const { RefCell::new(None) };
+    /// Keys that arrived while the host was busy with something else.
+    static LATE_KEYS: RefCell<Vec<(u32, u32, bool)>> = const { RefCell::new(Vec::new()) };
+    static WINDOW: Cell<isize> = const { Cell::new(0) };
+}
+
+const ANSWER: u32 = WM_APP + 1;
+const LATE_KEY: u32 = WM_APP + 2;
+const TIMER: usize = 1;
+const MESSAGE_TIMER: usize = 2;
+/// Enough to read one short line.
+const MESSAGE_MS: u32 = 2200;
+
+pub(crate) fn end_message_later(window: HWND) {
+    // SAFETY: a window of this thread.
+    unsafe { SetTimer(Some(window), MESSAGE_TIMER, MESSAGE_MS, None) };
+}
+
+/// Milliseconds since the app started.
+pub fn now() -> u64 {
+    static START: OnceLock<Instant> = OnceLock::new();
+    START.get_or_init(Instant::now).elapsed().as_millis() as u64
+}
+
+/// The hidden window and the way back to it from other threads.
+pub(crate) struct Mailbox {
+    pub window: HWND,
+    pub answer: Answer,
+}
+
+pub(crate) fn open_mailbox() -> Result<Mailbox> {
+    // SAFETY: the class outlives the process and `window_proc` is static.
+    let window = unsafe {
+        let _ = SetProcessDpiAwarenessContext(DPI_AWARENESS_CONTEXT_PER_MONITOR_AWARE_V2);
+        let instance = HINSTANCE(GetModuleHandleW(None)?.0);
+        let class = WNDCLASSW {
+            lpfnWndProc: Some(window_proc),
+            hInstance: instance,
+            lpszClassName: w!("KeyleapHost"),
+            ..Default::default()
+        };
+        RegisterClassW(&class);
+        CreateWindowExW(
+            WS_EX_TOOLWINDOW | WS_EX_NOACTIVATE,
+            w!("KeyleapHost"),
+            PCWSTR::null(),
+            WS_POPUP,
+            0,
+            0,
+            0,
+            0,
+            None,
+            None,
+            Some(instance),
+            None,
+        )?
+    };
+    let (sender, receiver): (Sender<Event>, _) = channel();
+    ANSWERS.set(Some(receiver));
+    WINDOW.set(window.0 as isize);
+    let handle = window.0 as isize;
+    let answer = Arc::new(move |event| {
+        let _ = sender.send(event);
+        // SAFETY: posting to a window that is gone only fails.
+        let _ = unsafe { PostMessageW(Some(HWND(handle as _)), ANSWER, WPARAM(0), LPARAM(0)) };
+    });
+    Ok(Mailbox { window, answer })
+}
+
+/// Runs until `WM_QUIT`.
+pub fn run(host: Box<dyn Host>) {
+    HOST.set(Some(host));
+    // SAFETY: `on_front` is static and the hook is removed below, on this
+    // thread; `message` outlives each call.
+    unsafe {
+        let front = SetWinEventHook(
+            EVENT_SYSTEM_FOREGROUND,
+            EVENT_SYSTEM_FOREGROUND,
+            None,
+            Some(on_front),
+            0,
+            0,
+            WINEVENT_OUTOFCONTEXT | WINEVENT_SKIPOWNPROCESS,
+        );
+        let mut message = MSG::default();
+        while GetMessageW(&mut message, None, 0, 0).0 > 0 {
+            DispatchMessageW(&message);
+        }
+        let _ = UnhookWinEvent(front);
+    }
+    HOST.take();
+}
+
+fn with_host(act: impl FnOnce(&mut dyn Host)) {
+    HOST.with(|host| {
+        let Ok(mut host) = host.try_borrow_mut() else {
+            return;
+        };
+        let Some(host) = host.as_deref_mut() else { return };
+        act(host);
+        let window = HWND(WINDOW.get() as _);
+        // SAFETY: a window of this thread.
+        unsafe {
+            match host.deadline() {
+                Some(due) => {
+                    SetTimer(Some(window), TIMER, due.saturating_sub(now()).max(1) as u32, None);
+                }
+                None => {
+                    let _ = KillTimer(Some(window), TIMER);
+                }
+            }
+        }
+    });
+}
+
+/// From the keyboard hook. True when the app below must not see the key.
+pub(crate) fn key(key: u32, scan: u32, up: bool) -> bool {
+    let mut swallow = None;
+    with_host(|host| swallow = Some(host.key(key, scan, up)));
+    swallow.unwrap_or_else(|| {
+        // Windows called us in the middle of our own work. Keep it for later
+        // instead of letting it reach the app below.
+        LATE_KEYS.with_borrow_mut(|keys| keys.push((key, scan, up)));
+        // SAFETY: a window of this thread.
+        let _ = unsafe { PostMessageW(Some(HWND(WINDOW.get() as _)), LATE_KEY, WPARAM(0), LPARAM(0)) };
+        true
+    })
+}
+
+unsafe extern "system" fn on_front(_: HWINEVENTHOOK, _: u32, _: HWND, _: i32, _: i32, _: u32, _: u32) {
+    with_host(|host| host.foreground_changed());
+}
+
+unsafe extern "system" fn window_proc(window: HWND, message: u32, wparam: WPARAM, lparam: LPARAM) -> LRESULT {
+    match message {
+        WM_HOTKEY if wparam.0 >= ESCAPE_ID as usize => with_host(|host| {
+            use keyleap_core::keys::{Code, Key};
+            host.event(Event::Key(Key::of(Code::Escape)));
+        }),
+        WM_HOTKEY => with_host(|host| host.shortcut(wparam.0)),
+        WM_TIMER if wparam.0 == MESSAGE_TIMER => {
+            // SAFETY: a window of this thread.
+            let _ = unsafe { KillTimer(Some(window), MESSAGE_TIMER) };
+            with_host(|host| host.message_over());
+        }
+        WM_TIMER => with_host(|host| host.event(Event::Tick)),
+        ANSWER => {
+            let events: Vec<Event> =
+                ANSWERS.with_borrow(|answers| answers.iter().flat_map(|a| a.try_iter()).collect());
+            for event in events {
+                with_host(|host| host.event(event));
+            }
+        }
+        LATE_KEY => {
+            for (code, scan, up) in LATE_KEYS.take() {
+                with_host(|host| {
+                    host.key(code, scan, up);
+                });
+            }
+        }
+        WM_DISPLAYCHANGE | WM_SETTINGCHANGE | WM_DPICHANGED => with_host(|host| host.display_changed()),
+        WM_DESTROY => {
+            // SAFETY: plain call.
+            unsafe { PostQuitMessage(0) }
+        }
+        // SAFETY: forwards the untouched arguments.
+        _ => return unsafe { DefWindowProcW(window, message, wparam, lparam) },
+    }
+    LRESULT(0)
+}

@@ -129,7 +129,7 @@ pub enum Effect {
         scope: Scope,
         purpose: Purpose,
     },
-    /// Forget the reading or click in progress.
+    /// Forget everything read, and the reading or click in progress.
     Abandon,
     /// Let `Esc` cancel while there is nothing on screen yet.
     WatchEscape(bool),
@@ -201,17 +201,18 @@ pub struct GridView<'a> {
 #[derive(Debug, Clone, PartialEq, Eq)]
 pub struct Settings {
     pub alphabet: String,
-    /// Label height in pixels and width per letter, at the scale in use.
+    /// In pixels at 100 %. Each screen multiplies them by its own scale.
     pub label_height: i32,
     pub label_padding: i32,
     pub letter_width: i32,
 }
 
 impl Settings {
-    pub(super) fn label_size(&self, letters: usize) -> (i32, i32) {
+    pub fn label_size(&self, letters: usize, scale: i32) -> (i32, i32) {
+        let scaled = |pixels: i32| (pixels * scale + 50) / 100;
         (
-            self.label_padding * 2 + self.letter_width * letters as i32,
-            self.label_height,
+            scaled(self.label_padding) * 2 + scaled(self.letter_width) * letters as i32,
+            scaled(self.label_height),
         )
     }
 }

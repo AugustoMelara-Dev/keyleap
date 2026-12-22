@@ -1,0 +1,239 @@
+use super::*;
+use crate::geometry::Rect;
+use crate::keys::Code;
+use crate::labels::DEFAULT_ALPHABET;
+use crate::session::{Activation, Refusal};
+use crate::target::{ForeignText, Target};
+use proptest::prelude::*;
+
+const SCREEN: Rect = Rect::new(0, 0, 1920, 1080);
+const ESC: u32 = 27;
+const SHIFT: u32 = 160;
+const CTRL: u32 = 162;
+const ALT: u32 = 164;
+
+/// A Windows that remembers what was asked, and sometimes says no.
+#[derive(Default)]
+struct Fake {
+    hook_fails: bool,
+    hooked: bool,
+    drawn: bool,
+    escape: bool,
+    held: BTreeSet<u32>,
+    pending: Vec<Turn>,
+    clicks: Vec<(TargetId, Click)>,
+    notices: Vec<Notice>,
+    labels: Vec<(String, TargetId)>,
+}
+
+impl Platform for Fake {
+    fn read(&mut self, turn: Turn, _: Scope, _: Purpose) {
+        self.pending.push(turn);
+    }
+    fn abandon(&mut self) {}
+    fn watch_escape(&mut self, on: bool) {
+        self.escape = on;
+    }
+    fn hook(&mut self, on: bool) -> bool {
+        self.hooked = on && !self.hook_fails;
+        self.hooked
+    }
+    fn held_keys(&mut self) -> Vec<u32> {
+        self.held.iter().copied().collect()
+    }
+    fn meaning(&mut self, key: u32, _: u32, _: Modifiers) -> Meaning {
+        let (code, text) = match key {
+            SHIFT => return Meaning::Modifier(Modifier::Shift),
+            CTRL => return Meaning::Modifier(Modifier::Ctrl),
+            ALT => return Meaning::Modifier(Modifier::Alt),
+            ESC => (Code::Escape, None),
+            32 => (Code::Space, Some(' ')),
+            9 => (Code::Tab, None),
+            8 => (Code::Backspace, None),
+            13 => (Code::Enter, None),
+            letter => {
+                let letter = char::from_u32(letter).unwrap().to_ascii_lowercase();
+                (Code::Letter(letter), Some(letter))
+            }
+        };
+        Meaning::Key { code, text }
+    }
+    fn draw(&mut self, view: &View<'_>) {
+        self.drawn = true;
+        if let View::Labels { entries, .. } = view {
+            self.labels = entries.iter().map(|e| (e.label.clone(), e.target.id)).collect();
+        }
+    }
+    fn clear(&mut self) {
+        self.drawn = false;
+    }
+    fn click(&mut self, turn: Turn, target: TargetId, how: Click) {
+        self.pending.push(turn);
+        self.clicks.push((target, how));
+    }
+    fn click_at(&mut self, turn: Turn, _: Point, _: Click) {
+        self.pending.push(turn);
+    }
+    fn scroll(&mut self, _: TargetId, _: Direction, _: Amount) {}
+    fn tell(&mut self, notice: Notice) {
+        self.notices.push(notice);
+    }
+}
+
+fn front() -> Front<Fake> {
+    let settings = Settings {
+        alphabet: DEFAULT_ALPHABET.to_owned(),
+        label_height: 20,
+        label_padding: 5,
+        letter_width: 9,
+    };
+    let screen = Screen {
+        area: SCREEN,
+        scale: 100,
+    };
+    Front::new(settings, vec![screen], Fake::default())
+}
+
+fn targets(count: u32) -> Vec<Target> {
+    (0..count)
+        .map(|i| Target {
+            id: TargetId(i),
+            rect: Rect::sized(60 + (i % 12) as i32 * 150, 40 + (i / 12) as i32 * 34, 90, 24),
+            name: ForeignText::new("x"),
+        })
+        .collect()
+}
+
+fn open(front: &mut Front<Fake>, count: u32) {
+    let what = Activation::Labels(Scope::ActiveWindow);
+    front.handle(0, Event::Activate { what, screen: SCREEN });
+    let turn = *front.platform.pending.last().unwrap();
+    front.handle(
+        40,
+        Event::Found {
+            turn,
+            targets: targets(count),
+            last: true,
+        },
+    );
+}
+
+#[test]
+fn a_key_typed_right_after_the_label_reaches_the_app() {
+    let mut f = front();
+    open(&mut f, 3);
+    assert!(f.key_down(50, u32::from('S'), 0));
+    assert_eq!(f.platform.clicks, [(TargetId(0), Click::Left)]);
+    // Still holding the S: that one stays ours, the next key does not.
+    assert!(!f.key_down(60, u32::from('X'), 0));
+    assert!(f.key_down(61, u32::from('S'), 0));
+    assert!(f.key_up(62, u32::from('S')));
+    assert!(!f.platform.hooked);
+}
+
+#[test]
+fn holding_the_shortcut_does_not_change_the_click() {
+    let mut f = front();
+    f.platform.held.insert(ALT);
+    open(&mut f, 3);
+    assert!(f.key_down(50, ALT, 0), "its repeats would type below");
+    f.key_down(51, u32::from('S'), 0);
+    assert_eq!(f.platform.clicks, [(TargetId(0), Click::Left)]);
+    assert!(!f.key_up(60, ALT), "the app that saw Alt down must see it up");
+}
+
+#[test]
+fn a_fresh_shift_makes_it_a_right_click() {
+    let mut f = front();
+    open(&mut f, 3);
+    assert!(f.key_down(50, SHIFT, 0));
+    f.key_down(51, u32::from('S'), 0);
+    assert_eq!(f.platform.clicks, [(TargetId(0), Click::Right)]);
+    assert!(f.key_up(52, SHIFT));
+}
+
+#[test]
+fn without_a_keyboard_there_are_no_labels() {
+    let mut f = front();
+    f.platform.hook_fails = true;
+    open(&mut f, 3);
+    assert!(!f.platform.drawn && f.is_idle());
+    assert_eq!(f.platform.notices, [Notice::KeyboardUnavailable]);
+}
+
+proptest! {
+    #![proptest_config(ProptestConfig { cases: crate::test_cases(), ..Default::default() })]
+
+    /// Properties 3, 4, 5, 6 and 7, from the physical keyboard to the app below.
+    #[test]
+    fn the_keyboard_is_borrowed_and_given_back(
+        steps in prop::collection::vec((0u8..24, any::<u32>(), 0u64..700), 1..80)
+    ) {
+        let mut f = front();
+        let mut now = 0;
+        // Keys the app below believes are down.
+        let mut below = BTreeSet::new();
+        let physical = [ESC, SHIFT, CTRL, ALT, 32, 9, 8, 13, 'S' as u32, 'A' as u32, 'D' as u32, 'M' as u32];
+        for (kind, a, wait) in steps {
+            now += wait;
+            // Windows delivers the tick when it is due, not when we remember.
+            while let Some(due) = f.deadline().filter(|&due| due <= now) {
+                f.handle(due, Event::Tick);
+                prop_assert!(f.deadline().is_none_or(|next| next > due), "a tick that solves nothing");
+            }
+            let turn = f.platform.pending.last().copied().unwrap_or_default();
+            match kind {
+                0 | 1 => {
+                    let what = [
+                        Activation::Labels(Scope::ActiveWindow),
+                        Activation::Search,
+                        Activation::Grid,
+                        Activation::Scroll,
+                    ][a as usize % 4];
+                    f.handle(now, Event::Activate { what, screen: SCREEN });
+                }
+                2..=4 => f.handle(now, Event::Found { turn, targets: targets(a % 40), last: a % 3 > 0 }),
+                5 => f.handle(now, Event::Clicked { turn }),
+                6 => f.handle(now, Event::ClickRefused { turn, why: Refusal::Gone }),
+                7 => f.handle(now, Event::ScreenChanged),
+                8 => f.platform.hook_fails = a % 4 == 0,
+                9 => f.handle(now, Event::Stop),
+                _ => {
+                    let key = physical[a as usize % physical.len()];
+                    let showing = f.session.is_showing();
+                    if f.platform.held.contains(&key) && a % 5 > 0 {
+                        // The hook sees it before the key state changes.
+                        let swallowed = f.platform.hooked && f.key_up(now, key);
+                        f.platform.held.remove(&key);
+                        prop_assert!(!swallowed || !below.contains(&key), "stuck key");
+                        if !swallowed {
+                            below.remove(&key);
+                        }
+                    } else {
+                        let new = !f.platform.held.contains(&key);
+                        let swallowed = f.platform.hooked && f.key_down(now, key, 0);
+                        f.platform.held.insert(key);
+                        prop_assert!(swallowed || !showing, "a key leaked");
+                        prop_assert!(!swallowed || showing || !new, "a key was stolen");
+                        if !swallowed {
+                            below.insert(key);
+                        }
+                        if key == ESC && showing {
+                            prop_assert!(f.session.is_idle(), "Esc did not cancel");
+                        }
+                    }
+                }
+            }
+            prop_assert_eq!(f.platform.drawn, f.session.is_showing());
+            prop_assert_eq!(f.platform.escape, f.session.deadline().is_some());
+            prop_assert_eq!(f.platform.hooked, f.hooked);
+            prop_assert!(f.hooked || !f.session.is_showing(), "labels without a keyboard");
+            prop_assert!(!f.hooked || f.session.is_showing() || f.hook_ends.is_some(), "endless hook");
+        }
+        f.handle(now, Event::Stop);
+        while let Some(due) = f.deadline() {
+            f.handle(due, Event::Tick);
+        }
+        prop_assert!(f.is_idle() && !f.platform.hooked);
+    }
+}

@@ -1,0 +1,270 @@
+//! What must hold on a real desktop. Each check prints one line.
+
+use std::path::PathBuf;
+use std::time::{Duration, Instant};
+
+use keyleap_core::geometry::Rect;
+use windows::Win32::UI::Input::KeyboardAndMouse::*;
+
+use crate::hands::*;
+use crate::spy::{Eyes, Seen};
+
+const DOT: VIRTUAL_KEY = VK_OEM_PERIOD;
+
+struct Report {
+    failed: u32,
+}
+
+impl Report {
+    fn check(&mut self, name: &str, result: Result<String, String>) {
+        match result {
+            Ok(detail) => println!("PASS  {name}: {detail}"),
+            Err(why) => {
+                self.failed += 1;
+                println!("FAIL  {name}: {why}");
+            }
+        }
+    }
+}
+
+fn open_labels(eyes: &Eyes) -> Result<Seen, String> {
+    alt(DOT);
+    eyes.wait(4000, |s| !s.labels.is_empty())
+        .ok_or_else(|| "no labels".to_owned())
+}
+
+fn label_of(seen: &Seen, area: Rect) -> Result<String, String> {
+    let found = seen.labels.iter().find(|(_, rect)| *rect == area);
+    found
+        .map(|(label, _)| label.clone())
+        .ok_or("that button got no label".into())
+}
+
+fn idle(eyes: &Eyes) -> Result<(), String> {
+    eyes.wait(3000, |s| s.idle)
+        .map(|_| ())
+        .ok_or("it never went back to idle".into())
+}
+
+fn percentile(values: &mut [f64], p: f64) -> f64 {
+    values.sort_by(f64::total_cmp);
+    values
+        .get(((values.len().max(1) - 1) as f64 * p).round() as usize)
+        .copied()
+        .unwrap_or(0.0)
+}
+
+/// Many clicks in a row, each on a known button, with a key typed right after.
+fn many_clicks(eyes: &Eyes, fixture: &Fixture, limit: Duration, wanted: usize) -> Result<String, String> {
+    let (mut times, started) = (Vec::new(), Instant::now());
+    let mut memory = 0;
+    let mut random = 7u32;
+    while times.len() < wanted && started.elapsed() < limit {
+        let i = times.len();
+        random = random.wrapping_mul(1_103_515_245).wrapping_add(12_345);
+        let button = (random >> 16) as i32 % 60 + 1;
+        let pressed = alt(DOT);
+        let seen = eyes
+            .wait(4000, |s| !s.labels.is_empty())
+            .ok_or(format!("no labels, round {i}"))?;
+        times.push((seen.since.unwrap() - pressed).as_secs_f64() * 1000.0);
+        let label = label_of(&seen, fixture.button_rect(button))?;
+        type_letters(&label);
+        let expected = format!("{} left {button}", i + 1);
+        wait(2000, || (fixture.said() == expected).then_some(())).ok_or_else(|| {
+            format!(
+                "round {i}: wanted {expected:?}, the app says {:?}",
+                fixture.said()
+            )
+        })?;
+        idle(eyes)?;
+        if i == wanted.min(100) / 2 {
+            memory = memory_kb();
+        }
+    }
+    let text = fixture.typed();
+    if !text.is_empty() {
+        return Err(format!("{} keys leaked", text.chars().count()));
+    }
+    let grown = memory_kb() as i64 - memory as i64;
+    Ok(format!(
+        "{} clicks, all on their button, no key leaked; labels in p50 {:.0} ms, p95 {:.0} ms; memory {} KB, {grown:+} KB since half way; {:.1} s",
+        times.len(),
+        percentile(&mut times.clone(), 0.5),
+        percentile(&mut times, 0.95),
+        memory_kb(),
+        started.elapsed().as_secs_f64()
+    ))
+}
+
+/// Opens labels, disturbs the window, types the label and expects no click.
+fn no_click(eyes: &Eyes, fixture: &Fixture, button: i32, disturb: impl FnOnce()) -> Result<String, String> {
+    let before = fixture.said();
+    let label = label_of(&open_labels(eyes)?, fixture.button_rect(button))?;
+    disturb();
+    type_letters(&label);
+    idle(eyes)?;
+    pause(150);
+    if fixture.said() == before {
+        Ok("nothing was clicked".into())
+    } else {
+        Err(format!("it clicked: {:?}", fixture.said()))
+    }
+}
+
+fn click_kinds(eyes: &Eyes, fixture: &Fixture) -> Result<String, String> {
+    for (modifier, kind) in [
+        (VK_LSHIFT, "right"),
+        (VK_LCONTROL, "middle"),
+        (VK_LMENU, "double"),
+    ] {
+        let label = label_of(&open_labels(eyes)?, fixture.button_rect(8))?;
+        down(modifier);
+        type_letters(&label);
+        up(modifier);
+        let wanted = format!("{kind} 8");
+        wait(1500, || fixture.said().ends_with(&wanted).then_some(()))
+            .ok_or_else(|| format!("wanted {wanted:?}, the app says {:?}", fixture.said()))?;
+        idle(eyes)?;
+        tap(VK_ESCAPE);
+        pause(80);
+    }
+    Ok("Shift right, Ctrl middle, Alt double".into())
+}
+
+fn keys_are_given_back(eyes: &Eyes, fixture: &Fixture) -> Result<String, String> {
+    // The last clicked button has the focus: give it back to the text field.
+    let field = Rect::new(0, 0, 0, 0);
+    let _ = field;
+    let seen = open_labels(eyes)?;
+    let top = fixture.button_rect(1).top;
+    let edit = seen
+        .labels
+        .iter()
+        .find(|(_, r)| r.bottom < top && r.width() > 600);
+    let label = edit
+        .map(|(label, _)| label.clone())
+        .ok_or("the text field got no label")?;
+    // The letters after the label belong to the app, even without a pause.
+    type_letters(&label);
+    idle(eyes)?;
+    pause(150);
+    type_letters("hey");
+    open_labels(eyes)?;
+    tap(VK_ESCAPE);
+    type_letters("you");
+    idle(eyes)?;
+    let text = wait(1000, || Some(fixture.typed()).filter(|t| t.len() >= 6)).unwrap_or(fixture.typed());
+    fixture.clear_text();
+    if text != "heyyou" {
+        return Err(format!("the app received {text:?}"));
+    }
+    let stuck = keys_down();
+    if !stuck.is_empty() {
+        return Err(format!("still held: {stuck:?}"));
+    }
+    Ok("typed text arrives complete right after Esc, and no key stays held".into())
+}
+
+fn hung_app(eyes: &Eyes, fixture: &Fixture) -> Result<String, String> {
+    fixture.post(1, 6000);
+    pause(100);
+    alt(DOT);
+    pause(300);
+    let pressed = Instant::now();
+    tap(VK_ESCAPE);
+    idle(eyes)?;
+    let cancel = pressed.elapsed().as_millis();
+    // And without Esc it gives up on its own.
+    let started = Instant::now();
+    alt(DOT);
+    pause(50);
+    eyes.wait(4000, |s| s.idle && !s.showing)
+        .ok_or("it is still waiting")?;
+    let gave_up = started.elapsed().as_millis();
+    // Whatever the app was doing, we work again as soon as it does.
+    wait(8000, || (fixture.typed().is_empty()).then_some(())).ok_or("the fixture never came back")?;
+    pause(300);
+    open_labels(eyes)?;
+    tap(VK_ESCAPE);
+    idle(eyes)?;
+    Ok(format!(
+        "Esc cancelled in {cancel} ms; alone, it gave up after {gave_up} ms"
+    ))
+}
+
+fn grid(eyes: &Eyes, fixture: &Fixture) -> Result<String, String> {
+    let before = fixture.said();
+    alt(VK_OEM_COMMA);
+    eyes.wait(1000, |s| s.showing).ok_or("no grid")?;
+    tap(VK_ESCAPE);
+    idle(eyes)?;
+    if fixture.said() != before {
+        return Err("Esc clicked".into());
+    }
+    Ok("opens and closes".into())
+}
+
+pub fn run(eyes: Eyes) -> bool {
+    let arguments: Vec<String> = std::env::args().collect();
+    let out = PathBuf::from(arguments.get(1).map_or("evidence", |s| s.as_str()));
+    std::fs::create_dir_all(&out).unwrap();
+    let rounds = arguments.get(2).and_then(|n| n.parse().ok()).unwrap_or(200);
+    let mut report = Report { failed: 0 };
+    println!("resident at rest: {} KB private", memory_kb());
+
+    let mut fixture = Fixture::open();
+    if open_labels(&eyes).is_ok() {
+        pause(60);
+        save_screen(&out.join("labels.png"));
+        tap(VK_ESCAPE);
+    }
+    report.check(
+        "many clicks",
+        many_clicks(&eyes, &fixture, Duration::from_secs(150), rounds),
+    );
+    report.check("kinds of click", click_kinds(&eyes, &fixture));
+    report.check("keys are given back", keys_are_given_back(&eyes, &fixture));
+    report.check(
+        "window moved",
+        no_click(&eyes, &fixture, 20, || {
+            fixture.move_to(350, 200);
+            pause(50);
+        }),
+    );
+    report.check(
+        "contents moved",
+        no_click(&eyes, &fixture, 21, || {
+            fixture.post(3, 0);
+            pause(50);
+        }),
+    );
+    drop(fixture);
+    fixture = Fixture::open();
+    report.check(
+        "element gone",
+        no_click(&eyes, &fixture, 22, || {
+            fixture.post(2, 22);
+            pause(50);
+        }),
+    );
+    let mut covering = None;
+    let area = fixture.button_rect(23);
+    report.check(
+        "element covered",
+        no_click(&eyes, &fixture, 23, || {
+            covering = Some(cover(Rect::new(
+                area.left - 9,
+                area.top - 9,
+                area.right + 9,
+                area.bottom + 9,
+            )));
+        }),
+    );
+    drop(covering);
+    report.check("grid", grid(&eyes, &fixture));
+    report.check("app that hangs", hung_app(&eyes, &fixture));
+    println!("resident after everything: {} KB private", memory_kb());
+    println!("{} checks failed", report.failed);
+    report.failed == 0
+}

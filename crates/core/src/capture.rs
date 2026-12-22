@@ -43,6 +43,12 @@ impl Capture {
         self.tail_ends = now + TAIL_LIMIT_MS;
     }
 
+    /// The hook is gone: from here on the app below sees every key, also the
+    /// repeats of one it did not see go down.
+    pub fn forget(&mut self) {
+        self.ours.clear();
+    }
+
     /// The hook can be removed.
     pub fn is_idle(&self, now: u64) -> bool {
         !self.active && (self.ours.is_empty() || now >= self.tail_ends)

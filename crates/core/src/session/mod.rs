@@ -9,7 +9,7 @@ mod types;
 
 pub use types::*;
 
-use crate::geometry::Rect;
+use crate::geometry::{Rect, Screen};
 use crate::grid::Grid;
 use crate::keys::{Code, Key};
 use crate::labels::Labeler;
@@ -43,14 +43,14 @@ enum State {
 
 pub struct Session {
     settings: Settings,
-    screens: Vec<Rect>,
+    screens: Vec<Screen>,
     state: State,
     turn: Turn,
 }
 
 impl Session {
     /// `settings.alphabet` must be one that `Labeler::new` accepts.
-    pub fn new(settings: Settings, screens: Vec<Rect>) -> Self {
+    pub fn new(settings: Settings, screens: Vec<Screen>) -> Self {
         Session {
             settings,
             screens,
@@ -59,7 +59,7 @@ impl Session {
         }
     }
 
-    pub fn configure(&mut self, settings: Settings, screens: Vec<Rect>) {
+    pub fn configure(&mut self, settings: Settings, screens: Vec<Screen>) {
         self.settings = settings;
         self.screens = screens;
     }
@@ -123,7 +123,21 @@ impl Session {
             | Event::Clicked { .. }
             | Event::ClickRefused { .. } => Vec::new(),
             Event::Key(key) => self.key(now, key),
-            Event::ScreenChanged => match self.state {
+            Event::ScreenChanged => match &self.state {
+                // The click before this one opened something: read that instead.
+                &State::Reading {
+                    keep_going: true,
+                    scope,
+                    until,
+                    ..
+                } => self.read_again(scope, until),
+                State::Labels(labels) if labels.keep_going => {
+                    let scope = labels.scope;
+                    let mut effects = self.close(None);
+                    effects.push(Effect::WatchEscape(true));
+                    effects.extend(self.read_again(scope, now + READ_LIMIT_MS));
+                    effects
+                }
                 State::Labels(_) | State::Grid { .. } | State::Scroll { .. } | State::Reading { .. } => {
                     self.close(None)
                 }
@@ -252,13 +266,17 @@ impl Session {
         let Some(scope) = again else {
             return self.close(None);
         };
+        self.read_again(scope, now + READ_LIMIT_MS)
+    }
+
+    fn read_again(&mut self, scope: Scope, until: u64) -> Vec<Effect> {
         self.turn.0 = self.turn.0.wrapping_add(1);
         self.state = State::Reading {
             scope,
             purpose: Purpose::Click,
             search: false,
             keep_going: true,
-            until: now + READ_LIMIT_MS,
+            until,
         };
         vec![Effect::Read {
             turn: self.turn,
@@ -285,15 +303,10 @@ impl Session {
             State::Reading { .. } | State::Clicking { .. } => {
                 effects.extend([Effect::Abandon, Effect::WatchEscape(false)]);
             }
-            State::Labels(labels) => {
-                effects.extend([Effect::Capture(false), Effect::Clear]);
-                if !labels.complete {
-                    effects.push(Effect::Abandon);
-                }
+            State::Labels(_) | State::Scroll { .. } => {
+                effects.extend([Effect::Capture(false), Effect::Clear, Effect::Abandon]);
             }
-            State::Grid { .. } | State::Scroll { .. } => {
-                effects.extend([Effect::Capture(false), Effect::Clear]);
-            }
+            State::Grid { .. } => effects.extend([Effect::Capture(false), Effect::Clear]),
         }
         // Whatever was on its way is now too late.
         self.turn.0 = self.turn.0.wrapping_add(1);

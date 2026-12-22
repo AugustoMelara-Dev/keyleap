@@ -1,8 +1,8 @@
 # Estado
 
-**Ola:** 1 · Demostrar que es rápido. La ola 0 cerró: el escritorio de `windows-latest` sirve.
+**Ola:** 2 · Núcleo y dirección visual. Las olas 0 y 1 cerraron. El diseño está congelado en `docs/design.md`.
 
-**Siguiente paso exacto:** leer `draw.txt`, `read.txt` y `act.txt` del artefacto `evidence` de la última corrida del workflow `windows`, y escribir los números en `docs/interno/mediciones.md`.
+**Siguiente paso exacto:** mirar la última corrida del workflow `windows` (artefacto `evidence`, `driver.txt`): cada línea es una comprobación de la app en un escritorio real. Arreglar lo que diga FAIL. Después, 100 000 casos por propiedad y cerrar la ola.
 
 ## Bloqueado por Augusto
 1. **El nombre.** Mientras tanto sigue Keyleap, que está libre en crates.io y winget. Tiene dos repos chicos con el mismo nombre en GitHub y se parece a keyhop, un rival. Las diez opciones, de mejor a peor:

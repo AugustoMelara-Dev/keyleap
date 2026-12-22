@@ -1,5 +1,5 @@
 use super::*;
-use crate::geometry::Rect;
+use crate::geometry::{Rect, Screen};
 use crate::keys::{Code, Key, Modifiers};
 use crate::labels::DEFAULT_ALPHABET;
 use crate::target::ForeignText;
@@ -14,7 +14,11 @@ fn session() -> Session {
         label_padding: 5,
         letter_width: 9,
     };
-    Session::new(settings, vec![SCREEN])
+    let screen = Screen {
+        area: SCREEN,
+        scale: 100,
+    };
+    Session::new(settings, vec![screen])
 }
 
 fn targets(from: u32, count: u32) -> Vec<Target> {
@@ -199,6 +203,36 @@ fn keep_going_reads_again_after_each_click() {
         },
     );
     assert!(matches!(s.view(), View::Labels { keep_going: true, .. }));
+}
+
+#[test]
+fn keep_going_follows_a_click_that_opened_another_window() {
+    let mut s = open(3);
+    s.handle(90, Event::Key(Key::of(Code::Tab)));
+    press(&mut s, 's');
+    let turn = s.turn;
+    s.handle(110, Event::Clicked { turn });
+    assert!(matches!(
+        s.handle(120, Event::ScreenChanged)[..],
+        [Effect::Read { .. }]
+    ));
+    let turn = s.turn;
+    let found = Event::Found {
+        turn,
+        targets: targets(0, 3),
+        last: true,
+    };
+    s.handle(150, found);
+    let effects = s.handle(400, Event::ScreenChanged);
+    assert!(effects.contains(&Effect::Capture(false)));
+    assert!(matches!(effects.last(), Some(Effect::Read { .. })));
+}
+
+#[test]
+fn labels_grow_with_the_scale_of_their_screen() {
+    let settings = session().settings;
+    assert_eq!(settings.label_size(2, 100), (28, 20));
+    assert_eq!(settings.label_size(2, 200), (56, 40));
 }
 
 #[test]

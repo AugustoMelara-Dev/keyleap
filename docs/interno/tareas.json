@@ -1,0 +1,6 @@
+[
+  { "id": "0.1", "ola": 0, "que": "Kit del anexo C y nivel 1", "archivos": [".claude", "scripts/verify", "CLAUDE.md", "crates/core"], "comando": "scripts/verify", "estado": "en curso" },
+  { "id": "0.2", "ola": 0, "que": "Programa mínimo en Windows real", "archivos": ["spikes/desktop-probe", ".github/workflows/windows.yml"], "comando": "corrida del workflow windows", "estado": "en curso" },
+  { "id": "0.3", "ola": 0, "que": "Investigación de competidores y Windows", "archivos": ["docs/interno/investigacion.md"], "comando": "workflow wave0-research", "estado": "en curso" },
+  { "id": "0.4", "ola": 0, "que": "Diez nombres comprobados", "archivos": ["docs/interno/ESTADO.md"], "comando": "workflow wave0-research", "estado": "en curso" }
+]

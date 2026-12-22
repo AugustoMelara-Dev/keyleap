@@ -1,0 +1,73 @@
+name: windows
+
+# Level 2: the app on a real Windows desktop. Runs on push because
+# workflow_dispatch needs the file on the default branch.
+on:
+  push:
+    branches: ["claude/**"]
+    paths:
+      - ".github/workflows/windows.yml"
+      - "crates/**"
+      - "spikes/**"
+      - "fixtures/**"
+      - "Cargo.*"
+
+permissions:
+  contents: read
+
+concurrency:
+  group: windows-${{ github.ref }}
+  cancel-in-progress: true
+
+env:
+  CARGO_TERM_COLOR: never
+
+jobs:
+  desktop:
+    runs-on: windows-latest
+    timeout-minutes: 20
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+      - uses: Swatinem/rust-cache@d1527c8f67ef9af357290475d4af4b0fab8f12e0 # v2.9.3
+      - name: Build
+        run: cargo build --release -p desktop-probe
+      - name: Describe the runner
+        shell: pwsh
+        run: |
+          New-Item -ItemType Directory -Force evidence | Out-Null
+          & {
+            Get-CimInstance Win32_OperatingSystem | Format-List Caption, Version, BuildNumber
+            Get-CimInstance Win32_VideoController | Format-List Name, CurrentHorizontalResolution, CurrentVerticalResolution
+            "user: $env:USERNAME"
+            query session
+            "admin: " + ([Security.Principal.WindowsPrincipal][Security.Principal.WindowsIdentity]::GetCurrent()).IsInRole([Security.Principal.WindowsBuiltInRole]::Administrator)
+            foreach ($n in 'explorer','SearchHost','StartMenuExperienceHost') { "$n running: " + [bool](Get-Process $n -ErrorAction SilentlyContinue) }
+            foreach ($c in 'ffmpeg','msedge','chrome','firefox','code','wt') { "$c : " + (Get-Command $c -ErrorAction SilentlyContinue).Source }
+            'C:\Program Files (x86)\Microsoft\Edge\Application\msedge.exe','C:\Program Files\Google\Chrome\Application\chrome.exe','C:\Program Files\Mozilla Firefox\firefox.exe' | ForEach-Object { "$_ : $(Test-Path $_)" }
+          } *>&1 | Out-String -Width 200 | Tee-Object evidence/runner.txt
+      - name: Install ffmpeg
+        shell: pwsh
+        run: if (-not (Get-Command ffmpeg -ErrorAction SilentlyContinue)) { choco install ffmpeg-full -y --no-progress | Select-Object -Last 5 }
+      - name: Run the probe while recording
+        shell: pwsh
+        run: |
+          $rec = [Diagnostics.Process]::new()
+          $rec.StartInfo.FileName = (Get-Command ffmpeg).Source
+          $rec.StartInfo.Arguments = '-y -loglevel warning -f gdigrab -framerate 15 -i desktop -t 90 -c:v libx264 -preset ultrafast -pix_fmt yuv420p -vf "pad=ceil(iw/2)*2:ceil(ih/2)*2" evidence\probe.mp4'
+          $rec.StartInfo.RedirectStandardInput = $true
+          $rec.StartInfo.UseShellExecute = $false
+          $rec.Start() | Out-Null
+          Start-Sleep 2
+          target\release\desktop-probe.exe evidence 2>&1 | Tee-Object evidence/probe.txt
+          $code = $LASTEXITCODE
+          $rec.StandardInput.Write('q')
+          if (-not $rec.WaitForExit(15000)) { $rec.Kill() }
+          exit $code
+      - uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
+        if: always()
+        with:
+          name: evidence
+          path: evidence
+          retention-days: 7

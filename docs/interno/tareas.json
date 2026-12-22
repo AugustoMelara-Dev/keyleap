@@ -1,6 +1,9 @@
 [
-  { "id": "0.1", "ola": 0, "que": "Kit del anexo C y nivel 1", "archivos": [".claude", "scripts/verify", "CLAUDE.md", "crates/core"], "comando": "scripts/verify", "estado": "en curso" },
-  { "id": "0.2", "ola": 0, "que": "Programa mínimo en Windows real", "archivos": ["spikes/desktop-probe", ".github/workflows/windows.yml"], "comando": "corrida del workflow windows", "estado": "en curso" },
-  { "id": "0.3", "ola": 0, "que": "Investigación de competidores y Windows", "archivos": ["docs/interno/investigacion.md"], "comando": "workflow wave0-research", "estado": "en curso" },
-  { "id": "0.4", "ola": 0, "que": "Diez nombres comprobados", "archivos": ["docs/interno/ESTADO.md"], "comando": "workflow wave0-research", "estado": "en curso" }
+  {"id": "0.1", "ola": 0, "que": "Kit del anexo C y nivel 1", "archivos": [".claude", "scripts/verify", "CLAUDE.md", "crates/core"], "comando": "scripts/verify", "estado": "hecha"},
+  {"id": "0.2", "ola": 0, "que": "Programa mínimo en Windows real", "archivos": ["spikes/desktop-probe", ".github/workflows/windows.yml"], "comando": "corrida del workflow windows", "estado": "hecha"},
+  {"id": "0.3", "ola": 0, "que": "Investigación de competidores y Windows", "archivos": ["docs/interno/investigacion.md"], "comando": "workflow wave0-research", "estado": "hecha"},
+  {"id": "0.4", "ola": 0, "que": "Diez nombres comprobados", "archivos": ["docs/interno/ESTADO.md"], "comando": "workflow wave0-research", "estado": "hecha"},
+  {"id": "1.1", "ola": 1, "que": "Tiempos de lectura en Explorador, Edge, Chrome, Firefox y VS Code", "archivos": ["spikes/desktop-probe/src/read.rs"], "comando": "desktop-probe evidence read", "estado": "en curso"},
+  {"id": "1.2", "ola": 1, "que": "Dibujo: ventana por capas contra DirectComposition", "archivos": ["spikes/desktop-probe/src/draw.rs"], "comando": "desktop-probe evidence draw", "estado": "en curso"},
+  {"id": "1.3", "ola": 1, "que": "Clic por patrón contra entrada simulada; menús abiertos", "archivos": ["spikes/desktop-probe/src/act.rs"], "comando": "desktop-probe evidence act", "estado": "en curso"}
 ]

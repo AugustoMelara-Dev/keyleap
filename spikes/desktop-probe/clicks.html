@@ -1,0 +1,28 @@
+<!doctype html><meta charset=utf-8><title>[ready]</title>
+<style>body{font:14px sans-serif;margin:16px}.row>*{margin:6px;padding:6px;display:inline-block}</style>
+<p>Each element writes what it received in the title.</p>
+<div class=row>
+<button id=case-button>case-button</button>
+<a id=case-link href="#x">case-link</a>
+<div id=case-role-button role=button tabindex=0 aria-label="case-role-button" style="border:1px solid">case-role-button</div>
+<button id=case-mousedown data-on=mousedown>case-mousedown</button>
+<button id=case-pointerdown data-on=pointerdown>case-pointerdown</button>
+</div><div class=row>
+<label><input type=checkbox id=case-checkbox aria-label="case-checkbox"> check</label>
+<label><input type=radio id=case-radio aria-label="case-radio"> radio</label>
+<input id=case-text aria-label="case-text" data-on=focus>
+<select id=case-select aria-label="case-select" data-on="focus"><option>one<option>two</select>
+<div role=tab id=case-tab aria-label="case-tab" tabindex=0 style="border:1px solid">case-tab</div>
+</div><div class=row>
+<button id=case-trusted data-trusted=1>case-trusted</button>
+<button id=case-hover data-on=mouseenter>case-hover</button>
+<button id=case-covered>case-covered</button><span style="position:relative;left:-90px;background:#fcc;padding:6px">cover</span>
+</div>
+<script>
+for (const el of document.querySelectorAll("[id^=case-]")) {
+  el.addEventListener(el.dataset.on || "click", e => {
+    document.title = `[${el.id}:${e.type}:${e.isTrusted ? "trusted" : "synthetic"}:${e.detail}]`;
+  });
+}
+addEventListener("keydown", e => { if (e.key === "F8") { e.preventDefault(); document.activeElement.blur(); document.title = "[ready]"; } });
+</script>

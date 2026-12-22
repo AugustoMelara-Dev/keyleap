@@ -48,25 +48,37 @@ jobs:
             'C:\Program Files (x86)\Microsoft\Edge\Application\msedge.exe','C:\Program Files\Google\Chrome\Application\chrome.exe','C:\Program Files\Mozilla Firefox\firefox.exe' | ForEach-Object { "$_ : $(Test-Path $_)" }
           } *>&1 | Out-String -Width 200 | Tee-Object evidence/runner.txt
           exit 0 # `query session` reports 1 even when it works
-      - name: Install ffmpeg
-        shell: pwsh
-        run: if (-not (Get-Command ffmpeg -ErrorAction SilentlyContinue)) { choco install ffmpeg-full -y --no-progress | Select-Object -Last 5 }
-      - name: Run the probe while recording
-        timeout-minutes: 3
+      - name: Install ffmpeg and VS Code
         shell: pwsh
         run: |
+          $code = Start-Job { curl.exe -sSL -o "$env:TEMP\code.zip" https://update.code.visualstudio.com/latest/win32-x64-archive/stable; Expand-Archive "$env:TEMP\code.zip" C:\vscode }
+          choco install ffmpeg-full -y --no-progress | Select-Object -Last 3
+          Receive-Job $code -Wait
+          "CODE_EXE=C:\vscode\Code.exe" | Out-File $env:GITHUB_ENV -Append
+      - name: Probe and measure while recording
+        timeout-minutes: 8
+        shell: pwsh
+        run: |
+          Set-DisplayResolution -Width 1920 -Height 1080 -Force -ErrorAction Continue
+          # The runner's own console window would sit under everything we test.
+          (New-Object -ComObject Shell.Application).MinimizeAll()
           $rec = [Diagnostics.Process]::new()
           $rec.StartInfo.FileName = (Get-Command ffmpeg).Source
-          $rec.StartInfo.Arguments = '-y -loglevel warning -f gdigrab -framerate 15 -i desktop -t 90 -c:v libx264 -preset ultrafast -pix_fmt yuv420p -vf "pad=ceil(iw/2)*2:ceil(ih/2)*2" evidence\probe.mp4'
+          $rec.StartInfo.Arguments = '-y -loglevel warning -f gdigrab -framerate 10 -i desktop -t 400 -c:v libx264 -preset ultrafast -pix_fmt yuv420p evidence\session.mp4'
           $rec.StartInfo.RedirectStandardInput = $true
           $rec.StartInfo.UseShellExecute = $false
-          $rec.Start() | Out-Null
-          Start-Sleep 2
-          target\release\desktop-probe.exe evidence 2>&1 | Tee-Object evidence/probe.txt
-          $code = $LASTEXITCODE
+          $failed = 0
+          # Timings first, with nothing recording; then the parts worth watching.
+          foreach ($mode in 'draw', 'read', 'probe', 'act') {
+            if ($mode -eq 'probe') { $rec.Start() | Out-Null; Start-Sleep 2 }
+            "::group::$mode"
+            target\release\desktop-probe.exe evidence $mode 2>&1 | Tee-Object "evidence/$mode.txt"
+            if ($LASTEXITCODE) { $failed = 1 }
+            "::endgroup::"
+          }
           $rec.StandardInput.Write('q')
           if (-not $rec.WaitForExit(15000)) { $rec.Kill() }
-          exit $code
+          exit $failed
       - uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
         if: always()
         with:

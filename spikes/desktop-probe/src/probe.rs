@@ -23,11 +23,17 @@ struct Item {
     rect: RECT,
 }
 
-pub fn run() -> std::result::Result<(), Box<dyn std::error::Error>> {
+/// Prepares the process and returns the evidence directory.
+pub fn start() -> std::result::Result<std::path::PathBuf, Box<dyn std::error::Error>> {
     let out = std::path::PathBuf::from(std::env::args().nth(1).unwrap_or("evidence".into()));
     std::fs::create_dir_all(&out)?;
     // SAFETY: plain call, no pointers.
     unsafe { SetProcessDpiAwarenessContext(DPI_AWARENESS_CONTEXT_PER_MONITOR_AWARE_V2)? };
+    Ok(out)
+}
+
+pub fn run() -> std::result::Result<(), Box<dyn std::error::Error>> {
+    let out = start()?;
     describe_session();
 
     // Without our stdout: a child that inherits the pipe keeps the caller waiting.
@@ -178,7 +184,7 @@ fn round(
     Ok(())
 }
 
-struct KillOnDrop(Child);
+pub struct KillOnDrop(pub Child);
 
 impl Drop for KillOnDrop {
     fn drop(&mut self) {
@@ -220,12 +226,12 @@ fn describe_session() {
     }
 }
 
-fn foreground() -> HWND {
+pub fn foreground() -> HWND {
     // SAFETY: no arguments.
     unsafe { GetForegroundWindow() }
 }
 
-fn wait_for<T>(
+pub fn wait_for<T>(
     what: &str,
     seconds: u64,
     mut check: impl FnMut() -> Option<T>,
@@ -241,7 +247,7 @@ fn wait_for<T>(
 }
 
 /// Runs `job` on its own MTA thread that owns no window.
-fn on_uia_thread<T: Send>(job: impl FnOnce(&IUIAutomation) -> Result<T> + Send) -> Result<T> {
+pub fn on_uia_thread<T: Send>(job: impl FnOnce(&IUIAutomation) -> Result<T> + Send) -> Result<T> {
     std::thread::scope(|scope| {
         scope
             .spawn(|| {
@@ -316,14 +322,14 @@ fn editor_text(window: HWND) -> Result<String> {
 static SENDER: Mutex<Option<mpsc::Sender<u32>>> = Mutex::new(None);
 static ACTIVE: AtomicBool = AtomicBool::new(false);
 
-struct KeyHook {
+pub struct KeyHook {
     keys: mpsc::Receiver<u32>,
     thread_id: u32,
     thread: Option<std::thread::JoinHandle<()>>,
 }
 
 impl KeyHook {
-    fn install() -> std::result::Result<Self, Box<dyn std::error::Error>> {
+    pub fn install() -> std::result::Result<Self, Box<dyn std::error::Error>> {
         let (sender, keys) = mpsc::channel();
         *SENDER.lock().unwrap() = Some(sender);
         let (ready, is_ready) = mpsc::channel();
@@ -361,7 +367,7 @@ impl KeyHook {
         }
     }
 
-    fn wait_key(&self, limit: Duration) -> Option<u32> {
+    pub fn wait_key(&self, limit: Duration) -> Option<u32> {
         let key = self.keys.recv_timeout(limit).ok();
         // Let the matching key-up go through the hook too.
         std::thread::sleep(Duration::from_millis(100));
@@ -394,7 +400,7 @@ unsafe extern "system" fn on_key(code: i32, wparam: WPARAM, lparam: LPARAM) -> L
     unsafe { CallNextHookEx(None, code, wparam, lparam) }
 }
 
-fn tap(key: VIRTUAL_KEY) {
+pub fn tap(key: VIRTUAL_KEY) {
     let event = |flags| INPUT {
         r#type: INPUT_KEYBOARD,
         Anonymous: INPUT_0 {
@@ -408,7 +414,7 @@ fn tap(key: VIRTUAL_KEY) {
     send(&[event(KEYBD_EVENT_FLAGS(0)), event(KEYEVENTF_KEYUP)]);
 }
 
-fn click(x: i32, y: i32) {
+pub fn click(x: i32, y: i32) {
     // SAFETY: no pointers.
     let _ = unsafe { SetCursorPos(x, y) };
     let event = |flags| INPUT {
@@ -423,7 +429,7 @@ fn click(x: i32, y: i32) {
     send(&[event(MOUSEEVENTF_LEFTDOWN), event(MOUSEEVENTF_LEFTUP)]);
 }
 
-fn send(events: &[INPUT]) {
+pub fn send(events: &[INPUT]) {
     // SAFETY: the slice is valid and the size is that of one element.
     let sent = unsafe { SendInput(events, size_of::<INPUT>() as i32) };
     println!("SendInput accepted {sent} of {}", events.len());
@@ -431,10 +437,10 @@ fn send(events: &[INPUT]) {
 
 // --- drawing --------------------------------------------------------------
 
-struct Overlay(HWND);
+pub struct Overlay(HWND);
 
 impl Overlay {
-    fn new(x: i32, y: i32, letter: &str) -> Result<Self> {
+    pub fn new(x: i32, y: i32, letter: &str) -> Result<Self> {
         const SIZE_PX: i32 = 24;
         // SAFETY: GDI objects are created, selected and released here in pairs;
         // `bits` points to SIZE_PX * SIZE_PX pixels owned by `bitmap`.
@@ -551,12 +557,17 @@ impl Drop for Overlay {
     }
 }
 
-unsafe extern "system" fn window_proc(window: HWND, message: u32, wparam: WPARAM, lparam: LPARAM) -> LRESULT {
+pub unsafe extern "system" fn window_proc(
+    window: HWND,
+    message: u32,
+    wparam: WPARAM,
+    lparam: LPARAM,
+) -> LRESULT {
     // SAFETY: forwards the untouched arguments.
     unsafe { DefWindowProcW(window, message, wparam, lparam) }
 }
 
-fn bitmap_info(width: i32, height: i32) -> BITMAPINFO {
+pub fn bitmap_info(width: i32, height: i32) -> BITMAPINFO {
     BITMAPINFO {
         bmiHeader: BITMAPINFOHEADER {
             biSize: size_of::<BITMAPINFOHEADER>() as u32,
@@ -571,7 +582,7 @@ fn bitmap_info(width: i32, height: i32) -> BITMAPINFO {
     }
 }
 
-fn save_screen(path: &std::path::Path) -> std::result::Result<(), Box<dyn std::error::Error>> {
+pub fn save_screen(path: &std::path::Path) -> std::result::Result<(), Box<dyn std::error::Error>> {
     // SAFETY: the buffer holds width * height 32-bit pixels, as `info` says;
     // GDI objects are released in pairs.
     let (width, height, mut pixels) = unsafe {

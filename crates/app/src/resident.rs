@@ -99,6 +99,12 @@ impl Resident {
         self.front.platform.show_in_tray(mark, &palette, &tip);
     }
 
+    /// Programs where the person wants us out of the way.
+    fn has_to_rest(&self) -> bool {
+        !self.config.excluded.is_empty()
+            && program_in_front().is_some_and(|name| self.config.excluded.contains(&name))
+    }
+
     fn tongue(&self) -> Tongue {
         Tongue::choose(self.config.language, &language())
     }
@@ -129,9 +135,7 @@ impl Host for Resident {
     }
 
     fn foreground_changed(&mut self) {
-        // Programs where the person wants us out of the way.
-        let resting = !self.config.excluded.is_empty()
-            && program_in_front().is_some_and(|name| self.config.excluded.contains(&name));
+        let resting = self.has_to_rest();
         if resting != self.resting {
             self.resting = resting;
             self.apply_shortcuts();
@@ -153,7 +157,14 @@ impl Host for Resident {
     fn reload(&mut self) {
         self.front.handle(now(), Event::Stop);
         self.config = keyleap_win::load();
+        self.resting = self.has_to_rest();
         self.refresh();
+        self.apply_shortcuts();
+    }
+
+    fn lend(&mut self) {
+        self.front.handle(now(), Event::Stop);
+        self.resting = true;
         self.apply_shortcuts();
     }
 

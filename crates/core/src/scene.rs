@@ -34,6 +34,8 @@ pub struct Scene {
     pieces: Vec<Piece>,
 }
 
+/// Capitals are 10 px high, plus the outline and some air.
+const LOWEST_LABEL: i32 = 14;
 const BAR_MARGIN: i32 = 72;
 
 impl Scene {
@@ -198,9 +200,10 @@ fn pieces(view: &View<'_>, screen: Screen, tongue: Tongue) -> Vec<Piece> {
             for cell in grid.cells.iter().filter(|c| c.label.starts_with(grid.typed)) {
                 let scaled = |pixels: i32| (pixels * screen.scale + 50) / 100;
                 let width = scaled(LABEL_PADDING) * 2 + scaled(LETTER_WIDTH) * cell.label.len() as i32;
-                let height = scaled(LABEL_HEIGHT);
-                // Cells too small for a label keep their letters out of the way.
-                if cell.rect.width() >= width && cell.rect.height() >= height {
+                // The last cells are a little lower than a label: it gives in, down
+                // to the height of its letters.
+                let height = scaled(LABEL_HEIGHT).min(cell.rect.height());
+                if cell.rect.width() >= width && height >= scaled(LOWEST_LABEL) {
                     let c = cell.rect.center();
                     pieces.push(Piece::Label {
                         place: Rect::sized(c.x - width / 2, c.y - height / 2, width, height),
@@ -282,6 +285,29 @@ mod tests {
         let scenes = labels(&[entry("s", 3000)], "", true);
         assert_eq!(scenes.len(), 1);
         assert_eq!(scenes[0].screen, SCREENS[1]);
+    }
+
+    #[test]
+    fn every_step_of_the_grid_says_what_to_type() {
+        for (width, height) in [(1366, 768), (1920, 1080), (1280, 720)] {
+            let screen = Screen {
+                area: Rect::new(0, 0, width, height),
+                scale: 100,
+            };
+            let mut grid = crate::grid::Grid::new(screen.area, crate::labels::DEFAULT_ALPHABET);
+            for _ in 0..2 {
+                let cells = grid.cells().to_vec();
+                let view = View::Grid(crate::session::GridView {
+                    area: grid.area(),
+                    cells: &cells,
+                    typed: "",
+                });
+                let pieces = pieces(&view, screen, Tongue::English);
+                let labels = pieces.iter().filter(|p| matches!(p, Piece::Label { .. }));
+                assert_eq!(labels.count(), cells.len(), "{width}x{height}");
+                grid.choose(&cells[cells.len() / 2].label);
+            }
+        }
     }
 
     #[test]

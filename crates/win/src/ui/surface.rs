@@ -1,10 +1,9 @@
 //! From our canvas to a window, and to its icon.
 
-use keyleap_core::paint::{DARK, Mark, icon};
 use keyleap_core::raster::Canvas;
 use windows::Win32::Foundation::*;
 use windows::Win32::Graphics::Gdi::*;
-use windows::Win32::UI::WindowsAndMessaging::*;
+use windows::Win32::UI::WindowsAndMessaging::GetClientRect;
 
 /// Answers `WM_PAINT` with what `draw` leaves on the canvas.
 pub(super) fn paint(window: HWND, draw: impl FnOnce(&mut Canvas<'_>)) {
@@ -50,41 +49,5 @@ pub(super) fn paint(window: HWND, draw: impl FnOnce(&mut Canvas<'_>)) {
             DIB_RGB_COLORS,
         );
         let _ = EndPaint(window, &paint);
-    }
-}
-
-/// The label with the K, for the title bar and the taskbar.
-pub(super) fn app_icon(size: i32) -> Option<HICON> {
-    let mut pixels = vec![0u32; (size * size) as usize];
-    let mut canvas = Canvas {
-        width: size,
-        height: size,
-        pixels: &mut pixels,
-    };
-    icon(&mut canvas, size, Mark::On, &DARK);
-    // Icons want colours that were not multiplied by their transparency.
-    for pixel in &mut pixels {
-        let alpha = *pixel >> 24;
-        if alpha != 0 {
-            let full = |shift: u32| ((*pixel >> shift & 255) * 255 / alpha).min(255) << shift;
-            *pixel = alpha << 24 | full(16) | full(8) | full(0);
-        }
-    }
-    let mask = vec![0u8; (size * size) as usize];
-    // SAFETY: both bitmaps copy at most `size * size` pixels from live
-    // vectors, and the icon makes its own copies, so they can go.
-    unsafe {
-        let color = CreateBitmap(size, size, 1, 32, Some(pixels.as_ptr().cast()));
-        let mask = CreateBitmap(size, size, 1, 1, Some(mask.as_ptr().cast()));
-        let info = ICONINFO {
-            fIcon: true.into(),
-            hbmMask: mask,
-            hbmColor: color,
-            ..Default::default()
-        };
-        let image = CreateIconIndirect(&info).ok();
-        let _ = DeleteObject(color.into());
-        let _ = DeleteObject(mask.into());
-        image
     }
 }

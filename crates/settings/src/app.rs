@@ -2,11 +2,13 @@
 
 use std::path::PathBuf;
 
-use keyleap_core::config::{Config, Shortcut};
+use keyleap_core::config::Shortcut;
 use keyleap_core::geometry::Rect;
 use keyleap_core::raster::Canvas;
 use keyleap_win::ui::{self, Pressed, TitleBar, Window, Wish};
-use keyleap_win::{ResidentStatus, high_contrast, language, load, prefers_dark, resident_status, save};
+use keyleap_win::{
+    ResidentStatus, borrow_shortcuts, high_contrast, language, load, prefers_dark, resident_status, save,
+};
 
 use crate::copy;
 use crate::pages;
@@ -24,8 +26,6 @@ struct App {
     wishes: Vec<Wish>,
     /// The resident just got news: ask it how that went.
     asking: bool,
-    /// The file on disk says there are no shortcuts, for an instant.
-    lent: bool,
 }
 
 fn system() -> System {
@@ -43,16 +43,6 @@ fn resident_path() -> Option<PathBuf> {
     Some(std::env::current_exe().ok()?.with_file_name(RESIDENT))
 }
 
-/// Writes the file without telling the resident.
-fn write_quietly(config: &Config) {
-    if let Some(path) = keyleap_win::settings_file() {
-        let draft = path.with_extension("new");
-        if std::fs::write(&draft, config.to_string()).is_ok() {
-            let _ = std::fs::rename(draft, path);
-        }
-    }
-}
-
 impl App {
     fn ask(&mut self) {
         self.state.set_resident(match resident_status() {
@@ -67,19 +57,10 @@ impl App {
             match effect {
                 Effect::Save => {
                     self.state.unsaved = save(&self.state.config).is_err();
-                    self.lent = false;
                     self.asking = true;
                 }
                 Effect::LendShortcuts => {
-                    // The resident has no way to be asked for this, so it reads
-                    // a file without shortcuts, and the good one is back in its
-                    // place at once: it survives whatever happens to us.
-                    let without = Config {
-                        shortcuts: Default::default(),
-                        ..self.state.config.clone()
-                    };
-                    let _ = save(&without);
-                    self.lent = true;
+                    borrow_shortcuts();
                 }
                 Effect::LookForPrograms => self.state.set_programs(keyleap_win::programs_with_windows()),
                 Effect::StartWithWindows(on) => {
@@ -222,7 +203,7 @@ impl Window for App {
     }
 
     fn wait(&self) -> Option<u32> {
-        if self.lent || self.asking {
+        if self.asking {
             Some(SOON)
         } else {
             self.state.welcome.is_some().then_some(PULSE)
@@ -230,9 +211,6 @@ impl Window for App {
     }
 
     fn tick(&mut self) {
-        if std::mem::take(&mut self.lent) {
-            write_quietly(&self.state.config);
-        }
         self.asking = false;
         self.ask();
     }
@@ -250,7 +228,6 @@ pub fn run(first_run: bool) -> Result<(), Box<dyn std::error::Error>> {
         state: State::new(load(), system(), first_run),
         wishes: Vec::new(),
         asking: false,
-        lent: false,
     };
     if first_run {
         app.act(vec![Effect::Save]);

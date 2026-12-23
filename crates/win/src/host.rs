@@ -35,6 +35,8 @@ pub trait Host {
     fn message_over(&mut self);
     /// The settings file changed.
     fn reload(&mut self);
+    /// Lets go of the shortcuts until `reload` or another window in front.
+    fn lend(&mut self);
     /// 1 when paused; otherwise a bit for each shortcut that is taken, from bit 1.
     fn status(&self) -> u32;
     fn menu(&self) -> Vec<(MenuItem, &'static str)>;
@@ -63,6 +65,8 @@ pub(crate) const RELOAD: u32 = WM_APP + 4;
 pub(crate) const STATUS: u32 = WM_APP + 5;
 /// `NIN_SELECT | NINF_KEY`, which the bindings leave out.
 const NIN_KEYSELECT: u32 = NIN_SELECT | 1;
+/// The settings window wants to hear a shortcut.
+pub(crate) const LEND: u32 = WM_APP + 6;
 const TIMER: usize = 1;
 const MESSAGE_TIMER: usize = 2;
 /// Enough to read one short line.
@@ -276,6 +280,7 @@ unsafe extern "system" fn window_proc(window: HWND, message: u32, wparam: WPARAM
                 });
             }
         }
+        LEND => with_host(|host| host.lend()),
         RELOAD => with_host(|host| host.reload()),
         STATUS => {
             let mut status = 1;

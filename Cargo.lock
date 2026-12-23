@@ -123,14 +123,6 @@ dependencies = [
 ]
 
 [[package]]
-name = "desktop-probe"
-version = "0.1.0"
-dependencies = [
- "png",
- "windows",
-]
-
-[[package]]
 name = "driver"
 version = "0.1.0"
 dependencies = [
@@ -254,6 +246,7 @@ version = "0.1.0"
 dependencies = [
  "keyleap-core",
  "keyleap-win",
+ "packaging",
 ]
 
 [[package]]

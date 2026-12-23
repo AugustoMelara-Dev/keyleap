@@ -26,16 +26,6 @@ function sidesOf(element, everything) {
   return [x(left), y(top), x(right), y(bottom)];
 }
 
-/** The core takes anything over 600 by 80 device pixels for background and puts
- * labels on top of it. On a dense screen that is a plain row of a list, so it
- * hears of such a row as the part next to its label. */
-function besideLabel([left, top, right, bottom]) {
-  const by = density();
-  if (right - left > 600 * by || bottom - top > 80 * by) return [left, top, right, bottom];
-  const middle = (top + bottom) >> 1;
-  return [left, Math.max(top, middle - 40), Math.min(right, left + 600), Math.min(bottom, middle + 40)];
-}
-
 /** The same five points the app tries: the centre and the middle of each side. */
 function pointWithin(element, [left, top, right, bottom]) {
   const by = density();
@@ -134,7 +124,7 @@ export class Desktop {
     const apart = found.findIndex(({ element }) => element === this.#apart);
     const names = found.map(({ element }) => nameOf(element));
     queueMicrotask(() => {
-      this.#core.found(turn, Int32Array.from(found.flatMap(({ sides }) => besideLabel(sides))), names, apart);
+      this.#core.found(turn, Int32Array.from(found.flatMap(({ sides }) => sides)), names, apart);
     });
   }
 

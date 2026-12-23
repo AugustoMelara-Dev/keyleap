@@ -30,7 +30,11 @@ impl Tray {
     }
 
     pub fn show(&mut self, mark: Mark, palette: &Palette, tip: &str) {
-        let Some(image) = image(mark, palette) else { return };
+        // SAFETY: a plain question.
+        let size = unsafe { GetSystemMetrics(SM_CXSMICON) }.max(16);
+        let Some(image) = image(size, mark, palette) else {
+            return;
+        };
         let mut data = self.data();
         data.uFlags = NIF_ICON | NIF_MESSAGE | NIF_TIP | NIF_SHOWTIP;
         data.uCallbackMessage = TRAY;
@@ -68,9 +72,7 @@ impl Drop for Tray {
     }
 }
 
-fn image(mark: Mark, palette: &Palette) -> Option<HICON> {
-    // SAFETY: a plain question.
-    let size = unsafe { GetSystemMetrics(SM_CXSMICON) }.max(16);
+pub(crate) fn image(size: i32, mark: Mark, palette: &Palette) -> Option<HICON> {
     let mut pixels = vec![0u32; (size * size) as usize];
     let mut canvas = Canvas {
         width: size,

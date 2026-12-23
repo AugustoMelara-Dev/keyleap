@@ -113,6 +113,9 @@ impl Host for Spy {
         self.resident.reload();
         self.look();
     }
+    fn lend(&mut self) {
+        self.resident.lend();
+    }
     fn status(&self) -> u32 {
         self.resident.status()
     }

@@ -101,9 +101,9 @@ impl Layout {
     /// `items` are the elements and the size of the label each one gets.
     /// `screens` are the monitors, never empty.
     pub fn place(&mut self, items: &[(Rect, (i32, i32))], screens: &[Rect]) -> Vec<Rect> {
-        for (rect, _) in items {
-            // Page-wide elements are background: covering a bit of them is free.
-            if rect.height() <= 80 && rect.width() <= 600 {
+        for (rect, (_, height)) in items {
+            // Tall elements are background: covering a bit of them is free.
+            if rect.height() <= height * 4 {
                 self.elements.add(*rect);
             }
         }
@@ -273,6 +273,23 @@ mod tests {
         let labels = place(&targets);
         let column: Vec<i32> = labels[5..].iter().map(|l| l.left).collect();
         assert!(column.iter().all(|&left| left == column[0]), "{column:?}");
+    }
+
+    #[test]
+    fn a_dense_screen_gets_the_same_layout() {
+        // A sidebar, wide rows next to it and a toolbar.
+        let mut items: Vec<Rect> = (0..20).map(|i| Rect::sized(0, 100 + i * 28, 200, 28)).collect();
+        items.extend((0..20).map(|i| Rect::sized(204, 100 + i * 28, 560, 28)));
+        items.extend((0..12).map(|i| Rect::sized(204 + i * 44, 40, 40, 48)));
+        let place = |by: i32| {
+            let big = |r: &Rect| Rect::new(r.left * by, r.top * by, r.right * by, r.bottom * by);
+            let sized: Vec<_> = items.iter().map(|r| (big(r), (28 * by, 20 * by))).collect();
+            Layout::default().place(&sized, &[big(&SCREEN)])
+        };
+        let normal = place(1);
+        for (small, large) in normal.iter().zip(place(2)) {
+            assert_eq!((small.left * 2, small.top * 2), (large.left, large.top));
+        }
     }
 
     proptest! {

@@ -12,7 +12,7 @@ use windows::Win32::Foundation::*;
 use windows::Win32::UI::WindowsAndMessaging::*;
 use windows::core::{PCWSTR, w};
 
-use crate::host::{RELOAD, STATUS};
+use crate::host::{LEND, RELOAD, STATUS};
 
 pub fn settings_file() -> Option<PathBuf> {
     let folder = std::env::var_os("APPDATA").filter(|v| !v.is_empty())?;
@@ -33,11 +33,26 @@ pub fn save(config: &Config) -> io::Result<()> {
     let draft = path.with_extension("new");
     std::fs::write(&draft, config.to_string())?;
     std::fs::rename(&draft, &path)?;
+    reload_resident();
+    Ok(())
+}
+
+/// Asks the resident to let go of its shortcuts, so that this window can hear
+/// them. They come back on `reload_resident` or when another window comes to
+/// the front, whatever happens to us.
+pub fn borrow_shortcuts() {
+    tell(LEND);
+}
+
+pub fn reload_resident() {
+    tell(RELOAD);
+}
+
+fn tell(message: u32) {
     if let Some(resident) = resident() {
         // SAFETY: plain values; it fails if the resident just closed.
-        let _ = unsafe { PostMessageW(Some(resident), RELOAD, WPARAM(0), LPARAM(0)) };
+        let _ = unsafe { PostMessageW(Some(resident), message, WPARAM(0), LPARAM(0)) };
     }
-    Ok(())
 }
 
 pub(crate) fn resident() -> Option<HWND> {

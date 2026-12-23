@@ -2,6 +2,7 @@
 
 use std::cell::{Cell, RefCell};
 
+use keyleap_core::paint::{DARK, Mark};
 use windows::Win32::Foundation::*;
 use windows::Win32::Graphics::Dwm::*;
 use windows::Win32::Graphics::Gdi::*;
@@ -14,6 +15,7 @@ use windows::Win32::UI::WindowsAndMessaging::*;
 use windows::core::{BOOL, BSTR, HSTRING, PCWSTR, Result, w};
 
 use super::{Pressed, Role, Window, Wish, controls, surface};
+use crate::tray;
 
 thread_local! {
     static APP: RefCell<Option<Box<dyn Window>>> = const { RefCell::new(None) };
@@ -149,7 +151,7 @@ fn resize(window: HWND, corner: Option<(i32, i32)>) {
         let (x, y) = corner.unwrap_or(middle);
         let _ = SetWindowPos(window, None, x, y, width, height, SWP_NOZORDER | SWP_NOACTIVATE);
         for (icon, metric) in [(ICON_SMALL, SM_CXSMICON), (ICON_BIG, SM_CXICON)] {
-            if let Some(image) = surface::app_icon(GetSystemMetricsForDpi(metric, dpi).max(16)) {
+            if let Some(image) = tray::image(GetSystemMetricsForDpi(metric, dpi).max(16), Mark::On, &DARK) {
                 let (which, image) = (WPARAM(icon as usize), LPARAM(image.0 as isize));
                 let old = SendMessageW(window, WM_SETICON, Some(which), Some(image));
                 let _ = DestroyIcon(HICON(old.0 as _));

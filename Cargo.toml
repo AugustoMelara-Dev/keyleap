@@ -1,6 +1,6 @@
 [workspace]
 resolver = "3"
-members = ["crates/app", "crates/core", "crates/settings", "crates/win", "fixtures/driver", "fixtures/win32", "packaging/look", "site/wasm", "spikes/desktop-probe"]
+members = ["crates/app", "crates/core", "crates/settings", "crates/win", "fixtures/driver", "fixtures/win32", "packaging/look", "site/wasm"]
 default-members = ["crates/app", "crates/settings"]
 
 [workspace.package]

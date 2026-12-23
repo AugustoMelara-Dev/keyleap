@@ -39,6 +39,7 @@ struct Hand<'a> {
 pub(crate) fn work(jobs: &Receiver<Job>, shared: &Shared, answer: &Answer) {
     let Ok(automation) = Automation::new() else {
         // Without UI Automation nothing can be checked, so nothing is clicked.
+        shared.broken.store(true, Ordering::SeqCst);
         for job in jobs {
             if let Job::Click(turn, ..) | Job::ClickAt(turn, ..) = job {
                 let why = Refusal::TimedOut;

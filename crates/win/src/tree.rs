@@ -1,6 +1,6 @@
 //! Reads one window in a single trip and keeps what can be clicked.
 
-use std::sync::Arc;
+use std::sync::{Arc, Mutex};
 
 use keyleap_core::geometry::Rect;
 use keyleap_core::session::Purpose;
@@ -80,14 +80,18 @@ const TRANSACTION_LIMIT_MS: u32 = 2500;
 
 impl Automation {
     pub fn new() -> Result<Self> {
+        /// Two threads preparing it at the same time make one of them fail.
+        static ONE_AT_A_TIME: Mutex<()> = Mutex::new(());
+        let _turn = ONE_AT_A_TIME.lock();
         // SAFETY: COM is initialised once per worker thread, before anything
         // else, and every interface stays on that thread.
         unsafe {
             CoInitializeEx(None, COINIT_MULTITHREADED).ok()?;
             let uia: IUIAutomation = CoCreateInstance(&CUIAutomation8, None, CLSCTX_INPROC_SERVER)?;
             if let Ok(limits) = uia.cast::<IUIAutomation2>() {
-                limits.SetConnectionTimeout(CONNECTION_LIMIT_MS)?;
-                limits.SetTransactionTimeout(TRANSACTION_LIMIT_MS)?;
+                // Without them it still works, and Esc still cancels.
+                let _ = limits.SetConnectionTimeout(CONNECTION_LIMIT_MS);
+                let _ = limits.SetTransactionTimeout(TRANSACTION_LIMIT_MS);
             }
             let subtree = request(&uia)?;
             subtree.SetTreeScope(TreeScope_Subtree)?;

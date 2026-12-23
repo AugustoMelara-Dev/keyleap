@@ -26,3 +26,11 @@
 | 2026-12-22 | Dos clics nuestros seguidos en el mismo botón cuentan como doble clic, igual que con un mouse | Windows lo decide por tiempo y distancia. Falsearlo sería sorprender a la app |
 | 2026-12-22 | Si la ventana se mueve con las etiquetas puestas, se cierran | Una etiqueta que ya no está sobre su botón confunde, aunque el clic se fuera a cancelar |
 | 2026-12-22 | Los ajustes se guardan en un texto `clave = valor` en `%APPDATA%`, y el residente relee cuando la otra ventana avisa | Se puede leer y arreglar a mano, y no hace falta una librería |
+| 2026-12-23 | Leer y hacer clic van en dos hilos distintos | Con todas las ventanas a la vista, una colgada frenaba el clic en las demás |
+| 2026-12-23 | Antes del clic también se compara el nombre, el tipo y la fila. Los nombres quedan solo en memoria y se borran al terminar | Una lista reusa el mismo botón para otra cosa: mismo lugar, otro archivo |
+| 2026-12-23 | En WPF el clic izquierdo usa el patrón del botón, no la entrada simulada | Allí una capa decorativa recibe el mouse y ninguna consulta la ve. El patrón activa siempre el elemento que mostraba la etiqueta. Límite: si esa capa lo tapaba, lo activa igual |
+| 2026-12-23 | Un menú que abre nuestro clic recibe etiquetas solo, sin pedirlas | Apretar `Alt` cierra los menús antes de que llegue el resto del atajo. Límite: un menú abierto con el mouse se cierra al apretar `Alt+.` |
+| 2026-12-23 | Si la ventana en uso es de un administrador se avisa al pedir etiquetas, no al hacer clic | Windows le entrega las teclas a ella y no a nosotros |
+| 2026-12-23 | Ninguna etiqueta queda tapada más de un 40 % por las demás | Con 300 en pantalla, dos o tres juntas podían esconder a una sin que ninguna la tapara entera |
+| 2026-12-23 | En el Explorador cada fila lleva una sola etiqueta | Fecha, tipo y tamaño se informan como campos, y un clic en ellos es un clic en la fila |
+| 2026-12-23 | Al desinstalar quedan notas que Windows escribe solo: MuiCache, UserAssist, UFH\SHC y otras. La prueba las muestra y no las cuenta | Las guarda para cualquier programa y borrarlas sería meterse en lo que no es nuestro |

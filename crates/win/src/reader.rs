@@ -39,6 +39,8 @@ pub(crate) struct Shared {
     pub wanted: AtomicU32,
     reading: AtomicBool,
     pub clicking: AtomicBool,
+    /// One of the threads could not start. The next request tries again.
+    pub broken: AtomicBool,
     pub elements: Mutex<HashMap<TargetId, Element>>,
     pub last_click: Mutex<Option<Instant>>,
     /// Windows with a menu that the last click opened.
@@ -108,7 +110,9 @@ impl Reader {
     pub fn read(&mut self, turn: Turn, scope: Scope, purpose: Purpose) {
         let busy = |flag: &AtomicBool| flag.load(Ordering::SeqCst);
         // Still busy with something nobody wants: that app is not answering.
-        let stuck = busy(&self.shared.reading) || busy(&self.shared.clicking);
+        let stuck = [&self.shared.reading, &self.shared.clicking, &self.shared.broken]
+            .into_iter()
+            .any(busy);
         if self.jobs.is_none() || self.hand.is_none() || stuck {
             self.shared.wanted.store(0, Ordering::SeqCst);
             self.start();
@@ -157,6 +161,7 @@ struct Worker<'a> {
 fn work(jobs: &Receiver<Job>, shared: &Shared, answer: &Answer) {
     let Ok(automation) = Automation::new() else {
         // Without UI Automation every reading fails, and says so.
+        shared.broken.store(true, Ordering::SeqCst);
         for Job(turn, ..) in jobs {
             let why = Refusal::TimedOut;
             answer(Event::ReadFailed { turn, why });

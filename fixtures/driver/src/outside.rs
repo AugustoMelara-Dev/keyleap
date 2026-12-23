@@ -15,6 +15,7 @@ use crate::hands::windows as top_level;
 pub struct Part {
     pub kind: UIA_CONTROLTYPE_ID,
     pub rect: Rect,
+    pub enabled: bool,
     /// It can be pressed, chosen, opened or written in, says its app.
     pub usable: bool,
 }
@@ -161,15 +162,16 @@ unsafe fn part(element: &IUIAutomationElement) -> Result<Part> {
         Ok(Part {
             kind,
             rect: Rect::new(r.left, r.top, r.right, r.bottom),
+            enabled: element.CachedIsEnabled()?.as_bool(),
             usable: element.CachedIsEnabled()?.as_bool() && (writes || PATTERNS.into_iter().any(has)),
         })
     }
 }
 
-/// Where the entries of the open menus are.
+/// Where the entries of the open menus that can be used are.
 pub fn menu_items(window: HWND) -> Vec<Rect> {
     let parts = read(window).unwrap_or_default().into_iter();
-    let items = parts.filter(|part| part.kind == UIA_MenuItemControlTypeId);
+    let items = parts.filter(|part| part.kind == UIA_MenuItemControlTypeId && part.enabled);
     items.map(|part| part.rect).collect()
 }
 

@@ -221,7 +221,13 @@ pub fn label_a_menu(asking: Asking, app: &Opened, shot: &Path) -> Result<String,
     let done = |seen: &Seen| seen.idle || (!seen.labels.is_empty() && seen.labels.len() != before);
     asking.eyes.wait(3000, done).ok_or("the labels never went away")?;
     let refused = message();
-    let labelled = asking.eyes.wait(2500, |seen| !seen.labels.is_empty());
+    let mut labelled = asking.eyes.wait(2500, |seen| !seen.labels.is_empty());
+    let alone = labelled.is_some();
+    if !alone {
+        // One drawn inside the page: they have to be asked for.
+        asking.press();
+        labelled = asking.wait(3000).ok();
+    }
     pause(500);
     let mut open = outside::menu_items(app.window);
     open.retain(|item| !resting.contains(item));
@@ -236,7 +242,8 @@ pub fn label_a_menu(asking: Asking, app: &Opened, shot: &Path) -> Result<String,
     }
     let places: Vec<Rect> = seen.labels.iter().map(|(_, rect)| *rect).collect();
     let served = open.iter().filter(|item| is_served(item, &places)).count();
-    let detail = format!("labels on {served} of its {} entries", open.len());
+    let how = if alone { "by themselves" } else { "when asked" };
+    let detail = format!("labels on {served} of its {} entries, {how}", open.len());
     if served * 10 >= open.len() * 9 {
         Ok(detail)
     } else {
@@ -337,7 +344,10 @@ pub fn scroll_theirs(eyes: &Eyes, app: &Opened) -> Result<String, String> {
     });
     tap(VK_ESCAPE);
     idle(eyes)?;
-    let part = moved.ok_or("the panel looks the same")?;
+    let part = moved.ok_or_else(|| {
+        let size = (area.width(), area.height());
+        format!("the panel looks the same: {area:?}, {size:?}")
+    })?;
     Ok(format!("{:.0} % of the panel changed", part * 100.0))
 }
 

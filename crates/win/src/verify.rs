@@ -282,8 +282,13 @@ unsafe fn holders(
 /// Automation answers for the whole window there. The window itself knows.
 fn is_caption_button(element: &Element, point: Point) -> bool {
     let buttons = [HTMINBUTTON, HTMAXBUTTON, HTCLOSE];
+    // SAFETY: a handle and a plain value. It is ours: `under` checked its root.
+    let inner = unsafe { WindowFromPoint(at(point)) };
+    // Terminal keeps its title bar in a window of its own.
     element.kind == UIA_ButtonControlTypeId
-        && part_of_frame(element.window, point).is_some_and(|part| buttons.contains(&part))
+        && [element.window, inner]
+            .iter()
+            .any(|&window| part_of_frame(window, point).is_some_and(|part| buttons.contains(&part)))
 }
 
 /// What part of its frame a window says that a point is.

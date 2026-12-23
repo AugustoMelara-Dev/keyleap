@@ -104,8 +104,14 @@ impl Automation {
                 &uia.CreatePropertyCondition(UIA_IsOffscreenPropertyId, &VARIANT::from(false))?,
             )?;
             let panels = subtree.Clone()?;
-            panels.AddProperty(UIA_ScrollVerticallyScrollablePropertyId)?;
-            panels.AddProperty(UIA_ScrollHorizontallyScrollablePropertyId)?;
+            for property in [
+                UIA_ScrollVerticallyScrollablePropertyId,
+                UIA_ScrollVerticalViewSizePropertyId,
+                UIA_ScrollHorizontallyScrollablePropertyId,
+                UIA_ScrollHorizontalViewSizePropertyId,
+            ] {
+                panels.AddProperty(property)?;
+            }
             let single = request(&uia)?;
             single.SetTreeScope(TreeScope_Element)?;
             let kind = VARIANT::from(UIA_MenuItemControlTypeId.0);

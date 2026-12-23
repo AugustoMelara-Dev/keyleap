@@ -102,9 +102,16 @@ fn hung_neighbour(eyes: &Eyes, fixture: &Fixture, ahead: bool) -> Result<String,
     other.post(1, HUNG_MS);
     pause(100);
     chord(&[VK_LMENU, VK_LSHIFT, DOT]);
-    let seen = eyes
-        .wait(5000, has(area))
-        .ok_or("no labels on the one that answers")?;
+    let seen = eyes.wait(5000, has(area)).ok_or_else(|| {
+        let seen = eyes.now();
+        format!(
+            "no labels on the one that answers: {} on others, showing {}, idle {}, {:?}",
+            seen.labels.len(),
+            seen.showing,
+            seen.idle,
+            message()
+        )
+    })?;
     type_letters(&label_of(&seen, area)?);
     wait(3000, || fixture.said().ends_with("left 12").then_some(()))
         .ok_or_else(|| format!("the click did not land: {:?}", message()))?;

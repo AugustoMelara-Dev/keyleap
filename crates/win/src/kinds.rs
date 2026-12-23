@@ -9,6 +9,9 @@ use crate::tree::Element;
 use crate::verify::part_of_frame;
 use crate::windows_list::{area_of, rect_of};
 
+/// With more than this in sight, what is left is a border.
+const NEARLY_ALL: f64 = 97.0;
+
 /// Whether there is something out of sight in a panel. VS Code says that its
 /// whole window scrolls, and it has nowhere to go.
 ///
@@ -16,14 +19,23 @@ use crate::windows_list::{area_of, rect_of};
 /// The element must hold the cache that `panels` asks for.
 pub(crate) unsafe fn has_more(element: &IUIAutomationElement) -> bool {
     let ways = [
-        UIA_ScrollVerticallyScrollablePropertyId,
-        UIA_ScrollHorizontallyScrollablePropertyId,
+        (
+            UIA_ScrollVerticallyScrollablePropertyId,
+            UIA_ScrollVerticalViewSizePropertyId,
+        ),
+        (
+            UIA_ScrollHorizontallyScrollablePropertyId,
+            UIA_ScrollHorizontalViewSizePropertyId,
+        ),
     ];
     // SAFETY: as documented above.
-    let says = |way| unsafe { element.GetCachedPropertyValue(way) };
-    let any = ways
-        .into_iter()
-        .any(|way| says(way).is_ok_and(|s| bool::try_from(&s).unwrap_or(false)));
+    let says = |property| unsafe { element.GetCachedPropertyValue(property) };
+    let any = ways.into_iter().any(|(way, size)| {
+        let moves = says(way).is_ok_and(|s| bool::try_from(&s).unwrap_or(false));
+        // What part of the whole is in sight, in percent.
+        let seen = says(size).map_or(0.0, |s| f64::try_from(&s).unwrap_or(0.0));
+        moves && seen < NEARLY_ALL
+    });
     // SAFETY: as documented above.
     any && unsafe { says_it_scrolls(element) }
 }

@@ -61,13 +61,18 @@ impl Shared {
             .is_ok()
     }
 
+    pub fn owner(&self) -> Turn {
+        Turn(self.owner.load(Ordering::SeqCst))
+    }
+
     /// What was read for that turn, unless something newer took its place.
     pub fn forget(&self, turn: Turn) {
-        if let Ok(mut elements) = self.elements.lock()
-            && self.owner.load(Ordering::SeqCst) == turn.0
-        {
-            elements.clear();
-        }
+        let forgotten = match self.elements.lock() {
+            Ok(mut elements) if self.owner() == turn => std::mem::take(&mut *elements),
+            _ => return,
+        };
+        // Outside the lock: each one is a call to its app.
+        drop(forgotten);
     }
 }
 

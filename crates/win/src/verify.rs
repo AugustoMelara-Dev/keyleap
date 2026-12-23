@@ -211,12 +211,25 @@ unsafe fn climb(
         {
             return Under::Ours;
         }
+        let around = if click && element.writes {
+            holders(automation, &walker, element)
+        } else {
+            Vec::new()
+        };
         let mut current = hit;
         for _ in 0..MAX_CLIMB {
-            if same(&current, &element.reference) {
+            if same(&current, &element.reference) || around.iter().any(|holder| same(&current, holder)) {
                 return Under::Ours;
             }
             let rect = current.CachedBoundingRectangle().map(rect_of).unwrap_or_default();
+            // They were one on top of the other when the label was shown, and
+            // got one for both.
+            let twins = |other: &&&Element| {
+                fills(&rect, &element.area) && fills(&element.area, &rect) && same(&current, &other.reference)
+            };
+            if click && others.iter().any(|other| twins(&other)) {
+                return Under::Ours;
+            }
             // One that fills ours is ours with another name: `tidy` gave the
             // two of them a single label.
             if !fills(&rect, &element.area) && !element.is_made_of_parts() {
@@ -233,6 +246,36 @@ unsafe fn climb(
         }
         Under::Unknown
     }
+}
+
+/// Editors draw their text beside the field where it is written: both are in
+/// something of the same size.
+///
+/// # Safety
+/// As `climb`.
+unsafe fn holders(
+    automation: &Automation,
+    walker: &IUIAutomationTreeWalker,
+    element: &Element,
+) -> Vec<IUIAutomationElement> {
+    const LEVELS: usize = 4;
+    let mut found = Vec::new();
+    let mut current = element.reference.clone();
+    for _ in 0..LEVELS {
+        // SAFETY: as documented above.
+        let next = unsafe { walker.GetParentElementBuildCache(&current, &automation.single) };
+        let Ok(parent) = next else {
+            break;
+        };
+        // SAFETY: as documented above.
+        let rect = unsafe { parent.CachedBoundingRectangle() };
+        if !fills(&element.reported, &rect.map(rect_of).unwrap_or_default()) {
+            break;
+        }
+        found.push(parent.clone());
+        current = parent;
+    }
+    found
 }
 
 /// Browsers and editors draw their own minimise, maximise and close, and UI

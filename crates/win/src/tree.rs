@@ -4,7 +4,7 @@ use std::sync::{Arc, Mutex};
 
 use keyleap_core::geometry::Rect;
 use keyleap_core::session::Purpose;
-use keyleap_core::target::{ForeignText, is_reachable};
+use keyleap_core::target::{ForeignText, is_reachable, is_taken};
 use windows::Win32::Foundation::HWND;
 use windows::Win32::System::Com::*;
 use windows::Win32::System::Variant::VARIANT;
@@ -40,6 +40,8 @@ pub(crate) struct Element {
     pub name: ForeignText,
     pub window: HWND,
     pub row: Option<Arc<Row>>,
+    /// A place to write in. What is around its text is still the place.
+    pub writes: bool,
 }
 
 // SAFETY: as for `Row`; the window handle is a plain number.
@@ -151,6 +153,12 @@ impl Automation {
             walk.elements = walk.maybe;
         }
         walk.elements.retain(|element| !is_missing_icon(element));
+        let pressed = |e: &&Element| is_pressed_on_its_own(e.kind);
+        let controls: Vec<Rect> = walk.elements.iter().filter(pressed).map(|e| e.area).collect();
+        walk.elements.retain(|e| {
+            let holds_others = e.kind == UIA_GroupControlTypeId && !e.writes;
+            !(purpose == Purpose::Click && holds_others && is_taken(&e.area, &controls))
+        });
         let class = class_of(visible.window);
         let browser = class.starts_with("Chrome_WidgetWin") || class == "MozillaWindowClass";
         Ok(Reading {
@@ -260,31 +268,36 @@ impl Walk<'_> {
             let focusable = || element.CachedIsKeyboardFocusable().is_ok_and(|f| f.as_bool());
             // Inside a row, not the row itself.
             let in_row = place.row.is_some() && !is_item(kind);
+            let writes = kind == UIA_EditControlTypeId;
+            let mut element = element;
+            let mut reported = rect_of(element.CachedBoundingRectangle()?);
+            // Editors like the one in VS Code write in a field as small as the
+            // cursor. What people click, and scroll, is what holds it.
+            let holder = place
+                .holder
+                .as_ref()
+                .filter(|_| writes && reported.width().min(reported.height()) < 3 && focusable());
             let (wanted, maybe) = match self.purpose {
                 Purpose::Click => {
                     let page = || kind == UIA_DocumentControlTypeId && is_web(element);
                     let column = || in_row && is_column(element, kind);
                     (is_clickable(kind, focusable) && !page() && !column(), false)
                 }
-                Purpose::Scroll => (says_it_scrolls(element), may_scroll(kind, focusable)),
+                Purpose::Scroll => (
+                    holder.is_some() || says_it_scrolls(element),
+                    may_scroll(kind, focusable),
+                ),
             };
             if !(wanted || maybe) || !element.CachedIsEnabled()?.as_bool() {
                 return Ok(());
             }
-            let mut element = element;
-            let mut reported = rect_of(element.CachedBoundingRectangle()?);
-            // Editors like the one in VS Code write in a field as small as the
-            // cursor. What people click is what holds it.
-            if self.purpose == Purpose::Click
-                && kind == UIA_EditControlTypeId
-                && reported.width().min(reported.height()) < 3
-                && let Some(holder) = place.holder.as_ref().filter(|_| focusable())
-            {
+            if let Some(holder) = holder {
                 element = holder;
                 kind = holder.CachedControlType()?;
                 reported = rect_of(holder.CachedBoundingRectangle()?);
             }
-            let shown = own_line(kind, reported, children).intersect(&place.clip);
+            let shown =
+                own_line(kind, reported, children, toolkit_of(element) == "WPF").intersect(&place.clip);
             let pieces = self.screens.iter().map(|screen| shown.intersect(screen));
             let area = pieces.max_by_key(|piece| piece.area()).unwrap_or(shown);
             if area.is_empty() || !is_reachable(&area, &self.visible.in_front) {
@@ -306,6 +319,7 @@ impl Walk<'_> {
                 name: name_of(element),
                 window: self.visible.window,
                 row: place.row.clone(),
+                writes,
             });
         }
         Ok(())
@@ -379,12 +393,21 @@ pub(crate) unsafe fn name_of(element: &IUIAutomationElement) -> ForeignText {
 ///
 /// # Safety
 /// The children must hold a cache.
-unsafe fn own_line(kind: UIA_CONTROLTYPE_ID, whole: Rect, children: &[IUIAutomationElement]) -> Rect {
+unsafe fn own_line(
+    kind: UIA_CONTROLTYPE_ID,
+    whole: Rect,
+    children: &[IUIAutomationElement],
+    only_text: bool,
+) -> Rect {
     if kind != UIA_TreeItemControlTypeId {
         return whole;
     }
     // SAFETY: as documented above.
     unsafe {
+        let branch = |child: &IUIAutomationElement| child.CachedControlType() == Ok(kind);
+        if !only_text && !children.iter().any(branch) {
+            return whole;
+        }
         let mut all = children.iter();
         let text = all.find(|child| child.CachedControlType() == Ok(UIA_TextControlTypeId));
         let text = text.and_then(|text| text.CachedBoundingRectangle().ok());

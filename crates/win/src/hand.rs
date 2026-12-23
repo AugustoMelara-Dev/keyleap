@@ -50,7 +50,10 @@ pub(crate) fn work(jobs: &Receiver<Job>, shared: &Shared, answer: &Answer) {
     };
     let hand = Hand { automation, shared };
     for job in jobs {
-        shared.clicking.store(true, Ordering::SeqCst);
+        // Letting go of hundreds of elements takes a while, and does not mean
+        // that an app is not answering.
+        let busy = !matches!(job, Job::Forget(_));
+        shared.clicking.store(busy, Ordering::SeqCst);
         match job {
             Job::Click(turn, target, how) => {
                 hand.click_and_look(turn, how, answer, || hand.click(turn, target, how));
@@ -78,18 +81,22 @@ impl Hand<'_> {
         click: impl FnOnce() -> Result<(), Refusal>,
     ) {
         let before = on_screen();
+        let read = self.shared.owner();
         let result = click();
-        self.shared.forget(turn);
         match result {
             Ok(()) => {
                 // From here on nobody has to wait for us.
                 self.shared.clicking.store(false, Ordering::SeqCst);
                 answer(Event::Clicked { turn });
+                self.shared.forget(read);
                 if !matches!(how, Click::MoveOnly | Click::Middle) && self.menu_opens(&before) {
                     answer(Event::MenuOpened { turn });
                 }
             }
-            Err(why) => answer(Event::ClickRefused { turn, why }),
+            Err(why) => {
+                answer(Event::ClickRefused { turn, why });
+                self.shared.forget(read);
+            }
         }
     }
 

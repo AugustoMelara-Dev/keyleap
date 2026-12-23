@@ -75,6 +75,14 @@ pub fn fills(inner: &Rect, outer: &Rect) -> bool {
     inner.intersect(outer).area() * 4 >= outer.area() * 3
 }
 
+/// Whether every place where `rect` would be clicked belongs to one of the
+/// controls on it. Then a label of its own leads nowhere.
+pub fn is_taken(rect: &Rect, controls: &[Rect]) -> bool {
+    let on_it: Vec<&Rect> = controls.iter().filter(|c| !fills(c, rect)).collect();
+    let taken = |point: &Point| on_it.iter().any(|control| control.contains(*point));
+    click_points(rect).iter().all(taken)
+}
+
 /// Removes what nobody would want a second label for, and sorts by reading
 /// order. A row and the only link inside it take the same click: the smaller
 /// one stays, because its rectangle is where people look.
@@ -169,5 +177,15 @@ mod tests {
             target(3, Rect::sized(10, 10, 50, 20)),
         ]);
         assert_eq!(ids(&kept), [3, 2, 1]);
+    }
+
+    #[test]
+    fn a_group_full_of_buttons_leads_nowhere() {
+        let group = Rect::new(0, 0, 60, 20);
+        let halves = [Rect::new(0, 0, 30, 20), Rect::new(30, 0, 60, 20)];
+        assert!(is_taken(&group, &halves));
+        assert!(!is_taken(&group, &halves[..1]));
+        // The same place with another name is not a control on it.
+        assert!(!is_taken(&group, &[group]));
     }
 }

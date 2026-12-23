@@ -237,9 +237,9 @@ impl Config {
             "theme" => pick(&THEMES, value).map(|theme| self.theme = theme),
             "language" => pick(&LANGUAGES, value).map(|language| self.language = language),
             "welcomed" => value.parse().ok().map(|yes| self.welcomed = yes),
-            "excluded" => {
-                let names = value.split(',').map(|name| name.trim().to_lowercase());
-                self.excluded = names.filter(|name| !name.is_empty()).collect();
+            // One line each: a comma may be part of a name.
+            "excluded" if !value.is_empty() => {
+                self.excluded.push(value.to_lowercase());
                 Some(())
             }
             _ => ACTIVATIONS
@@ -280,7 +280,9 @@ impl std::fmt::Display for Config {
         writeln!(f, "size = {}", self.size)?;
         writeln!(f, "theme = {}", name_of(&THEMES, &self.theme))?;
         writeln!(f, "language = {}", name_of(&LANGUAGES, &self.language))?;
-        writeln!(f, "excluded = {}", self.excluded.join(", "))?;
+        for name in &self.excluded {
+            writeln!(f, "excluded = {name}")?;
+        }
         writeln!(f, "welcomed = {}", self.welcomed)
     }
 }
@@ -289,6 +291,15 @@ impl std::fmt::Display for Config {
 mod tests {
     use super::*;
     use proptest::prelude::*;
+
+    #[test]
+    fn a_program_with_a_comma_in_its_name_is_one_program() {
+        let config = Config {
+            excluded: vec!["notes, drafts.exe".into(), "game.exe".into()],
+            ..Config::default()
+        };
+        assert_eq!(Config::parse(&config.to_string()), config);
+    }
 
     #[test]
     fn a_broken_line_keeps_the_default() {

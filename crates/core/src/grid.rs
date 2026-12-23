@@ -15,16 +15,20 @@ pub struct Cell {
 #[derive(Debug, Clone)]
 pub struct Grid {
     alphabet: String,
+    /// What the label of a cell takes on the first screen.
+    room: (i32, i32),
     /// The areas chosen so far, whole screen first.
     path: Vec<Rect>,
     cells: Vec<Cell>,
 }
 
 impl Grid {
-    /// `alphabet` must be one that `Labeler::new` accepts.
-    pub fn new(screen: Rect, alphabet: &str) -> Self {
+    /// `alphabet` must be one that `Labeler::new` accepts. The first cells are
+    /// not smaller than `room`; the letters of later ones can go elsewhere.
+    pub fn new(screen: Rect, alphabet: &str, room: (i32, i32)) -> Self {
         let mut grid = Grid {
             alphabet: alphabet.to_owned(),
+            room: (room.0.max(4), room.1.max(4)),
             path: vec![screen],
             cells: Vec::new(),
         };
@@ -85,8 +89,9 @@ impl Grid {
         } else {
             (short, long)
         };
-        let columns = columns.min((area.width() / 4).max(1));
-        let rows = rows.min((area.height() / 4).max(1));
+        let (width, height) = if first { self.room } else { (4, 4) };
+        let columns = columns.min((area.width() / width).max(1));
+        let rows = rows.min((area.height() / height).max(1));
         // Every cell of a screen gets a label of the same length, and cells
         // that share the first letter are neighbours.
         let letters: Vec<char> = self.alphabet.chars().collect();
@@ -126,7 +131,7 @@ mod tests {
 
     #[test]
     fn a_full_hd_screen_takes_four_letters() {
-        let mut grid = Grid::new(Rect::new(0, 0, 1920, 1080), DEFAULT_ALPHABET);
+        let mut grid = Grid::new(Rect::new(0, 0, 1920, 1080), DEFAULT_ALPHABET, (28, 20));
         assert!(grid.cells().iter().all(|cell| cell.label.len() == 2));
         let mut typed = 0;
         loop {
@@ -141,7 +146,7 @@ mod tests {
 
     #[test]
     fn going_back_restores_the_same_cells() {
-        let mut grid = Grid::new(Rect::new(0, 0, 1920, 1080), DEFAULT_ALPHABET);
+        let mut grid = Grid::new(Rect::new(0, 0, 1920, 1080), DEFAULT_ALPHABET, (28, 20));
         let first = grid.cells().to_vec();
         grid.choose(&first[40].label);
         assert!(grid.back());
@@ -155,11 +160,11 @@ mod tests {
         fn any_pixel_can_be_reached(
             x in 0i32..3840, y in 0i32..2160,
             left in -3840i32..100, width in 640i32..3840, height in 480i32..2160,
-            size in 3usize..=26,
+            size in 3usize..=26, room in (4i32..160, 4i32..120),
         ) {
             let alphabet: String = ('a'..='z').take(size).collect();
             let wanted = Point { x: left + x % width, y: y % height };
-            let mut grid = Grid::new(Rect::sized(left, 0, width, height), &alphabet);
+            let mut grid = Grid::new(Rect::sized(left, 0, width, height), &alphabet, room);
             for _ in 0..20 {
                 let cell = grid.cells().iter().find(|cell| cell.rect.contains(wanted));
                 let label = cell.expect("a hole in the grid").label.clone();

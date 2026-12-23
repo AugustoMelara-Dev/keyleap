@@ -1,5 +1,7 @@
 //! Finds elements by name, ignoring accents and capitals.
 
+use crate::folds::{LETTERS, MARKS};
+
 /// How well a name matches. Lower is better.
 #[derive(Debug, Clone, Copy, PartialEq, Eq, PartialOrd, Ord)]
 enum Fit {
@@ -47,35 +49,20 @@ fn fit(word: &str, name: &str) -> Option<Fit> {
     best
 }
 
-/// Lowercase and without accents.
+/// Lowercase and without accents, in any alphabet.
 pub fn fold(text: &str) -> String {
     let mut folded = String::with_capacity(text.len());
     for c in text.chars().flat_map(char::to_lowercase) {
-        match c {
-            '\u{300}'..='\u{36f}' => {}
-            'à'..='å' | 'ā' | 'ă' | 'ą' | 'ǎ' => folded.push('a'),
-            'æ' => folded.push_str("ae"),
-            'ç' | 'ć' | 'ĉ' | 'ċ' | 'č' => folded.push('c'),
-            'ď' | 'đ' | 'ð' => folded.push('d'),
-            'è'..='ë' | 'ē' | 'ĕ' | 'ė' | 'ę' | 'ě' => folded.push('e'),
-            'ĝ' | 'ğ' | 'ġ' | 'ģ' => folded.push('g'),
-            'ĥ' | 'ħ' => folded.push('h'),
-            'ì'..='ï' | 'ĩ' | 'ī' | 'ĭ' | 'į' | 'ı' => folded.push('i'),
-            'ĵ' => folded.push('j'),
-            'ķ' => folded.push('k'),
-            'ĺ' | 'ļ' | 'ľ' | 'ł' => folded.push('l'),
-            'ñ' | 'ń' | 'ņ' | 'ň' => folded.push('n'),
-            'ò'..='ö' | 'ø' | 'ō' | 'ŏ' | 'ő' => folded.push('o'),
-            'œ' => folded.push_str("oe"),
-            'ŕ' | 'ŗ' | 'ř' => folded.push('r'),
-            'ś' | 'ŝ' | 'ş' | 'š' | 'ș' => folded.push('s'),
-            'ß' => folded.push_str("ss"),
-            'ţ' | 'ť' | 'ŧ' | 'ț' => folded.push('t'),
-            'ù'..='ü' | 'ũ' | 'ū' | 'ŭ' | 'ů' | 'ű' | 'ų' => folded.push('u'),
-            'ŵ' => folded.push('w'),
-            'ý' | 'ÿ' | 'ŷ' => folded.push('y'),
-            'ź' | 'ż' | 'ž' => folded.push('z'),
-            c => folded.push(c),
+        let code = c as u32;
+        // A soft hyphen or a zero-width space is not something people see.
+        let unseen = matches!(c, '\u{ad}' | '\u{200b}'..='\u{200d}' | '\u{2060}' | '\u{feff}');
+        if c.is_ascii() {
+            folded.push(c);
+        } else if unseen || MARKS.iter().any(|&(first, last)| (first..=last).contains(&code)) {
+        } else if let Some((bare, _)) = LETTERS.iter().find(|(_, marked)| marked.contains(c)) {
+            folded.push_str(bare);
+        } else {
+            folded.push(c);
         }
     }
     folded
@@ -92,6 +79,14 @@ mod tests {
         assert_eq!(matches("configuracion", ["Configuración"]), [0]);
         assert_eq!(matches("Ñandú", ["nandu"]), [0]);
         assert_eq!(matches("cafe", ["cafe\u{301}"]), [0]);
+    }
+
+    #[test]
+    fn marks_do_not_matter_in_any_alphabet() {
+        assert_eq!(matches("tieng viet", ["Tiếng Việt"]), [0]);
+        assert_eq!(matches("κωδικος", ["Κωδικός", "ΚΩΔΙΚΟΣ"]), [0, 1]);
+        assert_eq!(matches("ной", ["но\u{438}\u{306}"]), [0]);
+        assert_eq!(matches("configuration", ["Con\u{ad}figuration"]), [0]);
     }
 
     #[test]

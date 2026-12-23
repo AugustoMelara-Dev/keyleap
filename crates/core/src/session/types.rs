@@ -13,6 +13,8 @@ pub const CLICK_LIMIT_MS: u64 = 700;
 pub enum Scope {
     ActiveWindow,
     Everything,
+    /// Only what the last click opened.
+    Opened,
 }
 
 /// The shortcuts.
@@ -36,7 +38,8 @@ pub enum Click {
 impl Click {
     /// Held while typing the last letter.
     pub fn from_modifiers(m: Modifiers) -> Self {
-        match (m.shift, m.ctrl, m.alt) {
+        // AltGr, the right Alt of many keyboards, arrives as Ctrl plus Alt.
+        match (m.shift, m.ctrl && !m.alt, m.alt) {
             (true, true, _) => Click::MoveOnly,
             (true, false, _) => Click::Right,
             (false, true, _) => Click::Middle,
@@ -97,12 +100,17 @@ pub enum Event {
     Clicked {
         turn: Turn,
     },
+    /// The click of this turn opened a menu: its letters come without asking.
+    /// Pressing the shortcut for them would close it in many programs.
+    MenuOpened {
+        turn: Turn,
+    },
     ClickRefused {
         turn: Turn,
         why: Refusal,
     },
     /// The keyboard hook could not be installed or was lost.
-    CaptureLost,
+    CaptureLost(Notice),
     Tick,
     Stop,
 }
@@ -131,7 +139,8 @@ pub enum Effect {
     },
     /// Forget everything read, and the reading or click in progress.
     Abandon,
-    /// Let `Esc` cancel while there is nothing on screen yet.
+    /// `Esc` as a system shortcut, from the first moment to the last: the only
+    /// way out before there is anything on screen, and the safety net after.
     WatchEscape(bool),
     Capture(bool),
     /// Look at what `Session::view` returns now.
@@ -161,6 +170,13 @@ pub struct Entry {
     pub target: Target,
     pub label: String,
     pub place: Rect,
+}
+
+impl Query {
+    /// Nothing to look for yet: everything matches and nothing is marked.
+    pub fn is_blank(&self) -> bool {
+        crate::search::fold(&self.text).trim().is_empty()
+    }
 }
 
 #[derive(Debug, Clone, PartialEq, Eq)]

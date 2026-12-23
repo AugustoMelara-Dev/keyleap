@@ -45,10 +45,15 @@ pub fn is_reachable(rect: &Rect, in_front: &[Rect]) -> bool {
         .any(|&point| !in_front.iter().any(|window| window.contains(point)))
 }
 
-/// Where to click an element, best first: its centre, then the middle of each
-/// quarter, because something may cover just a part of it.
-pub fn click_points(rect: &Rect) -> [Point; 5] {
+/// Where to click an element, best first: its centre, the middle of each
+/// quarter, because something may cover just a part of it, and its corners,
+/// where the text of a link on two lines is.
+pub fn click_points(rect: &Rect) -> [Point; 9] {
     let (w, h) = (rect.width() / 4, rect.height() / 4);
+    // Half a line of text in a link of two.
+    let near = w.min(h).min(10);
+    let (left, right) = (rect.left + near, rect.right - 1 - near);
+    let (top, bottom) = (rect.top + near, rect.bottom - 1 - near);
     let c = rect.center();
     let at = |x, y| Point { x, y };
     [
@@ -57,6 +62,10 @@ pub fn click_points(rect: &Rect) -> [Point; 5] {
         at(rect.right - 1 - w, c.y),
         at(c.x, rect.top + h),
         at(c.x, rect.bottom - 1 - h),
+        at(right, top),
+        at(left, bottom),
+        at(left, top),
+        at(right, bottom),
     ]
 }
 
@@ -102,6 +111,24 @@ mod tests {
         let button = Rect::sized(100, 100, 80, 20);
         assert!(is_reachable(&button, &[Rect::sized(130, 90, 200, 200)]));
         assert!(!is_reachable(&button, &[Rect::sized(90, 90, 200, 200)]));
+    }
+
+    /// A link that starts near the end of a line and goes on in the next.
+    #[test]
+    fn a_link_on_two_lines_has_a_point_on_its_text() {
+        for start in (440..590).step_by(10) {
+            let (first, second) = (Rect::new(start, 0, 600, 20), Rect::new(0, 20, start - 430, 40));
+            let points = click_points(&Rect::new(0, 0, 600, 40));
+            let on_text = |p: &Point| first.contains(*p) || second.contains(*p);
+            assert!(points.iter().any(on_text), "starting at {start}");
+        }
+    }
+
+    #[test]
+    fn a_card_has_points_around_the_button_in_its_middle() {
+        let button = Rect::sized(20, 20, 260, 160);
+        let points = click_points(&Rect::sized(0, 0, 300, 200));
+        assert!(points.iter().any(|&p| !button.contains(p)));
     }
 
     #[test]

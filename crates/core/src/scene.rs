@@ -2,9 +2,10 @@
 //! and `paint` draws them.
 
 use crate::geometry::{Rect, Screen};
+use crate::grid::Cell;
 use crate::paint::{Bar, LABEL_HEIGHT, LABEL_PADDING, LETTER_WIDTH, Palette, frame, label, rule};
 use crate::raster::Canvas;
-use crate::session::{Entry, View};
+use crate::session::{Entry, GridView, View};
 use crate::words::{self, Tongue};
 
 enum Piece {
@@ -34,8 +35,6 @@ pub struct Scene {
     pieces: Vec<Piece>,
 }
 
-/// Capitals are 10 px high, plus the outline and some air.
-const LOWEST_LABEL: i32 = 14;
 const BAR_MARGIN: i32 = 72;
 
 impl Scene {
@@ -45,7 +44,7 @@ impl Scene {
             .iter()
             .map(|&screen| Scene {
                 screen,
-                pieces: pieces(view, screen, tongue),
+                pieces: pieces(view, screen, screens, tongue),
             })
             .collect();
         scenes.retain(|scene| !scene.pieces.is_empty());
@@ -119,6 +118,15 @@ impl Scene {
     }
 }
 
+/// What a label with so many letters takes.
+fn label_room(letters: i32, scale: i32) -> (i32, i32) {
+    let scaled = |pixels: i32| (pixels * scale + 50) / 100;
+    (
+        scaled(LABEL_PADDING) * 2 + scaled(LETTER_WIDTH) * letters,
+        scaled(LABEL_HEIGHT),
+    )
+}
+
 fn bar(screen: Screen, text: String, aside: String, cursor: bool) -> Piece {
     let (width, height) = Bar {
         text: &text,
@@ -140,8 +148,46 @@ fn bar(screen: Screen, text: String, aside: String, cursor: bool) -> Piece {
     }
 }
 
-fn pieces(view: &View<'_>, screen: Screen, tongue: Tongue) -> Vec<Piece> {
-    let here = |rect: &Rect| screen.area.contains(rect.center());
+/// The letters of a cell, laid out like the cells but as large as they need to
+/// be, next to the area they divide.
+fn pad(grid: &GridView<'_>, screen: Screen) -> Vec<Piece> {
+    let (width, height) = label_room(1, screen.scale);
+    let (area, first) = (grid.area, grid.cells[0].rect);
+    let across = |cell: &Rect| grid.cells.iter().filter(|c| c.rect.top == cell.top).count() as i32;
+    let columns = across(&first);
+    let rows = grid.cells.len() as i32 / columns;
+    let gap = height / 4;
+    let size = |count: i32, each: i32| count * (each + gap) - gap;
+    let (wide, high) = (size(columns, width), size(rows, height));
+    let right = area.right + gap * 2;
+    let left = if right + wide <= screen.area.right {
+        right
+    } else {
+        area.left - gap * 2 - wide
+    };
+    let place = Rect::sized(left, area.center().y - high / 2, wide, high).moved_inside(&screen.area);
+    let keys = grid.cells.iter().zip(0..).map(|(cell, i)| Piece::Label {
+        place: Rect::sized(
+            place.left + i % columns * (width + gap),
+            place.top + i / columns * (height + gap),
+            width,
+            height,
+        ),
+        text: cell.label.clone(),
+        typed: 0,
+    });
+    keys.collect()
+}
+
+fn pieces(view: &View<'_>, screen: Screen, screens: &[Screen], tongue: Tongue) -> Vec<Piece> {
+    // The monitor with most of it: something may stick out of all of them.
+    let shared = |screen: &Screen, rect: &Rect| screen.area.intersect(rect).area();
+    let here = |rect: &Rect| {
+        let most = screens
+            .iter()
+            .max_by_key(|s| (shared(s, rect), std::cmp::Reverse(s.area.left)));
+        most.is_some_and(|most| most.area == screen.area)
+    };
     let grown = |rect: &Rect| {
         let by = (2 * screen.scale / 100).max(1);
         let rect = Rect::new(rect.left - by, rect.top - by, rect.right + by, rect.bottom + by);
@@ -177,14 +223,14 @@ fn pieces(view: &View<'_>, screen: Screen, tongue: Tongue) -> Vec<Piece> {
             // everything matches.
             for (order, &index) in query.matches.iter().enumerate().rev() {
                 let rect = &entries[index].target.rect;
-                if here(rect) && !query.text.is_empty() {
+                if here(rect) && !query.is_blank() {
                     pieces.push(Piece::Frame {
                         rect: grown(rect),
                         chosen: order == query.selected,
                     });
                 }
             }
-            let (text, aside) = if query.text.is_empty() {
+            let (text, aside) = if query.is_blank() {
                 (String::new(), words::search_hint(tongue).to_owned())
             } else {
                 (query.text.clone(), query.matches.len().to_string())
@@ -197,20 +243,21 @@ fn pieces(view: &View<'_>, screen: Screen, tongue: Tongue) -> Vec<Piece> {
             for cell in grid.cells {
                 pieces.push(Piece::Rule(cell.rect));
             }
+            let (width, height) = label_room(grid.cells[0].label.len() as i32, screen.scale);
+            let fits = |cell: &Cell| cell.rect.width() >= width && cell.rect.height() >= height;
+            // Two letters are only on the first screen, whose cells make room.
+            if grid.cells[0].label.len() == 1 && !grid.cells.iter().all(fits) {
+                pieces.extend(pad(grid, screen));
+                return pieces;
+            }
             for cell in grid.cells.iter().filter(|c| c.label.starts_with(grid.typed)) {
-                let scaled = |pixels: i32| (pixels * screen.scale + 50) / 100;
-                let width = scaled(LABEL_PADDING) * 2 + scaled(LETTER_WIDTH) * cell.label.len() as i32;
-                // The last cells are a little lower than a label: it gives in, down
-                // to the height of its letters.
-                let height = scaled(LABEL_HEIGHT).min(cell.rect.height());
-                if cell.rect.width() >= width && height >= scaled(LOWEST_LABEL) {
-                    let c = cell.rect.center();
-                    pieces.push(Piece::Label {
-                        place: Rect::sized(c.x - width / 2, c.y - height / 2, width, height),
-                        text: cell.label.clone(),
-                        typed: grid.typed.len(),
-                    });
-                }
+                let c = cell.rect.center();
+                let place = Rect::sized(c.x - width / 2, c.y - height / 2, width, height);
+                pieces.push(Piece::Label {
+                    place: place.moved_inside(&screen.area),
+                    text: cell.label.clone(),
+                    typed: grid.typed.len(),
+                });
             }
             pieces
         }
@@ -289,23 +336,43 @@ mod tests {
 
     #[test]
     fn every_step_of_the_grid_says_what_to_type() {
-        for (width, height) in [(1366, 768), (1920, 1080), (1280, 720)] {
-            let screen = Screen {
-                area: Rect::new(0, 0, width, height),
-                scale: 100,
-            };
-            let mut grid = crate::grid::Grid::new(screen.area, crate::labels::DEFAULT_ALPHABET);
-            for _ in 0..2 {
-                let cells = grid.cells().to_vec();
-                let view = View::Grid(crate::session::GridView {
-                    area: grid.area(),
-                    cells: &cells,
-                    typed: "",
-                });
-                let pieces = pieces(&view, screen, Tongue::English);
-                let labels = pieces.iter().filter(|p| matches!(p, Piece::Label { .. }));
-                assert_eq!(labels.count(), cells.len(), "{width}x{height}");
-                grid.choose(&cells[cells.len() / 2].label);
+        let sizes = [(1366, 768), (1920, 1080), (1280, 720), (3840, 2160)];
+        let alphabets = [
+            crate::labels::DEFAULT_ALPHABET,
+            "abcdefghijklmnopqrstuvwxyz",
+            "sad",
+        ];
+        for ((width, height), alphabet) in sizes.into_iter().flat_map(|s| alphabets.map(|a| (s, a))) {
+            for scale in [80, 100, 125, 150, 200, 300, 600] {
+                let area = Rect::new(0, 0, width, height);
+                let screen = Screen { area, scale };
+                let mut grid = crate::grid::Grid::new(area, alphabet, label_room(2, scale));
+                loop {
+                    let cells = grid.cells().to_vec();
+                    let view = View::Grid(crate::session::GridView {
+                        area: grid.area(),
+                        cells: &cells,
+                        typed: "",
+                    });
+                    let scenes = Scene::of(&view, &[screen], Tongue::English);
+                    let places = scenes[0].pieces.iter().filter_map(|p| match p {
+                        Piece::Label { place, .. } => Some(*place),
+                        _ => None,
+                    });
+                    let places: Vec<Rect> = places.collect();
+                    assert_eq!(places.len(), cells.len(), "{width}x{height} {alphabet} {scale} %");
+                    for (i, place) in places.iter().enumerate() {
+                        assert!(area.encloses(place), "{place:?} off screen, {scale} %");
+                        let apart = |other: &Rect| place.intersect(other).area() == 0;
+                        assert!(
+                            places[..i].iter().all(apart),
+                            "{width}x{height} {alphabet} {scale} %"
+                        );
+                    }
+                    if grid.choose(&cells[cells.len() / 2].label).is_some() {
+                        break;
+                    }
+                }
             }
         }
     }

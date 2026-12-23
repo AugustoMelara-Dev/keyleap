@@ -76,9 +76,12 @@ impl Canvas<'_> {
 
     pub fn fill_rect(&mut self, rect: Rect, color: Color) {
         let inside = rect.intersect(&Rect::new(0, 0, self.width, self.height));
+        if inside.is_empty() {
+            return;
+        }
         for y in inside.top..inside.bottom {
             let row = (y * self.width) as usize;
-            let span = row + inside.left as usize..row + inside.right.max(inside.left) as usize;
+            let span = row + inside.left as usize..row + inside.right as usize;
             self.pixels[span].fill(0xFF00_0000 | color.0);
         }
     }
@@ -210,6 +213,14 @@ mod tests {
             Color(0xFFFFFF),
         );
         assert_eq!(pixels, [0x8080_8080, 0xFFFF_FFFF, 0]);
+    }
+
+    #[test]
+    fn nothing_is_drawn_when_nothing_is_left_inside() {
+        let mut pixels = Vec::new();
+        let mut c = canvas(10, 10, &mut pixels);
+        c.fill_rect(Rect::new(12, 9, 11, 10), Color(0xFFFFFF));
+        assert!(pixels.iter().all(|&pixel| pixel == 0));
     }
 
     #[test]

@@ -34,9 +34,14 @@ impl Platform for Fake {
     fn watch_escape(&mut self, on: bool) {
         self.escape = on;
     }
-    fn hook(&mut self, on: bool) -> bool {
-        self.hooked = on && !self.hook_fails;
+    fn hook(&mut self) -> Result<(), Notice> {
+        self.hooked = !self.hook_fails;
         self.hooked
+            .then_some(())
+            .ok_or(Notice::Refused(Refusal::Elevated))
+    }
+    fn unhook(&mut self) {
+        self.hooked = false;
     }
     fn held_keys(&mut self) -> Vec<u32> {
         self.held.iter().copied().collect()
@@ -199,7 +204,34 @@ fn without_a_keyboard_there_are_no_labels() {
     f.platform.hook_fails = true;
     open(&mut f, 3);
     assert!(!f.platform.drawn && f.is_idle());
-    assert_eq!(f.platform.notices, [Notice::KeyboardUnavailable]);
+    assert_eq!(f.platform.notices, [Notice::Refused(Refusal::Elevated)]);
+}
+
+#[test]
+fn a_modifier_kept_down_counts_for_every_click_in_a_row() {
+    for (held, how) in [(CTRL, Click::Middle), (SHIFT, Click::Right)] {
+        // Soon enough for the hook to be still there, and much later.
+        for wait in [200, 2500] {
+            let mut f = front();
+            open(&mut f, 3);
+            f.key_down(50, 9, 0);
+            f.key_up(51, 9);
+            f.key_down(60, held, 0);
+            f.key_down(70, u32::from('S'), 0);
+            f.key_up(80, u32::from('S'));
+            let turn = *f.platform.pending.last().unwrap();
+            f.handle(90, Event::Clicked { turn });
+            while let Some(due) = f.deadline().filter(|&due| due < 90 + wait) {
+                f.handle(due, Event::Tick);
+            }
+            let turn = *f.platform.pending.last().unwrap();
+            let (targets, last) = (targets(3), true);
+            f.handle(90 + wait, Event::Found { turn, targets, last });
+            f.key_down(3000, u32::from('S'), 0);
+            assert_eq!(f.platform.clicks, [(TargetId(0), how); 2], "after {wait} ms");
+            assert!(f.key_up(3010, held), "the app below never saw it go down");
+        }
+    }
 }
 
 proptest! {
@@ -235,10 +267,18 @@ proptest! {
                 }
                 2..=4 => f.handle(now, Event::Found { turn, targets: targets(a % 40), last: a % 3 > 0 }),
                 5 => f.handle(now, Event::Clicked { turn }),
+                11 => f.handle(now, Event::MenuOpened { turn }),
                 6 => f.handle(now, Event::ClickRefused { turn, why: Refusal::Gone }),
                 7 => f.handle(now, Event::ScreenChanged),
                 8 => f.platform.hook_fails = a % 4 == 0,
                 9 => f.handle(now, Event::Stop),
+                10 => {
+                    // Another desktop: whatever comes up there, nobody sees.
+                    f.lose_track(now);
+                    f.platform.held.clear();
+                    below.clear();
+                    prop_assert!(!f.hooked && f.modifiers.is_empty());
+                }
                 _ => {
                     let key = physical[a as usize % physical.len()];
                     let showing = f.session.is_showing();
@@ -266,7 +306,7 @@ proptest! {
                 }
             }
             prop_assert_eq!(f.platform.drawn, f.session.is_showing());
-            prop_assert_eq!(f.platform.escape, f.session.deadline().is_some());
+            prop_assert_eq!(f.platform.escape, !f.session.is_idle());
             prop_assert_eq!(f.platform.hooked, f.hooked);
             prop_assert!(f.hooked || !f.session.is_showing(), "labels without a keyboard");
             prop_assert!(!f.hooked || f.session.is_showing() || f.hook_ends.is_some(), "endless hook");

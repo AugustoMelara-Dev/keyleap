@@ -21,11 +21,11 @@ pub trait Platform {
     /// Forget what was read and whatever is in progress. A click not yet sent must
     /// never be sent after this returns.
     fn abandon(&mut self);
-    /// `Esc` as a system shortcut, for when there is nothing on screen yet.
+    /// `Esc` as a system shortcut. While the hook works it never gets that far.
     fn watch_escape(&mut self, on: bool);
-    /// Installs the keyboard hook anew, or removes it. False when it is not in
-    /// place afterwards.
-    fn hook(&mut self, on: bool) -> bool;
+    /// Installs the keyboard hook anew. Says why when keys would not reach it.
+    fn hook(&mut self) -> Result<(), Notice>;
+    fn unhook(&mut self);
     /// Physical keys held right now, as their hook codes.
     fn held_keys(&mut self) -> Vec<u32>;
     fn meaning(&mut self, key: u32, scan: u32, modifiers: Modifiers) -> Meaning;
@@ -81,10 +81,8 @@ impl<P: Platform> Front<P> {
 
     /// When `Event::Tick` has to arrive, if nothing else does before.
     pub fn deadline(&self) -> Option<u64> {
-        [self.session.deadline(), self.hook_ends]
-            .into_iter()
-            .flatten()
-            .min()
+        let hook_ends = self.hook_ends.filter(|_| !self.waits_with_a_modifier());
+        [self.session.deadline(), hook_ends].into_iter().flatten().min()
     }
 
     pub fn handle(&mut self, now: u64, event: Event) {
@@ -147,12 +145,29 @@ impl<P: Platform> Front<P> {
         }
     }
 
+    /// Between two clicks in a row with Ctrl or Shift kept down. Without the
+    /// hook nobody would tell us that it is still there, or that it went up.
+    /// The session has a deadline then, so this ends.
+    fn waits_with_a_modifier(&self) -> bool {
+        !self.modifiers.is_empty() && self.session.deadline().is_some()
+    }
+
+    /// Keys may have come up where no hook sees them, like the screen that asks
+    /// for the password.
+    pub fn lose_track(&mut self, now: u64) {
+        self.handle(now, Event::Stop);
+        self.modifiers.clear();
+        self.capture.forget();
+        self.release_hook(now);
+    }
+
     fn release_hook(&mut self, now: u64) {
-        if self.hooked && self.capture.is_idle(now) {
+        if self.hooked && self.capture.is_idle(now) && !self.waits_with_a_modifier() {
             self.hooked = false;
             self.hook_ends = None;
             self.capture.forget();
-            self.platform.hook(false);
+            self.modifiers.clear();
+            self.platform.unhook();
         }
     }
 
@@ -161,22 +176,23 @@ impl<P: Platform> Front<P> {
             match effect {
                 Effect::Capture(true) => {
                     let held = self.platform.held_keys();
-                    self.modifiers.clear();
                     self.hook_ends = None;
                     self.capture.start(held);
-                    self.hooked = self.platform.hook(true);
-                    if !self.hooked {
+                    let hooked = self.platform.hook();
+                    self.hooked = hooked.is_ok();
+                    if let Err(why) = hooked {
                         // Never labels on screen with a keyboard that types below.
                         self.capture.stop(now);
                         self.capture.forget();
-                        let undo = self.session.handle(now, Event::CaptureLost);
+                        self.modifiers.clear();
+                        self.platform.unhook();
+                        let undo = self.session.handle(now, Event::CaptureLost(why));
                         self.apply(now, undo);
                         return;
                     }
                 }
                 Effect::Capture(false) => {
                     self.capture.stop(now);
-                    self.modifiers.clear();
                     self.hook_ends = self.hooked.then_some(now + TAIL_LIMIT_MS);
                 }
                 Effect::Read { turn, scope, purpose } => self.platform.read(turn, scope, purpose),

@@ -5,14 +5,16 @@ use std::collections::HashMap;
 
 use crate::geometry::{Point, Rect};
 
-/// A label may cover at most this part of another one, in percent.
+/// How much of a label the others may cover, all together, in percent.
 const MAX_COVER: i64 = 40;
 const CELL: i32 = 64;
 
-/// Labels already placed and elements, indexed by coarse cells.
+/// Labels already placed, or elements, indexed by coarse cells.
 #[derive(Default)]
 struct Index {
-    cells: HashMap<(i32, i32), Vec<Rect>>,
+    cells: HashMap<(i32, i32), Vec<usize>>,
+    /// Each one, and how much of it is covered.
+    rects: Vec<(Rect, i64)>,
 }
 
 impl Index {
@@ -24,25 +26,48 @@ impl Index {
 
     fn add(&mut self, rect: Rect) {
         for cell in Self::cells_of(&rect) {
-            self.cells.entry(cell).or_default().push(rect);
+            self.cells.entry(cell).or_default().push(self.rects.len());
+        }
+        self.rects.push((rect, 0));
+    }
+
+    /// Adds one, over or under the others: they are not drawn in this order.
+    fn cover(&mut self, rect: Rect) {
+        let below: Vec<_> = self.shared(&rect).collect();
+        let mut total = 0;
+        for (i, shared) in below {
+            self.rects[i].1 += shared;
+            total += shared;
+        }
+        self.add(rect);
+        if let Some(added) = self.rects.last_mut() {
+            added.1 = total;
         }
     }
 
-    /// Total and largest shared area with what is indexed. A rectangle that
+    /// Which ones share some area with this one, and how much. A rectangle that
     /// spans several cells counts once, in the cell where the overlap starts.
-    fn overlap(&self, rect: &Rect) -> (i64, i64) {
-        let (mut total, mut largest) = (0, 0);
-        for cell in Self::cells_of(rect) {
-            for other in self.cells.get(&cell).into_iter().flatten() {
-                let shared = rect.intersect(other);
+    fn shared(&self, rect: &Rect) -> impl Iterator<Item = (usize, i64)> {
+        let rect = *rect;
+        Self::cells_of(&rect).flat_map(move |cell| {
+            let here = self.cells.get(&cell).into_iter().flatten();
+            here.filter_map(move |&i| {
+                let shared = rect.intersect(&self.rects[i].0);
                 let starts_here = (shared.left.div_euclid(CELL), shared.top.div_euclid(CELL)) == cell;
-                if shared.area() > 0 && starts_here {
-                    total += shared.area();
-                    largest = largest.max(shared.area());
-                }
-            }
-        }
-        (total, largest)
+                (shared.area() > 0 && starts_here).then_some((i, shared.area()))
+            })
+        })
+    }
+
+    /// Total shared area, and the largest part, in percent, that this one or
+    /// any of them would have covered.
+    fn overlap(&self, rect: &Rect) -> (i64, i64) {
+        let part = |covered: i64, of: &Rect| (covered * 100 + of.area() - 1) / of.area().max(1);
+        let (total, worst) = self.shared(rect).fold((0, 0), |(total, worst), (i, shared)| {
+            let (other, covered) = &self.rects[i];
+            (total + shared, worst.max(part(covered + shared, other)))
+        });
+        (total, worst.max(part(total, rect)))
     }
 }
 
@@ -142,7 +167,7 @@ impl Layout {
     /// Lower is better; `None` when it would hide another label.
     fn cost(&self, target: Rect, spot: Rect, order: usize, label_area: i64) -> Option<i64> {
         let (over_labels, worst) = self.labels.overlap(&spot);
-        if worst * 100 > label_area * MAX_COVER {
+        if worst > MAX_COVER {
             return None;
         }
         let (mut over_elements, _) = self.elements.overlap(&spot);
@@ -170,13 +195,12 @@ impl Layout {
                 costs.min_by_key(|&(cost, _)| cost).map(|(_, spot)| spot)
             })
             .unwrap_or_else(|| self.nearest_gap(target.center(), size.0, size.1, &screen));
-        self.labels.add(place);
+        self.labels.cover(place);
         place
     }
 
     /// Rings around the element until a spot leaves every label readable.
     fn nearest_gap(&self, center: Point, width: i32, height: i32, screen: &Rect) -> Rect {
-        let label_area = i64::from(width) * i64::from(height);
         let (step_x, step_y) = (width * 2 / 3, height * 2 / 3);
         let rings = (screen.width() / step_x.max(1)).max(screen.height() / step_y.max(1)) + 1;
         let mut least = (
@@ -191,7 +215,7 @@ impl Layout {
                         Rect::sized(center.x + column * step_x, center.y + row * step_y, width, height)
                             .moved_inside(screen);
                     let (_, worst) = self.labels.overlap(&spot);
-                    if worst * 100 <= label_area * MAX_COVER {
+                    if worst <= MAX_COVER {
                         return spot;
                     }
                     if worst < least.0 {
@@ -292,24 +316,56 @@ mod tests {
         }
     }
 
+    /// Pixels of a label that no later one covers, in percent.
+    fn visible(labels: &[Rect], i: usize) -> i64 {
+        let a = labels[i];
+        let later: Vec<Rect> = labels[i + 1..]
+            .iter()
+            .map(|b| a.intersect(b))
+            .filter(|b| !b.is_empty())
+            .collect();
+        let points = (a.top..a.bottom).flat_map(|y| (a.left..a.right).map(move |x| Point { x, y }));
+        let free = points.filter(|&p| !later.iter().any(|b| b.contains(p))).count();
+        free as i64 * 100 / a.area()
+    }
+
+    #[test]
+    fn long_labels_that_arrive_later_leave_the_short_ones_readable() {
+        let icons: Vec<Rect> = (0..500)
+            .map(|i| Rect::sized(200 + i % 25 * 22, 100 + i / 25 * 18, 22, 18))
+            .collect();
+        let sized = |icons: &[Rect], size| icons.iter().map(|&r| (r, size)).collect::<Vec<_>>();
+        let mut layout = Layout::default();
+        let mut labels = layout.place(&sized(&icons[..60], (17, 20)), &[SCREEN]);
+        labels.extend(layout.place(&sized(&icons[60..], (44, 20)), &[SCREEN]));
+        for i in 0..labels.len() {
+            assert!(visible(&labels, i) >= 60, "label {i}: {} %", visible(&labels, i));
+        }
+    }
+
     proptest! {
         /// Property 9: on screen, and no label hidden by another.
         #[test]
         fn labels_stay_on_screen_and_readable(
             targets in prop::collection::vec((-1920i32..1900, 0i32..1070, 3i32..300, 3i32..60), 1..400),
             stacked in 0usize..60,
+            batches in 1usize..4,
         ) {
             let screens = [SCREEN, Rect::new(-1920, 0, 0, 1080)];
             let mut items: Vec<(Rect, (i32, i32))> =
                 targets.iter().map(|&(x, y, w, h)| (Rect::sized(x, y, w, h), SIZE)).collect();
             items.extend(std::iter::repeat_n(items[0], stacked));
-            let labels = Layout::default().place(&items, &screens);
+            let mut layout = Layout::default();
+            let mut labels = Vec::new();
+            for (i, batch) in items.chunks_mut(targets.len().div_ceil(batches)).enumerate() {
+                // Each batch gets longer labels than the one before.
+                batch.iter_mut().for_each(|(_, size)| size.0 = 17 + i.min(3) as i32 * 9);
+                labels.extend(layout.place(batch, &screens));
+            }
             prop_assert_eq!(labels.len(), items.len());
             for (i, a) in labels.iter().enumerate() {
                 prop_assert!(screens.iter().any(|s| s.encloses(a)), "off screen: {:?}", a);
-                for b in &labels[i + 1..] {
-                    prop_assert!(a.intersect(b).area() * 100 <= a.area() * MAX_COVER, "{:?} {:?}", a, b);
-                }
+                prop_assert!(visible(&labels, i) >= 100 - MAX_COVER, "{:?} is hidden", a);
             }
         }
     }

@@ -49,6 +49,7 @@ impl Labels {
             })
             .collect();
         let places = self.layout.place(&items, &areas);
+        let before = self.entries.len();
         self.entries.extend(
             targets
                 .into_iter()
@@ -56,8 +57,12 @@ impl Labels {
                 .zip(places)
                 .map(|((target, label), place)| Entry { target, label, place }),
         );
-        if let Some(query) = self.query.take() {
-            self.search(query.text);
+        if let Some(query) = &mut self.query {
+            // After the ones on screen: what Enter clicks changes only when the
+            // person asks for something else.
+            let late = self.entries[before..].iter().map(|e| e.target.name.as_str());
+            let late = search::matches(&query.text, late);
+            query.matches.extend(late.into_iter().map(|i| i + before));
         }
     }
 
@@ -106,6 +111,7 @@ impl Labels {
         };
         let count = query.matches.len();
         match key.code {
+            Code::Enter | Code::Tab | Code::Down | Code::Up if query.is_blank() => return Outcome::Nothing,
             Code::Enter => {
                 return match query.matches.get(query.selected) {
                     Some(&index) => Outcome::Chosen(index, Click::from_modifiers(key.modifiers)),

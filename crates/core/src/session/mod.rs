@@ -24,6 +24,8 @@ enum State {
         purpose: Purpose,
         search: bool,
         keep_going: bool,
+        /// Nobody pressed the shortcut: the click before this one led here.
+        after_click: bool,
         until: u64,
     },
     Labels(Box<Labels>),
@@ -114,6 +116,12 @@ impl Session {
             Event::Found { turn, targets, last } if turn == self.turn => self.found(targets, last),
             Event::ReadFailed { turn, why } if turn == self.turn => self.read_failed(why),
             Event::Clicked { turn } if turn == self.turn => self.clicked(now),
+            // Nothing has happened since that click was over.
+            Event::MenuOpened { turn } if self.is_idle() && turn.0.wrapping_add(1) == self.turn.0 => {
+                let mut effects = vec![Effect::WatchEscape(true)];
+                effects.extend(self.read_again(Scope::Opened, false, now + READ_LIMIT_MS));
+                effects
+            }
             Event::ClickRefused { turn, why } if turn == self.turn => match self.state {
                 State::Clicking { .. } => self.close(Some(Notice::Refused(why))),
                 _ => Vec::new(),
@@ -121,21 +129,23 @@ impl Session {
             Event::Found { .. }
             | Event::ReadFailed { .. }
             | Event::Clicked { .. }
+            | Event::MenuOpened { .. }
             | Event::ClickRefused { .. } => Vec::new(),
             Event::Key(key) => self.key(now, key),
             Event::ScreenChanged => match &self.state {
                 // The click before this one opened something: read that instead.
                 &State::Reading {
-                    keep_going: true,
+                    after_click: true,
+                    keep_going,
                     scope,
                     until,
                     ..
-                } => self.read_again(scope, until),
+                } => self.read_again(scope, keep_going, until),
                 State::Labels(labels) if labels.keep_going => {
                     let scope = labels.scope;
                     let mut effects = self.close(None);
                     effects.push(Effect::WatchEscape(true));
-                    effects.extend(self.read_again(scope, now + READ_LIMIT_MS));
+                    effects.extend(self.read_again(scope, true, now + READ_LIMIT_MS));
                     effects
                 }
                 State::Labels(_) | State::Grid { .. } | State::Scroll { .. } | State::Reading { .. } => {
@@ -144,8 +154,8 @@ impl Session {
                 // A click often changes the window: that is its job.
                 State::Clicking { .. } | State::Idle => Vec::new(),
             },
-            Event::CaptureLost if self.is_showing() => self.close(Some(Notice::KeyboardUnavailable)),
-            Event::CaptureLost => Vec::new(),
+            Event::CaptureLost(why) if self.is_showing() => self.close(Some(why)),
+            Event::CaptureLost(_) => Vec::new(),
             Event::Tick => self.tick(now),
             Event::Stop => self.close(None),
         }
@@ -159,12 +169,18 @@ impl Session {
             Activation::Search => (Scope::ActiveWindow, Purpose::Click, true),
             Activation::Scroll => (Scope::ActiveWindow, Purpose::Scroll, false),
             Activation::Grid => {
-                let grid = Grid::new(screen, &self.settings.alphabet);
+                let scale = self
+                    .screens
+                    .iter()
+                    .find(|s| s.area == screen)
+                    .map_or(100, |s| s.scale);
+                let room = self.settings.label_size(2, scale);
+                let grid = Grid::new(screen, &self.settings.alphabet, room);
                 self.state = State::Grid {
                     grid,
                     typed: String::new(),
                 };
-                effects.extend([Effect::Capture(true), Effect::Draw]);
+                effects.extend([Effect::WatchEscape(true), Effect::Capture(true), Effect::Draw]);
                 return effects;
             }
         };
@@ -173,6 +189,7 @@ impl Session {
             purpose,
             search,
             keep_going: false,
+            after_click: false,
             until: now + READ_LIMIT_MS,
         };
         effects.extend([
@@ -203,6 +220,7 @@ impl Session {
                 purpose,
                 search,
                 keep_going,
+                after_click,
                 ..
             } => {
                 let Ok(labeler) = Labeler::new(&self.settings.alphabet) else {
@@ -222,7 +240,7 @@ impl Session {
                 labels.add(targets, last, &self.settings, &self.screens);
                 if labels.entries.is_empty() {
                     return if last {
-                        self.close(Some(Notice::NothingFound))
+                        self.close((keep_going || !after_click).then_some(Notice::NothingFound))
                     } else {
                         Vec::new()
                     };
@@ -239,7 +257,7 @@ impl Session {
                     }
                     self.state = State::Labels(Box::new(labels));
                 }
-                vec![Effect::WatchEscape(false), Effect::Capture(true), Effect::Draw]
+                vec![Effect::Capture(true), Effect::Draw]
             }
             _ => Vec::new(),
         }
@@ -247,6 +265,12 @@ impl Session {
 
     fn read_failed(&mut self, why: Refusal) -> Vec<Effect> {
         match &mut self.state {
+            // Nobody asked for the letters of a menu, so nobody misses them.
+            State::Reading {
+                after_click: true,
+                keep_going: false,
+                ..
+            } => self.close(None),
             State::Reading { .. } => self.close(Some(match why {
                 Refusal::TimedOut => Notice::AppNotAnswering,
                 other => Notice::Refused(other),
@@ -263,19 +287,20 @@ impl Session {
         let State::Clicking { again, .. } = self.state else {
             return Vec::new();
         };
-        let Some(scope) = again else {
-            return self.close(None);
-        };
-        self.read_again(scope, now + READ_LIMIT_MS)
+        match again {
+            Some(scope) => self.read_again(scope, true, now + READ_LIMIT_MS),
+            None => self.close(None),
+        }
     }
 
-    fn read_again(&mut self, scope: Scope, until: u64) -> Vec<Effect> {
+    fn read_again(&mut self, scope: Scope, keep_going: bool, until: u64) -> Vec<Effect> {
         self.turn.0 = self.turn.0.wrapping_add(1);
         self.state = State::Reading {
             scope,
             purpose: Purpose::Click,
             search: false,
-            keep_going: true,
+            keep_going,
+            after_click: true,
             until,
         };
         vec![Effect::Read {
@@ -287,7 +312,7 @@ impl Session {
 
     fn tick(&mut self, now: u64) -> Vec<Effect> {
         match self.state {
-            State::Reading { until, .. } if now >= until => self.close(Some(Notice::AppNotAnswering)),
+            State::Reading { until, .. } if now >= until => self.read_failed(Refusal::TimedOut),
             State::Clicking { until, .. } if now >= until => {
                 self.close(Some(Notice::Refused(Refusal::TimedOut)))
             }
@@ -305,8 +330,11 @@ impl Session {
             }
             State::Labels(_) | State::Scroll { .. } => {
                 effects.extend([Effect::Capture(false), Effect::Clear, Effect::Abandon]);
+                effects.push(Effect::WatchEscape(false));
             }
-            State::Grid { .. } => effects.extend([Effect::Capture(false), Effect::Clear]),
+            State::Grid { .. } => {
+                effects.extend([Effect::Capture(false), Effect::Clear, Effect::WatchEscape(false)]);
+            }
         }
         // Whatever was on its way is now too late.
         self.turn.0 = self.turn.0.wrapping_add(1);
@@ -355,7 +383,6 @@ impl Session {
                 vec![
                     Effect::Capture(false),
                     Effect::Clear,
-                    Effect::WatchEscape(true),
                     Effect::ClickAt {
                         turn: self.turn,
                         point,
@@ -385,7 +412,6 @@ impl Session {
         vec![
             Effect::Capture(false),
             Effect::Clear,
-            Effect::WatchEscape(true),
             Effect::Click {
                 turn: self.turn,
                 target,

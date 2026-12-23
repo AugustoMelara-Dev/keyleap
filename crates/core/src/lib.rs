@@ -2,6 +2,7 @@
 
 pub mod capture;
 pub mod config;
+mod folds;
 pub mod front;
 pub mod geometry;
 #[rustfmt::skip]

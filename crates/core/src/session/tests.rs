@@ -81,7 +81,6 @@ fn typing_a_label_clicks_its_element_and_frees_the_keyboard_first() {
         [
             Effect::Capture(false),
             Effect::Clear,
-            Effect::WatchEscape(true),
             Effect::Click {
                 turn: s.turn,
                 target: id,
@@ -292,6 +291,159 @@ fn a_single_panel_scrolls_without_asking_which() {
     assert_eq!(s.handle(30, Event::Key(held)), [expected]);
 }
 
+fn named(id: u32, name: &str) -> Target {
+    Target {
+        name: ForeignText::new(name),
+        ..targets(id, 1).remove(0)
+    }
+}
+
+/// Opens the search over a reading that has not finished.
+fn searching(names: &[&str]) -> Session {
+    let mut s = session();
+    let what = Activation::Search;
+    s.handle(0, Event::Activate { what, screen: SCREEN });
+    let targets = (0..).zip(names).map(|(id, name)| named(id, name)).collect();
+    let turn = s.turn;
+    let last = false;
+    s.handle(30, Event::Found { turn, targets, last });
+    s
+}
+
+fn write(s: &mut Session, text: &str) {
+    for letter in text.chars() {
+        press(s, letter);
+    }
+}
+
+fn clicked(effects: &[Effect]) -> Option<TargetId> {
+    effects.iter().find_map(|effect| match effect {
+        Effect::Click { target, .. } => Some(*target),
+        _ => None,
+    })
+}
+
+#[test]
+fn a_late_batch_does_not_change_what_enter_clicks() {
+    // Nothing new, something that matches better, something unrelated.
+    for late in [vec![], vec![named(7, "Delete")], vec![named(7, "Other")]] {
+        for downs in [0, 1] {
+            let mut s = searching(&["To delete", "Not delete"]);
+            write(&mut s, "delete");
+            for _ in 0..downs {
+                s.handle(60, Event::Key(Key::of(Code::Down)));
+            }
+            let turn = s.turn;
+            let last = late.is_empty();
+            let targets = late.clone();
+            s.handle(70, Event::Found { turn, targets, last });
+            let effects = s.handle(71, Event::Key(Key::of(Code::Enter)));
+            assert_eq!(clicked(&effects), Some(TargetId(downs)));
+        }
+    }
+}
+
+#[test]
+fn enter_does_nothing_while_no_element_is_marked() {
+    for text in ["", " ", "\u{301}"] {
+        let mut s = searching(&["Delete all", "Open"]);
+        for typed in text.chars() {
+            let key = Key {
+                text: Some(typed),
+                ..Key::of(Code::Other)
+            };
+            s.handle(50, Event::Key(key));
+        }
+        s.handle(60, Event::Key(Key::of(Code::Down)));
+        let effects = s.handle(61, Event::Key(Key::of(Code::Enter)));
+        assert_eq!(clicked(&effects), None, "{text:?}");
+    }
+}
+
+#[test]
+fn a_panel_past_the_edge_still_says_that_it_has_the_keyboard() {
+    let mut s = session();
+    let what = Activation::Scroll;
+    s.handle(0, Event::Activate { what, screen: SCREEN });
+    let targets = vec![Target {
+        rect: Rect::new(1200, 100, 2700, 900),
+        ..named(0, "List")
+    }];
+    let turn = s.turn;
+    let last = true;
+    s.handle(30, Event::Found { turn, targets, last });
+    assert!(s.is_showing());
+    let scenes = crate::scene::Scene::of(&s.view(), &s.screens, crate::words::Tongue::English);
+    assert!(!scenes.is_empty(), "the keyboard is ours and nothing says so");
+}
+
+#[test]
+fn a_menu_that_opens_gets_its_letters_without_asking() {
+    let mut s = open(3);
+    press(&mut s, 's');
+    let turn = s.turn;
+    s.handle(190, Event::Clicked { turn });
+    assert!(s.is_idle(), "Esc and the rest go to the menu meanwhile");
+    let effects = s.handle(200, Event::MenuOpened { turn });
+    let opened = Scope::Opened;
+    let reads = |effects: &[Effect]| {
+        let mut all = effects.iter();
+        all.any(|e| matches!(e, Effect::Read { scope, .. } if *scope == opened))
+    };
+    assert!(reads(&effects));
+    // The menu takes the front: that is not a reason to give up.
+    assert!(reads(&s.handle(210, Event::ScreenChanged)));
+    let (turn, targets, last) = (s.turn, targets(0, 2), true);
+    s.handle(230, Event::Found { turn, targets, last });
+    assert!(s.is_showing());
+    s.handle(240, Event::Key(Key::of(Code::Escape)));
+    assert!(s.is_idle());
+}
+
+#[test]
+fn a_menu_that_opens_too_late_is_left_alone() {
+    let mut s = open(3);
+    press(&mut s, 's');
+    let turn = s.turn;
+    s.handle(190, Event::Clicked { turn });
+    let (what, screen) = (Activation::Grid, SCREEN);
+    s.handle(195, Event::Activate { what, screen });
+    assert!(s.handle(200, Event::MenuOpened { turn }).is_empty());
+    s.handle(210, Event::Key(Key::of(Code::Escape)));
+    assert!(s.handle(220, Event::MenuOpened { turn }).is_empty());
+}
+
+#[test]
+fn a_menu_without_letters_is_not_worth_a_message() {
+    for fails in [false, true] {
+        let mut s = open(3);
+        press(&mut s, 's');
+        let turn = s.turn;
+        s.handle(190, Event::Clicked { turn });
+        s.handle(200, Event::MenuOpened { turn });
+        let turn = s.turn;
+        let effects = if fails {
+            let why = Refusal::TimedOut;
+            s.handle(230, Event::ReadFailed { turn, why })
+        } else {
+            let (targets, last) = (Vec::new(), true);
+            s.handle(230, Event::Found { turn, targets, last })
+        };
+        assert!(s.is_idle());
+        assert!(!effects.iter().any(|e| matches!(e, Effect::Tell(_))));
+    }
+}
+
+#[test]
+fn alt_gr_counts_as_alt() {
+    let alt_gr = Modifiers {
+        ctrl: true,
+        alt: true,
+        shift: false,
+    };
+    assert_eq!(Click::from_modifiers(alt_gr), Click::Double);
+}
+
 /// The outside world, tracking what the effects leave in place.
 #[derive(Default)]
 struct World {
@@ -358,13 +510,16 @@ fn event_from(kind: u8, a: u32, b: u32, s: &Session, world: &World) -> Event {
             turn,
             why: Refusal::Elevated,
         },
-        10..=12 => Event::Clicked { turn },
+        10 | 11 => Event::Clicked { turn },
+        12 => Event::MenuOpened {
+            turn: Turn(s.turn.0.wrapping_sub(b % 3)),
+        },
         13 => Event::ClickRefused {
             turn,
             why: Refusal::Moved,
         },
         14 => Event::ScreenChanged,
-        15 => Event::CaptureLost,
+        15 => Event::CaptureLost(Notice::KeyboardUnavailable),
         16 | 17 => Event::Tick,
         18 => Event::Stop,
         19..=21 => Event::Key(Key {
@@ -457,7 +612,7 @@ proptest! {
             prop_assert_eq!(world.captured, s.is_showing());
             prop_assert_eq!(world.drawn, s.is_showing());
             prop_assert_eq!(world.captured, !matches!(s.view(), View::Nothing));
-            prop_assert_eq!(world.escape, s.deadline().is_some(), "Esc would not cancel");
+            prop_assert_eq!(world.escape, !s.is_idle(), "Esc would not cancel");
             if escape {
                 prop_assert!(s.is_idle(), "Esc did not cancel");
             }

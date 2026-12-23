@@ -1,0 +1,55 @@
+/* The tokens of docs/design.md. No other file of the page names a colour. */
+:root {
+  color-scheme: light dark;
+  --background: #fcfcfd;
+  --ink: #16171a;
+  --second: #5e626b;
+  --divider: #dee0e4;
+  --border: #8a8e97;
+  --field: #ffffff;
+  --text: "Next", system-ui, sans-serif;
+  --page: 1200px;
+}
+
+@media (prefers-color-scheme: dark) {
+  :root {
+    --background: #1b1c1f;
+    --ink: #f3f4f6;
+    --second: #a4a8b1;
+    --divider: #34363b;
+    --border: #7b7f88;
+    --field: #131416;
+  }
+}
+
+@media (forced-colors: active) {
+  :root {
+    --background: Canvas;
+    --ink: CanvasText;
+    --second: CanvasText;
+    --divider: CanvasText;
+    --border: ButtonBorder;
+    --field: Canvas;
+  }
+}
+
+@font-face {
+  font-family: "Next";
+  font-weight: 400;
+  font-display: swap;
+  src: url("fonts/text-400.woff2") format("woff2");
+}
+
+@font-face {
+  font-family: "Next";
+  font-weight: 600;
+  font-display: swap;
+  src: url("fonts/text-600.woff2") format("woff2");
+}
+
+@font-face {
+  font-family: "Next";
+  font-weight: 700;
+  font-display: swap;
+  src: url("fonts/text-700.woff2") format("woff2");
+}

@@ -1,0 +1,155 @@
+<!doctype html>
+<html lang="{{lang}}">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<meta http-equiv="Content-Security-Policy" content="default-src 'none'; script-src 'self' 'wasm-unsafe-eval'; style-src 'self'; font-src 'self'; img-src 'self'; connect-src 'self'; base-uri 'none'; form-action 'none'">
+<title>{{title}}</title>
+<meta name="description" content="{{description}}">
+<link rel="canonical" href="{{home}}{{path}}">
+<link rel="alternate" hreflang="en" href="{{home}}">
+<link rel="alternate" hreflang="es" href="{{home}}es/">
+<meta property="og:type" content="website">
+<meta property="og:title" content="{{title}}">
+<meta property="og:description" content="{{description}}">
+<meta property="og:url" content="{{home}}{{path}}">
+<meta property="og:image" content="{{home}}art/card-{{lang}}.png">
+<meta property="og:image:width" content="1200">
+<meta property="og:image:height" content="630">
+<meta property="og:image:alt" content="{{hero.first}} {{hero.second}}">
+<meta name="twitter:card" content="summary_large_image">
+<meta name="theme-color" content="#fcfcfd" media="(prefers-color-scheme: light)">
+<meta name="theme-color" content="#1b1c1f" media="(prefers-color-scheme: dark)">
+<link rel="icon" sizes="32x32" href="{{root}}art/icon-32-light.png" media="(prefers-color-scheme: light)">
+<link rel="icon" sizes="32x32" href="{{root}}art/icon-32-dark.png" media="(prefers-color-scheme: dark)">
+<link rel="apple-touch-icon" href="{{root}}art/icon-180.png">
+<link rel="preload" href="{{root}}fonts/text-700.woff2" as="font" type="font/woff2" crossorigin>
+<link rel="stylesheet" href="{{root}}tokens.css?{{stamp}}">
+<link rel="stylesheet" href="{{root}}style.css?{{stamp}}">
+<link rel="stylesheet" href="{{root}}notes.css?{{stamp}}">
+<link rel="stylesheet" href="{{root}}sections.css?{{stamp}}">
+<script type="module" src="{{root}}js-{{stamp}}/main.js"></script>
+</head>
+<body>
+<a class="skip" href="#keys">{{skip}}</a>
+
+<header class="top wide">
+  <a class="brand" href="./">
+    <picture>
+      <source srcset="{{root}}art/icon-64-dark.png" media="(prefers-color-scheme: dark)">
+      <img src="{{root}}art/icon-64-light.png" alt="" width="32" height="32">
+    </picture>
+    {{name}}
+  </a>
+  <nav aria-label="{{nav.name}}">
+    <a href="{{repo}}">GitHub</a>
+    <a href="{{other.href}}" hreflang="{{other.lang}}" lang="{{other.lang}}">{{other.name}}</a>
+  </nav>
+</header>
+
+<main>
+<section class="hero wide" id="hero">
+  <h1>{{hero.first}} <span>{{hero.second}}</span></h1>
+  <div class="pitch">
+    <p>{{hero.text}}</p>
+    <div class="get">
+      <a class="main" id="download" href="{{repo}}/releases/latest">{{hero.download}}<canvas class="tag" aria-hidden="true" hidden></canvas></a>
+      <small>{{hero.terms}}</small>
+    </div>
+  </div>
+
+  <div class="caption">
+    <p id="said" role="status">{{say.start}}</p>
+    <button type="button" class="quiet" data-start="labels" data-unlabelled>{{show}} <span class="chord" aria-hidden="true"><kbd>Alt</kbd><kbd>.</kbd></span></button>
+  </div>
+
+  <section class="notes" id="notes" aria-label="{{notes.name}}">
+    <div class="bar">
+      <strong>{{notes.name}}</strong>
+      <input id="find" type="search" aria-label="{{notes.find}}" placeholder="{{notes.find}}" autocomplete="off" spellcheck="false">
+      <button type="button" id="new">{{notes.new}}</button>
+      <button type="button" id="pin">{{notes.pin}}</button>
+      <button type="button" id="delete">{{notes.delete}}</button>
+    </div>
+    <ul class="list" id="list"></ul>
+    <div class="note" id="note"></div>
+  </section>
+
+  <div class="letters" id="letters" data-unlabelled role="group" aria-label="{{letters}}" hidden></div>
+</section>
+
+<section class="keys wide" id="keys">
+  <h2>{{keys.first}} <span>{{keys.second}}</span></h2>
+  <dl>
+    <div><dt><canvas data-label="s" aria-hidden="true"></canvas><b>{{keys.click}}</b></dt><dd>{{keys.click_text}}</dd></div>
+    <div><dt><kbd>Shift</kbd><canvas data-label="s" aria-hidden="true"></canvas><b>{{keys.right}}</b></dt><dd>{{keys.right_text}}</dd></div>
+    <div><dt><kbd>Alt</kbd><canvas data-label="s" aria-hidden="true"></canvas><b>{{keys.double}}</b></dt><dd>{{keys.double_text}}</dd></div>
+    <div><dt><kbd>Ctrl</kbd><canvas data-label="s" aria-hidden="true"></canvas><b>{{keys.middle}}</b></dt><dd>{{keys.middle_text}}</dd></div>
+    <div><dt><kbd>Ctrl</kbd><kbd>Shift</kbd><canvas data-label="s" aria-hidden="true"></canvas><b>{{keys.move}}</b></dt><dd>{{keys.move_text}}</dd></div>
+    <div><dt><kbd>Tab</kbd><b>{{keys.again}}</b></dt><dd>{{keys.again_text}}</dd></div>
+    <div><dt><kbd>{{keys.space}}</kbd><b>{{keys.search}}</b></dt><dd>{{keys.search_text}} <button type="button" class="quiet typed-only" data-start="search">{{keys.search_try}}</button></dd></div>
+  </dl>
+</section>
+
+<section class="grid wide" id="grid">
+  <div class="head">
+    <div>
+      <h2>{{grid.first}} <span>{{grid.second}}</span></h2>
+      <p id="map-said" role="status">{{grid.text}}</p>
+    </div>
+    <button type="button" class="quiet" data-start="grid">{{grid.show}} <span class="chord" aria-hidden="true"><kbd>Alt</kbd><kbd>,</kbd></span></button>
+  </div>
+  <div class="map" id="map">
+    {{map}}
+    <span class="cafe" id="cafe"><i></i>{{grid.cafe}}</span>
+  </div>
+</section>
+
+<section class="rule" id="rule">
+  <div class="wide">
+    <h2>{{rule.first}} <span>{{rule.second}}</span></h2>
+    <p>{{rule.text}}</p>
+    <p>{{rule.proof}} <a href="{{repo}}/actions/runs/51202234021">{{rule.link}}</a></p>
+  </div>
+</section>
+
+<section class="private wide" id="private">
+  <h2>{{private.first}} <span>{{private.second}}</span></h2>
+  <ol class="moments">
+    <li><b>{{private.before}}</b><p>{{private.before_text}}</p></li>
+    <li class="now"><b>{{private.now}}</b><p>{{private.now_text}}</p></li>
+    <li><b>{{private.after}}</b><p>{{private.after_text}}</p></li>
+  </ol>
+  <p class="big">{{private.rest}}</p>
+  <p class="links">{{private.check}} <a href="{{repo}}/blob/main/crates/win/src/keyboard.rs">keyboard.rs</a> <a href="{{repo}}/blob/main/SECURITY.md">SECURITY.md</a></p>
+</section>
+
+<section class="limits wide" id="limits">
+  <h2>{{limits.title}}</h2>
+  <div>
+    <h3>{{limits.admin}}</h3>
+    <p>{{limits.admin_text}}</p>
+    <h3>{{limits.sign}}</h3>
+    <p>{{limits.sign_text}}</p>
+  </div>
+</section>
+
+<section class="open wide" id="open">
+  <div>
+    <h2>{{open.first}} <span>{{open.second}}</span></h2>
+    <p>{{open.text}}</p>
+    <p class="links"><a href="{{repo}}">{{open.code}}</a> <a href="{{repo}}/issues">{{open.issues}}</a></p>
+    <button type="button" class="quiet" data-start="scroll">{{open.scroll}} <span class="chord" aria-hidden="true"><kbd>Alt</kbd><kbd>-</kbd></span></button>
+  </div>
+  <div class="licence" id="licence" tabindex="0" role="region" aria-label="{{open.licence}}" lang="en" data-scrolls>{{licence}}</div>
+</section>
+</main>
+
+<footer class="wide">
+  <a class="main" href="{{repo}}/releases/latest">{{hero.download}}</a>
+  <p>{{footer}}</p>
+</footer>
+
+<script type="application/json" id="words">{{words}}</script>
+</body>
+</html>

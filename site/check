@@ -1,0 +1,336 @@
+#!/usr/bin/env node
+// Uses the built page in a real browser and fails if it does not keep its word.
+//
+//     site/build && site/check [folder for pictures]
+//
+// Playwright comes from the machine: `npm install --global playwright`.
+"use strict";
+
+const assert = require("node:assert/strict");
+const { execFileSync } = require("node:child_process");
+const fs = require("node:fs");
+const path = require("node:path");
+const { serve } = require("./test/server.js");
+
+const global = () => execFileSync("npm", ["root", "--global"], { encoding: "utf8" }).trim();
+const { chromium, devices } = require(require.resolve("playwright", { paths: [__dirname, global()] }));
+
+const folder = path.join(__dirname, "../target/site");
+const pictures = process.argv[2];
+const SIZES = [
+  { width: 375, height: 812 },
+  { width: 1366, height: 768 },
+  { width: 1920, height: 1080 },
+];
+const LANGUAGES = ["en", "es"];
+const script = fs.readdirSync(folder).find((name) => name.startsWith("js-"));
+
+let browser, address;
+const tests = [];
+const test = (name, body) => tests.push({ name, body });
+
+/** Opens the page and waits for its first labels. Any request that is not for
+ * the page itself fails the test that made it. */
+async function open(language, options = {}, { stop = false } = {}) {
+  const context = await browser.newContext({ viewport: SIZES[1], locale: language, ...options });
+  const page = await context.newPage();
+  const strangers = [];
+  page.on("request", (request) => request.url().startsWith(address) || strangers.push(request.url()));
+  page.on("pageerror", (error) => strangers.push(`error: ${error.message}`));
+  page.on("console", (message) => message.type() === "error" && strangers.push(message.text()));
+  page.on("response", (response) => response.status() >= 400 && strangers.push(`${response.status()} ${response.url()}`));
+  await page.addInitScript({ path: path.join(__dirname, "test/inside.js") });
+  await page.addInitScript(`inside.ready = inside.watch("${address}${script}/core/keyleap_page.js", ${stop})`);
+  await page.goto(address + (language === "es" ? "es/" : ""));
+  await page.waitForFunction(() => !document.querySelector(".overlay")?.hidden && inside.core?.isShowing);
+  const close = async () => {
+    await context.close();
+    assert.deepEqual(strangers, []);
+  };
+  return { page, close };
+}
+
+const labels = (page) => page.evaluate(() => inside.labels());
+const showing = (page) => page.evaluate(() => inside.core.isShowing);
+/** The letter over an element of the page. */
+async function letterOf(page, selector) {
+  const box = await page.locator(selector).boundingBox();
+  const all = await labels(page);
+  const gap = (from, size, at, length) => Math.max(at - (from + size), from - (at + length), 0);
+  const away = (l) =>
+    Math.hypot(gap(l.left, l.width, box.x, box.width), gap(l.top, l.height, box.y, box.height)) * 100 +
+    Math.abs(l.left + l.width - box.x);
+  return all.sort((a, b) => away(a) - away(b))[0].text;
+}
+async function shortcut(page, key) {
+  await page.keyboard.press(`Alt+${key}`);
+  await page.waitForFunction(() => inside.core.isShowing);
+  await page.waitForTimeout(30);
+}
+
+for (const language of LANGUAGES) {
+  for (const viewport of SIZES) {
+    const name = `${language} at ${viewport.width}`;
+
+    test(`${name}: nothing sticks out, texts can be read`, async () => {
+      for (const colorScheme of ["light", "dark"]) {
+        const { page, close } = await open(language, { viewport, colorScheme, hasTouch: viewport.width < 600, isMobile: viewport.width < 600 });
+        assert.deepEqual(await page.evaluate(() => inside.overflowing()), []);
+        assert.ok(await page.evaluate(() => document.documentElement.scrollWidth <= innerWidth), "scrolls sideways");
+        assert.deepEqual(await page.evaluate(() => inside.badTexts()), []);
+        await close();
+      }
+    });
+
+    test(`${name}: Tab reaches everything and shows where it is`, async () => {
+      const { page, close } = await open(language, { viewport });
+      const count = await page.evaluate(() => inside.interactive().length);
+      const reached = new Set();
+      for (let i = 0; i < count; i++) {
+        await page.keyboard.press("Tab");
+        const { index, visible, name } = await page.evaluate(() => inside.focused());
+        assert.ok(visible, `no visible focus: ${name}`);
+        reached.add(index);
+      }
+      assert.equal(reached.size, count);
+      await close();
+    });
+
+    test(`${name}: a label clicks the element that shows it, down the whole page`, async () => {
+      const { page, close } = await open(language, { viewport }, { stop: true });
+      let total = 0;
+      for (const part of ["#hero", ".notes", "#grid", "#rule p", "#private .links", "#open .links", "footer"]) {
+        await page.evaluate((s) => document.querySelector(s).scrollIntoView({ block: "center" }), part);
+        await shortcut(page, ".");
+        const seen = await labels(page);
+        assert.ok(seen.length > (part === ".notes" ? 10 : 0), `${seen.length} labels at ${part}`);
+        const names = new Set();
+        for (const label of seen) {
+          if (!(await showing(page))) await shortcut(page, ".");
+          await page.keyboard.type(label.text);
+          const landed = await page.evaluate((l) => inside.landed(l), label);
+          assert.ok(landed, `${label.text} clicked nothing at ${part}`);
+          assert.equal(landed.count, 1);
+          assert.ok(landed.away <= 1, `${label.text} is ${landed.away} px away from ${landed.name}`);
+          names.add(landed.key);
+        }
+        assert.equal(names.size, seen.length, "two labels, one element");
+        total += seen.length;
+        if (await showing(page)) await page.keyboard.press("Escape");
+      }
+      await close();
+      return `${total} labels`;
+    });
+  }
+
+  test(`${language}: the first letter works without asking for anything`, async () => {
+    const { page, close } = await open(language);
+    const before = await page.locator("#pin").textContent();
+    await page.keyboard.type(await letterOf(page, "#pin"));
+    assert.notEqual(await page.locator("#pin").textContent(), before);
+    assert.equal(await page.locator(".pinned").count(), 1);
+    assert.equal(await showing(page), false);
+    assert.match(await page.locator("#said").textContent(), new RegExp(before));
+    await close();
+  });
+
+  test(`${language}: the notes program can be used from end to end`, async () => {
+    const { page, close } = await open(language);
+    await page.keyboard.type(await letterOf(page, "#new"));
+    await page.keyboard.type("sad letters");
+    await page.keyboard.press("Enter");
+    assert.equal(await page.locator("#note h2").textContent(), "sad letters");
+    await shortcut(page, ".");
+    // Shift with the letter is a right click, and it opens the menu.
+    await page.keyboard.press(`Shift+${(await letterOf(page, "[data-note='1']")).toUpperCase()}`);
+    assert.equal(await page.locator(".menu button").count(), 3);
+    await close();
+  });
+}
+
+test("Esc closes the labels, and so does the shortcut", async () => {
+  const { page, close } = await open("en");
+  await page.keyboard.press("Escape");
+  assert.equal(await showing(page), false);
+  assert.equal(await page.locator(".overlay").isVisible(), false);
+  for (const key of ["Escape", "Alt+."]) {
+    await shortcut(page, ".");
+    await page.keyboard.press(key);
+    assert.equal(await showing(page), false, key);
+  }
+  await close();
+});
+
+test("without labels no key is taken", async () => {
+  const { page, close } = await open("en");
+  await page.keyboard.press("Escape");
+  await page.evaluate(() => addEventListener("keydown", (e) => (inside.taken = e.defaultPrevented)));
+  for (const key of ["s", "Tab", "Space", "Enter", "ArrowDown"]) {
+    await page.keyboard.press(key);
+    assert.equal(await page.evaluate(() => inside.taken), false, key);
+  }
+  await close();
+});
+
+test("a button that moved, left or got covered is not clicked", async () => {
+  for (const change of [
+    (b) => (b.style.translate = "0 40px"),
+    (b) => b.remove(),
+    (b) => {
+      const box = b.getBoundingClientRect();
+      const cover = document.body.appendChild(document.createElement("div"));
+      Object.assign(cover.style, { position: "fixed", inset: "auto", left: `${box.left}px`, top: `${box.top}px`, width: `${box.width}px`, height: `${box.height}px` });
+    },
+  ]) {
+    const { page, close } = await open("en", {}, { stop: true });
+    await shortcut(page, ".");
+    const letters = await letterOf(page, "#pin");
+    await page.locator("#pin").evaluate(change);
+    await page.keyboard.type(letters);
+    assert.equal(await page.evaluate(() => inside.clicks.length), 0);
+    await page.waitForFunction(() => /nothing was clicked/.test(document.querySelector("#said").textContent));
+    await close();
+  }
+});
+
+test("Tab brings the labels back after each click", async () => {
+  const { page, close } = await open("en");
+  await shortcut(page, ".");
+  await page.keyboard.press("Tab");
+  for (const pinned of [1, 0]) {
+    await page.keyboard.type(await letterOf(page, "#pin"));
+    assert.equal(await page.locator(".pinned").count(), pinned);
+    await page.waitForFunction(() => inside.core.isShowing);
+    await page.waitForTimeout(30);
+  }
+  await page.keyboard.press("Escape");
+  assert.equal(await showing(page), false);
+  await close();
+});
+
+test("search clicks what it found", async () => {
+  const { page, close } = await open("en");
+  await shortcut(page, ".");
+  await page.keyboard.press("Space");
+  await page.keyboard.type("books");
+  await page.keyboard.press("Enter");
+  assert.equal(await page.locator("#note h2").textContent(), "Books to return");
+  await close();
+});
+
+test("the grid gets to the café, with keys and with taps", async () => {
+  for (const options of [{ viewport: SIZES[2] }, { ...devices["Pixel 7"], defaultBrowserType: undefined }]) {
+    const { page, close } = await open("en", options);
+    if (options.hasTouch) await page.locator("[data-start=grid]").tap();
+    else await shortcut(page, ",");
+    const goal = await page.locator("#cafe i").boundingBox();
+    const [x, y] = [goal.x + goal.width / 2, goal.y + goal.height / 2];
+    // Twice: a square, then a smaller one inside it. A phone stops at the first,
+    // because the second has no room for letters.
+    for (let step = 0; step < (options.hasTouch ? 1 : 2); step++) {
+      const away = (l) => Math.hypot(l.left + l.width / 2 - x, l.top + l.height / 2 - y);
+      const [nearest] = (await labels(page)).sort((a, b) => away(a) - away(b));
+      for (const letter of nearest.text) {
+        if (options.hasTouch) await page.locator("#letters button", { hasText: new RegExp(`^${letter}$`, "i") }).tap();
+        else await page.keyboard.press(letter);
+      }
+      await page.waitForTimeout(30);
+    }
+    if (options.hasTouch) await page.locator("#letters button", { hasText: "Enter" }).tap();
+    else await page.keyboard.press("Enter");
+    const dot = await page.locator(".dot").boundingBox().catch(() => null);
+    const reach = options.hasTouch ? 32 : 0;
+    const missed = dot && Math.hypot(dot.x + dot.width / 2 - x, dot.y + dot.height / 2 - y);
+    if (!(await page.locator(".map.hit").count())) assert.ok(missed <= reach, `${missed} px away`);
+    await close();
+  }
+});
+
+test("the licence scrolls with J and lets go with Esc", async () => {
+  const { page, close } = await open("en");
+  await shortcut(page, "-");
+  await page.waitForTimeout(50);
+  const all = await labels(page);
+  assert.ok(all.length > 0);
+  await page.keyboard.type(await letterOf(page, "#licence"));
+  await page.keyboard.press("j");
+  await page.keyboard.press("j");
+  assert.ok((await page.locator("#licence").evaluate((e) => e.scrollTop)) > 0);
+  await page.keyboard.press("Escape");
+  assert.equal(await showing(page), false);
+  await close();
+});
+
+test("on a phone the letters can be tapped", async () => {
+  const { page, close } = await open("en", { ...devices["iPhone 13"], defaultBrowserType: undefined });
+  const letter = await letterOf(page, "#pin");
+  const button = page.locator("#letters button", { hasText: new RegExp(`^${letter}$`, "i") });
+  assert.ok((await button.boundingBox()).height >= 44);
+  await button.tap();
+  assert.equal(await page.locator(".pinned").count(), 1);
+  await page.locator("[data-start=labels]").tap();
+  assert.ok(await page.locator("#letters").isVisible());
+  await page.locator("#letters button", { hasText: "Esc" }).tap();
+  assert.equal(await page.locator("#letters").isVisible(), false);
+  await close();
+});
+
+test("high contrast uses the colours of the system", async () => {
+  const { page, close } = await open("en", { forcedColors: "active" });
+  assert.ok((await labels(page)).length > 0);
+  assert.deepEqual(await page.evaluate(() => inside.badTexts()), []);
+  // The browser puts a plate under each text, and no style tells: count how
+  // often the light changes along the words of the main button.
+  const picture = (await page.locator("#download").screenshot()).toString("base64");
+  const blank = await browser.newPage();
+  const changes = await blank.evaluate(async (data) => {
+    const image = new Image();
+    image.src = `data:image/png;base64,${data}`;
+    await image.decode();
+    const canvas = new OffscreenCanvas(image.width, image.height).getContext("2d");
+    canvas.drawImage(image, 0, 0);
+    const row = canvas.getImageData(40, Math.round(image.height / 2), image.width - 60, 1).data;
+    let count = 0;
+    for (let i = 4; i < row.length; i += 4) if (row[i] > 127 !== row[i - 4] > 127) count++;
+    return count;
+  }, picture);
+  await blank.close();
+  assert.ok(changes > 20, `the main button cannot be read: ${changes}`);
+  await close();
+});
+
+async function photograph() {
+  fs.mkdirSync(pictures, { recursive: true });
+  for (const viewport of SIZES) {
+    for (const colorScheme of ["light", "dark"]) {
+      const phone = viewport.width < 600 ? { hasTouch: true, isMobile: true, deviceScaleFactor: 2 } : {};
+      const { page, close } = await open(colorScheme === "dark" ? "es" : "en", { viewport, colorScheme, ...phone });
+      const name = `${viewport.width}-${colorScheme}`;
+      await page.screenshot({ path: path.join(pictures, `${name}-first.png`) });
+      await page.screenshot({ path: path.join(pictures, `${name}.png`), fullPage: true });
+      await close();
+    }
+  }
+}
+
+(async () => {
+  const server = await serve(folder);
+  address = server.address;
+  browser = await chromium.launch();
+  let failed = 0;
+  for (const { name, body } of tests) {
+    const start = Date.now();
+    try {
+      const note = await body();
+      console.log(`pass ${String(Date.now() - start).padStart(6)} ms  ${name}${note ? ` (${note})` : ""}`);
+    } catch (error) {
+      failed++;
+      console.log(`FAIL ${String(Date.now() - start).padStart(6)} ms  ${name}\n${error.message}`);
+    }
+  }
+  if (pictures) await photograph();
+  await browser.close();
+  server.stop();
+  console.log(failed ? `${failed} of ${tests.length} failed` : `${tests.length} passed`);
+  process.exit(failed ? 1 : 0);
+})();

@@ -1,0 +1,118 @@
+{
+  "lang": "es",
+  "path": "es/",
+  "root": "../",
+  "title": "Keyleap: hacé clic en todo Windows desde el teclado",
+  "description": "Presionás un atajo y cada botón de la pantalla recibe una letra. La escribís y hacés clic. Gratis y de código abierto, para Windows.",
+  "skip": "Ir a cómo funciona",
+  "show": "Mostrar etiquetas",
+  "letters": "Letras de las etiquetas",
+  "close": "Cerrar las etiquetas",
+  "nav": { "name": "Sitio" },
+  "other": { "href": "../", "lang": "en", "name": "English" },
+  "hero": {
+    "first": "Cada botón tiene su letra.",
+    "second": "La escribís y hacés clic.",
+    "text": "Keyleap le pone una etiqueta a todo lo que se puede tocar en Windows. Tus manos no salen del teclado.",
+    "download": "Descargar para Windows",
+    "terms": "Gratis. Código abierto."
+  },
+  "say": {
+    "start": "Esto ya es Keyleap funcionando. <b>Escribí cualquier letra que veas.</b>",
+    "start_touch": "Esto ya es Keyleap funcionando. <b>Tocá una letra de abajo.</b>",
+    "left": "Hiciste clic en “{name}” sin el mouse.",
+    "right": "Clic derecho en “{name}”.",
+    "double": "Doble clic en “{name}”.",
+    "middle": "Clic central en “{name}”.",
+    "move": "En Windows el puntero ya estaría sobre “{name}”.",
+    "next": "Ahora probá con toda la página.",
+    "off": "Se fueron las etiquetas. Eso hace Esc."
+  },
+  "notes": {
+    "name": "Notas",
+    "find": "Buscar",
+    "new": "Nota nueva",
+    "pin": "Fijar",
+    "unpin": "Soltar",
+    "delete": "Borrar",
+    "rename": "Cambiar el nombre",
+    "done": "{done} de {all} hechas",
+    "empty": "Todavía no hay nada",
+    "none": "Ninguna nota tiene esa palabra.",
+    "add": "Agregar una línea",
+    "title": "Título de la nota",
+    "untitled": "Nota nueva",
+    "all": [
+      ["Mandado", ["Café", "Plátanos", "Queso", "Baterías"]],
+      ["Antes del viaje", ["Buscar el pasaporte", "Cargar la cámara", "Regar las plantas", "Dejarle las llaves a Ana"]],
+      ["Arreglar en la casa", ["Luz de la cocina", "La puerta que rechina", "Llave de la ducha", "Limpiar el ventilador"]],
+      ["Libros por devolver", ["El de las ballenas", "Los cuentos", "El atlas", "Cocina para dos"]]
+    ]
+  },
+  "keys": {
+    "first": "Una letra, todos los clics.",
+    "second": "Con otra tecla, cambia el clic.",
+    "click": "Clic",
+    "click_text": "Botones, enlaces, menús, campos de texto.",
+    "right": "Clic derecho",
+    "right_text": "Probalo en una nota: se abre su menú.",
+    "double": "Doble clic",
+    "double_text": "En una nota, le cambia el nombre.",
+    "middle": "Clic central",
+    "middle_text": "Abre un enlace en otra pestaña.",
+    "move": "Solo mover",
+    "move_text": "Para lo que reacciona cuando el puntero le pasa por encima.",
+    "again": "Seguir haciendo clic",
+    "again_text": "Las etiquetas vuelven después de cada clic, hasta que presiones Esc.",
+    "space": "Espacio",
+    "search": "Buscar por nombre",
+    "search_text": "Escribí una parte del nombre y presioná Enter.",
+    "search_try": "Probalo acá"
+  },
+  "grid": {
+    "first": "¿No hay botones?",
+    "second": "La cuadrícula llega a cualquier punto.",
+    "show": "Mostrar la cuadrícula",
+    "text": "Los juegos, los mapas y los programas viejos no dicen qué tienen adentro. Hacé clic en el café: escribí las letras de su cuadro y después Enter.",
+    "cafe": "Café",
+    "hit": "Justo en el café, y sin tocar el mouse.",
+    "hit_mouse": "Así también se puede. Ahora sin el mouse.",
+    "miss": "El punto marca dónde hiciste clic. Mostrá la cuadrícula otra vez: con una tercera letra te acercás más."
+  },
+  "rule": {
+    "first": "El clic cae donde estaba la letra.",
+    "second": "O no cae.",
+    "text": "Si la ventana se movió, el botón ya no está o algo lo tapa, Keyleap cancela y te avisa.",
+    "proof": "Lo pusimos a hacer 1,000 clics seguidos en Windows Server 2025. Los 1,000 cayeron en su botón.",
+    "link": "Ver esa corrida"
+  },
+  "private": {
+    "first": "Lee tus teclas solo",
+    "second": "mientras hay letras en pantalla.",
+    "before": "Estás escribiendo",
+    "before_text": "Keyleap no lo ve. Windows solo le avisa cuando presionás su atajo.",
+    "now": "Letras en pantalla",
+    "now_text": "Ahora sí lee las teclas, para saber qué botón querés.",
+    "after": "Seguís escribiendo",
+    "after_text": "Las letras se fueron y dejó de leer.",
+    "rest": "No abre conexiones de red. Nunca guarda lo que escribís ni los nombres de tus botones.",
+    "check": "No nos creas, revisalo:"
+  },
+  "limits": {
+    "title": "Dónde todavía no funciona",
+    "admin": "Programas abiertos como administrador",
+    "admin_text": "Windows no deja que un programa normal haga clic en ellos. Cuando pasa, Keyleap te avisa.",
+    "sign": "La primera vez, Windows te va a advertir",
+    "sign_text": "Keyleap todavía no tiene firma, así que Windows dice que no sabe quién lo hizo. Elegí “Más información” y después “Ejecutar de todas formas”. O compilalo vos desde el código."
+  },
+  "open": {
+    "first": "El código también es tuyo.",
+    "second": "Licencia MIT.",
+    "text": "Leelo, cambialo, compartilo. Esta página usa el mismo código que la app: las letras que ves acá las dibuja él.",
+    "code": "Código fuente",
+    "issues": "Reportar un problema",
+    "scroll": "Moverla con letras",
+    "licence": "Licencia MIT, en inglés"
+  },
+  "footer": "Esta página no carga nada de otros sitios ni cuenta visitas."
+}

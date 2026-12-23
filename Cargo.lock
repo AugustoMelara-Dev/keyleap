@@ -234,6 +234,14 @@ dependencies = [
 ]
 
 [[package]]
+name = "keyleap-settings"
+version = "0.1.0"
+dependencies = [
+ "keyleap-core",
+ "keyleap-win",
+]
+
+[[package]]
 name = "keyleap-win"
 version = "0.1.0"
 dependencies = [

@@ -105,6 +105,18 @@ fn release_modifiers() -> Vec<INPUT> {
     events
 }
 
+/// A key that we kept from the app below and turned out to be its own.
+pub(crate) fn give_back(code: u32, scan: u32, up: bool, extended: bool) {
+    let mut event = key(VIRTUAL_KEY(code as u16), up);
+    // SAFETY: `key` builds keyboard events.
+    let ki = unsafe { &mut event.Anonymous.ki };
+    ki.wScan = scan as u16;
+    if extended {
+        ki.dwFlags |= KEYEVENTF_EXTENDEDKEY;
+    }
+    send(&[event]);
+}
+
 fn send(events: &[INPUT]) -> bool {
     // SAFETY: the slice is valid and the size is that of one element.
     let sent = unsafe { SendInput(events, size_of::<INPUT>() as i32) };

@@ -5,20 +5,19 @@ use keyleap_core::front::Platform;
 use keyleap_core::geometry::{Point, Screen};
 use keyleap_core::keys::{Meaning, Modifiers};
 use keyleap_core::paint::{Mark, Palette};
-use keyleap_core::session::{Amount, Click, Direction, Notice, Purpose, Scope, Turn, View};
+use keyleap_core::session::{Amount, Click, Direction, Notice, Purpose, Refusal, Scope, Turn, View};
 use keyleap_core::target::TargetId;
 use keyleap_core::words;
 use windows::Win32::Foundation::HWND;
 use windows::Win32::UI::WindowsAndMessaging::GetForegroundWindow;
-use windows::core::Result;
 
 use crate::host::{Mailbox, Watch, end_message_later, open_mailbox};
 use crate::keyboard::{self, Hook};
 use crate::mouse;
 use crate::overlay::{Look, Overlay};
 use crate::reader::Reader;
-use crate::tray::Tray;
-use crate::windows_list::screen_under_foreground;
+use crate::tray;
+use crate::windows_list::{is_above_us, screen_under_foreground};
 
 pub struct Desktop {
     window: HWND,
@@ -28,13 +27,12 @@ pub struct Desktop {
     overlay: Overlay,
     /// The window in front when the labels were asked for.
     front: HWND,
-    shortcuts: usize,
+    shortcuts: Vec<Option<Shortcut>>,
     telling: bool,
-    tray: Tray,
 }
 
 impl Desktop {
-    pub fn new(look: Look) -> Result<Self> {
+    pub fn new(look: Look) -> windows::core::Result<Self> {
         let Mailbox { window, answer } = open_mailbox()?;
         Ok(Desktop {
             window,
@@ -43,18 +41,17 @@ impl Desktop {
             watch: None,
             overlay: Overlay::new(look),
             front: HWND::default(),
-            shortcuts: 0,
+            shortcuts: Vec::new(),
             telling: false,
-            tray: Tray::new(window),
         })
     }
 
     /// Replaces the system shortcuts. Returns which ones another program has.
     pub fn set_shortcuts(&mut self, shortcuts: &[Option<Shortcut>]) -> Vec<usize> {
-        for id in 0..self.shortcuts {
+        for id in 0..self.shortcuts.len() {
             keyboard::unregister(self.window, id as i32);
         }
-        self.shortcuts = shortcuts.len();
+        self.shortcuts = shortcuts.to_vec();
         let wanted = shortcuts.iter().enumerate();
         wanted
             .filter_map(|(id, shortcut)| Some((id, shortcut.as_ref()?)))
@@ -71,8 +68,8 @@ impl Desktop {
         &self.overlay.look.screens
     }
 
-    pub fn show_in_tray(&mut self, mark: Mark, palette: &Palette, tip: &str) {
-        self.tray.show(mark, palette, tip);
+    pub fn show_in_tray(&mut self, mark: Mark, palette: Palette, tip: String) {
+        tray::show_soon(self.window, mark, palette, tip);
     }
 
     /// The message has been up long enough.
@@ -107,20 +104,28 @@ impl Platform for Desktop {
     }
 
     fn watch_escape(&mut self, on: bool) {
-        keyboard::watch_escape(self.window, on);
+        let shortcuts: Vec<Shortcut> = self.shortcuts.iter().flatten().copied().collect();
+        keyboard::watch_escape(self.window, on, &shortcuts);
     }
 
-    fn hook(&mut self, on: bool) -> bool {
+    fn hook(&mut self) -> Result<(), Notice> {
         // Always a new one: Windows removes a slow hook without telling us.
+        self.unhook();
+        self.remember_front();
+        // Its keys would go straight to it, ours included.
+        if is_above_us(self.front) {
+            return Err(Notice::Refused(Refusal::Elevated));
+        }
+        mouse::hide_shortcut_from_menus();
+        self.hook = Hook::install();
+        self.watch = Some(Watch::start(self.front));
+        let hooked = self.hook.is_some().then_some(());
+        hooked.ok_or(Notice::KeyboardUnavailable)
+    }
+
+    fn unhook(&mut self) {
         self.hook = None;
         self.watch = None;
-        if on {
-            self.remember_front();
-            mouse::hide_shortcut_from_menus();
-            self.hook = Hook::install();
-            self.watch = Some(Watch::start(self.front));
-        }
-        self.hook.is_some()
     }
 
     fn held_keys(&mut self) -> Vec<u32> {

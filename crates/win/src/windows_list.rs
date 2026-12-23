@@ -109,8 +109,8 @@ fn area_of(window: HWND) -> Option<Rect> {
     Some(rect_of(rect)).filter(|r| !r.is_empty())
 }
 
-/// Front to back.
-pub(crate) fn visible(scope: Scope) -> Vec<Visible> {
+/// Top-level windows that can be seen, front to back.
+pub(crate) fn on_screen() -> Vec<HWND> {
     unsafe extern "system" fn each(window: HWND, list: LPARAM) -> BOOL {
         // SAFETY: `list` is the vector passed to EnumWindows just below.
         unsafe { (*(list.0 as *mut Vec<HWND>)).push(window) };
@@ -119,15 +119,26 @@ pub(crate) fn visible(scope: Scope) -> Vec<Visible> {
     let mut all: Vec<HWND> = Vec::new();
     // SAFETY: the callback only runs during this call, while `all` is alive.
     let _ = unsafe { EnumWindows(Some(each), LPARAM(&raw mut all as isize)) };
+    all.retain(|&window| is_on_screen(window));
+    all
+}
+
+/// The windows to read, the one in use first. `opened` are the ones that the
+/// last click opened.
+pub(crate) fn visible(scope: Scope, opened: &[HWND]) -> Vec<Visible> {
     // SAFETY: no arguments.
     let front = unsafe { GetForegroundWindow() };
     let owner = process_of(front);
     let mut in_front: Vec<Rect> = Vec::new();
     let mut result = Vec::new();
-    for window in all.into_iter().filter(|&w| is_on_screen(w)) {
+    for window in on_screen() {
         let Some(area) = area_of(window) else { continue };
         // Menus and pop-ups are windows of their own, in front of their app.
-        let wanted = scope == Scope::Everything || window == front || process_of(window) == owner;
+        let wanted = match scope {
+            Scope::Everything => true,
+            Scope::ActiveWindow => window == front || process_of(window) == owner,
+            Scope::Opened => opened.contains(&window),
+        };
         if wanted && !in_front.iter().any(|w| w.encloses(&area)) {
             result.push(Visible {
                 window,

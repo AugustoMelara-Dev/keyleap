@@ -2,20 +2,20 @@
 //! hangs with it, never the app: the next reading simply starts a new one.
 
 use std::collections::{HashMap, HashSet};
-use std::sync::Arc;
 use std::sync::atomic::{AtomicBool, AtomicU32, AtomicUsize, Ordering};
 use std::sync::mpsc::{Receiver, Sender, channel};
+use std::sync::{Arc, Mutex};
 use std::time::{Duration, Instant};
 
-use keyleap_core::geometry::Point;
+use keyleap_core::geometry::{Point, Rect};
 use keyleap_core::session::{Amount, Click, Direction, Event, Purpose, Refusal, Scope, Turn};
 use keyleap_core::target::{Target, TargetId};
+use windows::Win32::Foundation::HWND;
 use windows::Win32::UI::WindowsAndMessaging::IsHungAppWindow;
 
-use crate::mouse;
+use crate::hand;
 use crate::tree::{Automation, Element, Reading};
-use crate::verify::{safe_point, window_at};
-use crate::windows_list::{Visible, is_above_us, process_of, visible};
+use crate::windows_list::{Visible, is_above_us, process_of, screens, visible};
 
 /// Where answers go. Called from the reader's thread.
 pub(crate) type Answer = Arc<dyn Fn(Event) + Send + Sync>;
@@ -29,20 +29,20 @@ const SETTLE: Duration = Duration::from_millis(120);
 const MAX_STUCK: usize = 8;
 static ALIVE: AtomicUsize = AtomicUsize::new(0);
 
-enum Job {
-    Read(Turn, Scope, Purpose),
-    Click(Turn, TargetId, Click),
-    ClickAt(Turn, Point, Click),
-    Scroll(TargetId, Direction, Amount),
-    Forget,
-}
+struct Job(Turn, Scope, Purpose);
 
-/// What the main thread changes while the reader works.
+/// What the three threads share. Whoever starts over gets a new one, so what
+/// belongs to a stuck thread stays with it.
 #[derive(Default)]
-struct Shared {
+pub(crate) struct Shared {
     /// The only turn whose answer is still wanted. Zero is none.
-    wanted: AtomicU32,
-    busy: AtomicBool,
+    pub wanted: AtomicU32,
+    reading: AtomicBool,
+    pub clicking: AtomicBool,
+    pub elements: Mutex<HashMap<TargetId, Element>>,
+    pub last_click: Mutex<Option<Instant>>,
+    /// Windows with a menu that the last click opened.
+    pub opened: Mutex<Vec<isize>>,
 }
 
 impl Shared {
@@ -51,16 +51,23 @@ impl Shared {
     }
 
     /// Takes the right to click. Whoever cancels first wins.
-    fn claim(&self, turn: Turn) -> bool {
+    pub fn claim(&self, turn: Turn) -> bool {
         self.wanted
             .compare_exchange(turn.0, 0, Ordering::SeqCst, Ordering::SeqCst)
             .is_ok()
+    }
+
+    pub fn forget(&self) {
+        if let Ok(mut elements) = self.elements.lock() {
+            elements.clear();
+        }
     }
 }
 
 pub(crate) struct Reader {
     answer: Answer,
     jobs: Option<Sender<Job>>,
+    hand: Option<Sender<hand::Job>>,
     shared: Arc<Shared>,
 }
 
@@ -71,6 +78,7 @@ impl Reader {
         let mut reader = Reader {
             answer,
             jobs: None,
+            hand: None,
             shared: Arc::default(),
         };
         reader.start();
@@ -80,6 +88,7 @@ impl Reader {
     fn start(&mut self) {
         self.shared = Arc::default();
         self.jobs = None;
+        self.hand = None;
         if ALIVE.load(Ordering::SeqCst) >= MAX_STUCK {
             return;
         }
@@ -92,114 +101,101 @@ impl Reader {
         });
         if thread.is_ok() {
             self.jobs = Some(sender);
-        }
-    }
-
-    fn send(&mut self, turn: Turn, job: Job) {
-        // Still busy with something nobody wants: that app is not answering.
-        if self.jobs.is_none() || self.shared.busy.load(Ordering::SeqCst) {
-            self.shared.wanted.store(0, Ordering::SeqCst);
-            if matches!(job, Job::Read(..)) {
-                self.start();
-            }
-        }
-        self.shared.wanted.store(turn.0, Ordering::SeqCst);
-        if let Some(jobs) = &self.jobs {
-            let _ = jobs.send(job);
+            self.hand = hand::start(self.shared.clone(), self.answer.clone());
         }
     }
 
     pub fn read(&mut self, turn: Turn, scope: Scope, purpose: Purpose) {
-        self.send(turn, Job::Read(turn, scope, purpose));
+        let busy = |flag: &AtomicBool| flag.load(Ordering::SeqCst);
+        // Still busy with something nobody wants: that app is not answering.
+        let stuck = busy(&self.shared.reading) || busy(&self.shared.clicking);
+        if self.jobs.is_none() || self.hand.is_none() || stuck {
+            self.shared.wanted.store(0, Ordering::SeqCst);
+            self.start();
+        }
+        self.shared.wanted.store(turn.0, Ordering::SeqCst);
+        if let Some(jobs) = &self.jobs {
+            let _ = jobs.send(Job(turn, scope, purpose));
+        }
     }
 
     pub fn click(&mut self, turn: Turn, target: TargetId, how: Click) {
-        self.send(turn, Job::Click(turn, target, how));
+        self.shared.wanted.store(turn.0, Ordering::SeqCst);
+        self.ask(hand::Job::Click(turn, target, how));
     }
 
     pub fn click_at(&mut self, turn: Turn, point: Point, how: Click) {
-        self.send(turn, Job::ClickAt(turn, point, how));
+        self.shared.wanted.store(turn.0, Ordering::SeqCst);
+        self.ask(hand::Job::ClickAt(turn, point, how));
     }
 
     pub fn scroll(&self, target: TargetId, direction: Direction, amount: Amount) {
-        if let Some(jobs) = &self.jobs {
-            let _ = jobs.send(Job::Scroll(target, direction, amount));
-        }
+        self.ask(hand::Job::Scroll(target, direction, amount));
     }
 
     pub fn abandon(&self) {
         self.shared.wanted.store(0, Ordering::SeqCst);
-        if let Some(jobs) = &self.jobs {
-            let _ = jobs.send(Job::Forget);
+        self.ask(hand::Job::Forget);
+    }
+
+    fn ask(&self, job: hand::Job) {
+        if let Some(hand) = &self.hand {
+            let _ = hand.send(job);
         }
     }
 }
 
 struct Worker<'a> {
+    screens: Vec<Rect>,
     automation: Automation,
     shared: &'a Shared,
     answer: &'a Answer,
-    elements: HashMap<TargetId, Element>,
     /// Browsers already seen with a whole page: no need to wait for it again.
     awake: HashSet<u32>,
-    last_click: Option<Instant>,
 }
 
 fn work(jobs: &Receiver<Job>, shared: &Shared, answer: &Answer) {
     let Ok(automation) = Automation::new() else {
         // Without UI Automation every reading fails, and says so.
-        for job in jobs {
-            if let Job::Read(turn, ..) | Job::Click(turn, ..) | Job::ClickAt(turn, ..) = job {
-                answer(Event::ReadFailed {
-                    turn,
-                    why: Refusal::TimedOut,
-                });
-            }
+        for Job(turn, ..) in jobs {
+            let why = Refusal::TimedOut;
+            answer(Event::ReadFailed { turn, why });
         }
         return;
     };
     let mut worker = Worker {
+        screens: Vec::new(),
         automation,
         shared,
         answer,
-        elements: HashMap::new(),
         awake: HashSet::new(),
-        last_click: None,
     };
-    for job in jobs {
-        shared.busy.store(true, Ordering::SeqCst);
-        match job {
-            Job::Read(turn, scope, purpose) => worker.read(turn, scope, purpose),
-            Job::Click(turn, target, how) => {
-                let result = worker.click(turn, target, how);
-                worker.report(turn, result);
-            }
-            Job::ClickAt(turn, point, how) => {
-                let result = if is_above_us(window_at(point)) {
-                    Err(Refusal::Elevated)
-                } else {
-                    worker.send_click(turn, point, how)
-                };
-                worker.report(turn, result);
-            }
-            Job::Scroll(target, direction, amount) => worker.scroll(target, direction, amount),
-            Job::Forget => worker.elements.clear(),
-        }
-        shared.busy.store(false, Ordering::SeqCst);
+    for Job(turn, scope, purpose) in jobs {
+        shared.reading.store(true, Ordering::SeqCst);
+        worker.read(turn, scope, purpose);
+        shared.reading.store(false, Ordering::SeqCst);
     }
 }
 
 impl Worker<'_> {
     fn read(&mut self, turn: Turn, scope: Scope, purpose: Purpose) {
-        self.elements.clear();
-        if let Some(rest) = self
-            .last_click
-            .take()
-            .and_then(|c| SETTLE.checked_sub(c.elapsed()))
-        {
+        self.shared.forget();
+        let last = self.shared.last_click.lock().map_or(None, |mut last| last.take());
+        if let Some(rest) = last.and_then(|click| SETTLE.checked_sub(click.elapsed())) {
             std::thread::sleep(rest);
         }
-        let windows = visible(scope);
+        let opened = self
+            .shared
+            .opened
+            .lock()
+            .map(|mut opened| std::mem::take(&mut *opened));
+        let opened: Vec<HWND> = opened
+            .unwrap_or_default()
+            .into_iter()
+            .map(|w| HWND(w as _))
+            .collect();
+        let windows = visible(scope, &opened);
+        self.screens = screens(100).iter().map(|screen| screen.area).collect();
         let (mut unfinished, mut failure) = (Vec::new(), None);
         let count = windows.len();
         for (i, window) in windows.into_iter().enumerate() {
@@ -215,7 +211,7 @@ impl Worker<'_> {
                 failure.get_or_insert(Refusal::TimedOut);
                 continue;
             }
-            match self.automation.read(&window, purpose) {
+            match self.automation.read(&window, &self.screens, purpose) {
                 Ok(reading) => {
                     let complete = self.is_complete(&window, &reading);
                     if !complete {
@@ -237,7 +233,9 @@ impl Worker<'_> {
             return;
         }
         match failure {
-            Some(why) if self.elements.is_empty() => (self.answer)(Event::ReadFailed { turn, why }),
+            Some(why) if self.shared.elements.lock().is_ok_and(|e| e.is_empty()) => {
+                (self.answer)(Event::ReadFailed { turn, why })
+            }
             _ => self.found(
                 turn,
                 Reading {
@@ -263,7 +261,7 @@ impl Worker<'_> {
             std::thread::sleep(PAGE_PAUSE);
             windows.retain(|window| {
                 // A browser changes its root while it starts: try again.
-                let Ok(reading) = self.automation.read(window, purpose) else {
+                let Ok(reading) = self.automation.read(window, &self.screens, purpose) else {
                     return true;
                 };
                 let complete = self.is_complete(window, &reading);
@@ -275,56 +273,23 @@ impl Worker<'_> {
         }
     }
 
-    fn found(&mut self, turn: Turn, reading: Reading, last: bool) {
-        let first = self.elements.len() as u32;
-        let targets = reading
-            .elements
-            .iter()
-            .zip(first..)
-            .map(|(element, id)| Target {
-                id: TargetId(id),
-                rect: element.area,
-                name: element.name.clone(),
-            })
-            .collect();
-        self.elements
-            .extend((first..).map(TargetId).zip(reading.elements));
-        (self.answer)(Event::Found { turn, targets, last });
-    }
-
-    fn click(&mut self, turn: Turn, target: TargetId, how: Click) -> Result<(), Refusal> {
-        let element = self.elements.get(&target).ok_or(Refusal::Gone)?;
-        let point = safe_point(&self.automation, element)?;
-        self.send_click(turn, point, how)
-    }
-
-    fn send_click(&mut self, turn: Turn, point: Point, how: Click) -> Result<(), Refusal> {
-        if !self.shared.claim(turn) {
-            return Err(Refusal::TimedOut);
-        }
-        self.last_click = Some(Instant::now());
-        if mouse::click(point, how) {
-            Ok(())
-        } else {
-            Err(Refusal::Elevated)
-        }
-    }
-
-    fn report(&mut self, turn: Turn, result: Result<(), Refusal>) {
-        self.elements.clear();
-        (self.answer)(match result {
-            Ok(()) => Event::Clicked { turn },
-            Err(why) => Event::ClickRefused { turn, why },
-        });
-    }
-
-    fn scroll(&self, target: TargetId, direction: Direction, amount: Amount) {
-        let Some(element) = self.elements.get(&target) else {
+    fn found(&self, turn: Turn, reading: Reading, last: bool) {
+        let Ok(mut elements) = self.shared.elements.lock() else {
             return;
         };
-        let point = element.area.center();
-        if window_at(point) == element.window {
-            mouse::wheel(point, direction, amount);
+        // A click empties them; what comes later would only be in its way.
+        if !self.shared.wants(turn) {
+            return;
         }
+        let first = elements.len() as u32;
+        let targets = reading.elements.iter().zip(first..).map(|(element, id)| Target {
+            id: TargetId(id),
+            rect: element.area,
+            name: element.name.clone(),
+        });
+        let targets = targets.collect();
+        elements.extend((first..).map(TargetId).zip(reading.elements));
+        drop(elements);
+        (self.answer)(Event::Found { turn, targets, last });
     }
 }

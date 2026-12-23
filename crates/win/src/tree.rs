@@ -1,5 +1,7 @@
 //! Reads one window in a single trip and keeps what can be clicked.
 
+use std::sync::Arc;
+
 use keyleap_core::geometry::Rect;
 use keyleap_core::session::Purpose;
 use keyleap_core::target::{ForeignText, is_reachable};
@@ -11,7 +13,21 @@ use windows::core::{Interface, Result};
 
 use crate::windows_list::{Visible, class_of, rect_of};
 
+/// The item of a list that an element is in, or is.
+pub(crate) struct Row {
+    /// With everything inside it cached.
+    pub reference: IUIAutomationElement,
+    pub name: ForeignText,
+}
+
+// SAFETY: created on threads of the multithreaded apartment and used only on
+// those, where COM lets any thread call them. A row never changes.
+unsafe impl Send for Row {}
+// SAFETY: as above.
+unsafe impl Sync for Row {}
+
 /// An element and what we knew about it when its label was shown.
+#[derive(Clone)]
 pub(crate) struct Element {
     pub reference: IUIAutomationElement,
     pub kind: UIA_CONTROLTYPE_ID,
@@ -21,6 +37,27 @@ pub(crate) struct Element {
     pub area: Rect,
     pub name: ForeignText,
     pub window: HWND,
+    pub row: Option<Arc<Row>>,
+}
+
+// SAFETY: as for `Row`; the window handle is a plain number.
+unsafe impl Send for Element {}
+
+impl Element {
+    pub fn is_row(&self) -> bool {
+        is_item(self.kind)
+    }
+
+    /// A click on the arrow of a list box is a click on the list box.
+    pub fn is_made_of_parts(&self) -> bool {
+        [
+            UIA_ComboBoxControlTypeId,
+            UIA_SpinnerControlTypeId,
+            UIA_SplitButtonControlTypeId,
+            UIA_SliderControlTypeId,
+        ]
+        .contains(&self.kind)
+    }
 }
 
 pub(crate) struct Reading {
@@ -32,7 +69,8 @@ pub(crate) struct Reading {
 /// UI Automation with its requests prepared. Lives on one MTA thread.
 pub(crate) struct Automation {
     pub uia: IUIAutomation,
-    subtree: IUIAutomationCacheRequest,
+    pub subtree: IUIAutomationCacheRequest,
+    menu_item: IUIAutomationCondition,
     pub single: IUIAutomationCacheRequest,
 }
 
@@ -58,15 +96,33 @@ impl Automation {
             )?;
             let single = request(&uia)?;
             single.SetTreeScope(TreeScope_Element)?;
-            Ok(Automation { uia, subtree, single })
+            let kind = VARIANT::from(UIA_MenuItemControlTypeId.0);
+            let menu_item = uia.CreatePropertyCondition(UIA_ControlTypePropertyId, &kind)?;
+            Ok(Automation {
+                uia,
+                subtree,
+                single,
+                menu_item,
+            })
         }
     }
 
-    pub fn read(&self, visible: &Visible, purpose: Purpose) -> Result<Reading> {
+    pub fn has_menu(&self, window: HWND) -> Result<bool> {
+        // SAFETY: interfaces used on a thread of their apartment.
+        unsafe {
+            let root = self.uia.ElementFromHandle(window)?;
+            Ok(root.FindFirst(TreeScope_Subtree, &self.menu_item).is_ok())
+        }
+    }
+
+    /// `screens` are the monitors: a window may hang out of all of them.
+    pub fn read(&self, visible: &Visible, screens: &[Rect], purpose: Purpose) -> Result<Reading> {
         let mut walk = Walk {
             visible,
+            screens,
             purpose,
             elements: Vec::new(),
+            maybe: Vec::new(),
             pages: 0,
             full_pages: 0,
         };
@@ -74,7 +130,11 @@ impl Automation {
         unsafe {
             // Asked for again every time: VS Code replaces its root as it starts.
             let root = self.uia.ElementFromHandle(visible.window)?;
-            walk.visit(&root.BuildUpdatedCache(&self.subtree)?, None);
+            walk.visit(&root.BuildUpdatedCache(&self.subtree)?);
+        }
+        // Firefox does not say what scrolls.
+        if walk.elements.is_empty() {
+            walk.elements = walk.maybe;
         }
         let class = class_of(visible.window);
         let browser = class.starts_with("Chrome_WidgetWin") || class == "MozillaWindowClass";
@@ -100,6 +160,7 @@ unsafe fn request(uia: &IUIAutomation) -> Result<IUIAutomationCacheRequest> {
             UIA_IsKeyboardFocusablePropertyId,
             UIA_IsScrollPatternAvailablePropertyId,
             UIA_RuntimeIdPropertyId,
+            UIA_FrameworkIdPropertyId,
         ] {
             request.AddProperty(property)?;
         }
@@ -110,8 +171,11 @@ unsafe fn request(uia: &IUIAutomation) -> Result<IUIAutomationCacheRequest> {
 
 struct Walk<'a> {
     visible: &'a Visible,
+    screens: &'a [Rect],
     purpose: Purpose,
     elements: Vec<Element>,
+    /// What may scroll, for when nothing says that it does.
+    maybe: Vec<Element>,
     pages: u32,
     full_pages: u32,
 }
@@ -122,29 +186,34 @@ const MAX_DEPTH: usize = 400;
 impl Walk<'_> {
     /// # Safety
     /// The element must hold a cached subtree, on this thread.
-    unsafe fn visit(&mut self, root: &IUIAutomationElement, item: Option<UIA_CONTROLTYPE_ID>) {
-        let mut stack = vec![(root.clone(), item, 0)];
-        while let Some((element, item, depth)) = stack.pop() {
+    unsafe fn visit(&mut self, root: &IUIAutomationElement) {
+        let mut stack = vec![(root.clone(), None, 0)];
+        while let Some((element, row, depth)) = stack.pop() {
             // SAFETY: as documented above.
             unsafe {
                 let kind = element.CachedControlType().unwrap_or_default();
-                let _ = self.consider(&element, kind, item);
-                let children = element
+                let children: Vec<_> = element
                     .GetCachedChildren()
-                    .and_then(|c| Ok((c.Length()?, c)))
-                    .ok()
-                    .filter(|_| depth < MAX_DEPTH);
+                    .and_then(|all| (0..all.Length()?).map(|i| all.GetElement(i)).collect())
+                    .unwrap_or_default();
+                let row = if is_item(kind) {
+                    Some(Arc::new(Row {
+                        reference: element.clone(),
+                        name: name_of(&element),
+                    }))
+                } else {
+                    row
+                };
+                let _ = self.consider(&element, kind, row.as_ref(), &children);
                 if kind == UIA_DocumentControlTypeId {
                     self.pages += 1;
-                    self.full_pages += u32::from(children.as_ref().is_some_and(|c| c.0 > 0));
+                    self.full_pages += u32::from(!children.is_empty());
                 }
-                let item = if is_item(kind) { Some(kind) } else { item };
-                if let Some((count, children)) = children {
-                    for i in (0..count).rev() {
-                        if let Ok(child) = children.GetElement(i) {
-                            stack.push((child, item, depth + 1));
-                        }
-                    }
+                // Their arrows and thumbs move with the wheel and the letters.
+                let whole = [UIA_ScrollBarControlTypeId, UIA_SliderControlTypeId].contains(&kind);
+                if depth < MAX_DEPTH && !whole {
+                    let inside = children.into_iter().rev();
+                    stack.extend(inside.map(|child| (child, row.clone(), depth + 1)));
                 }
             }
         }
@@ -156,36 +225,103 @@ impl Walk<'_> {
         &mut self,
         element: &IUIAutomationElement,
         kind: UIA_CONTROLTYPE_ID,
-        item: Option<UIA_CONTROLTYPE_ID>,
+        row: Option<&Arc<Row>>,
+        children: &[IUIAutomationElement],
     ) -> Result<()> {
         // SAFETY: as documented above.
         unsafe {
             let focusable = || element.CachedIsKeyboardFocusable().is_ok_and(|f| f.as_bool());
-            let wanted = match self.purpose {
-                Purpose::Click => is_clickable(kind, item.is_some(), focusable),
+            // Inside a row, not the row itself.
+            let in_row = row.is_some() && !is_item(kind);
+            let (wanted, maybe) = match self.purpose {
+                Purpose::Click => (
+                    is_clickable(kind, focusable) && !(in_row && is_column(element, kind)),
+                    false,
+                ),
                 Purpose::Scroll => {
-                    let available = element.GetCachedPropertyValue(UIA_IsScrollPatternAvailablePropertyId)?;
-                    bool::try_from(&available).unwrap_or(false)
+                    let says = element.GetCachedPropertyValue(UIA_IsScrollPatternAvailablePropertyId)?;
+                    (
+                        bool::try_from(&says).unwrap_or(false),
+                        may_scroll(kind, focusable),
+                    )
                 }
             };
-            if !wanted || !element.CachedIsEnabled()?.as_bool() {
+            if !(wanted || maybe) || !element.CachedIsEnabled()?.as_bool() {
                 return Ok(());
             }
             let reported = rect_of(element.CachedBoundingRectangle()?);
-            let area = reported.intersect(&self.visible.area);
+            let shown = own_line(kind, reported, children).intersect(&self.visible.area);
+            let pieces = self.screens.iter().map(|screen| shown.intersect(screen));
+            let area = pieces.max_by_key(|piece| piece.area()).unwrap_or(shown);
             if area.is_empty() || !is_reachable(&area, &self.visible.in_front) {
                 return Ok(());
             }
-            self.elements.push(Element {
+            if !wanted && (area.width() < PANEL || area.height() < PANEL) {
+                return Ok(());
+            }
+            let list = if wanted {
+                &mut self.elements
+            } else {
+                &mut self.maybe
+            };
+            list.push(Element {
                 reference: element.clone(),
                 kind,
                 reported,
                 area,
-                name: ForeignText::new(String::from_utf16_lossy(&element.CachedName()?)),
+                name: name_of(element),
                 window: self.visible.window,
+                row: row.cloned(),
             });
         }
         Ok(())
+    }
+}
+
+/// Smaller than this, a panel that may scroll is not worth a label.
+const PANEL: i32 = 80;
+
+fn may_scroll(kind: UIA_CONTROLTYPE_ID, focusable: impl Fn() -> bool) -> bool {
+    const PANELS: [UIA_CONTROLTYPE_ID; 5] = [
+        UIA_DocumentControlTypeId,
+        UIA_ListControlTypeId,
+        UIA_TreeControlTypeId,
+        UIA_TableControlTypeId,
+        UIA_DataGridControlTypeId,
+    ];
+    PANELS.contains(&kind) || (kind == UIA_GroupControlTypeId && focusable())
+}
+
+/// # Safety
+/// The element must hold a cache.
+pub(crate) unsafe fn name_of(element: &IUIAutomationElement) -> ForeignText {
+    // SAFETY: as documented above.
+    ForeignText::new(
+        unsafe { element.CachedName() }.map_or(String::new(), |name| String::from_utf16_lossy(&name)),
+    )
+}
+
+/// An open branch of a tree may count its children as part of itself. Its own
+/// line is where its text is.
+///
+/// # Safety
+/// The children must hold a cache.
+unsafe fn own_line(kind: UIA_CONTROLTYPE_ID, whole: Rect, children: &[IUIAutomationElement]) -> Rect {
+    if kind != UIA_TreeItemControlTypeId {
+        return whole;
+    }
+    // SAFETY: as documented above.
+    unsafe {
+        let of_kind = |kind| {
+            children
+                .iter()
+                .find(|child| child.CachedControlType() == Ok(kind))
+        };
+        if of_kind(UIA_TreeItemControlTypeId).is_none() {
+            return whole;
+        }
+        let text = of_kind(UIA_TextControlTypeId).and_then(|text| text.CachedBoundingRectangle().ok());
+        text.map_or(whole, |text| rect_of(text).intersect(&whole))
     }
 }
 
@@ -198,22 +334,39 @@ fn is_item(kind: UIA_CONTROLTYPE_ID) -> bool {
     .contains(&kind)
 }
 
-fn is_clickable(kind: UIA_CONTROLTYPE_ID, in_item: bool, focusable: impl Fn() -> bool) -> bool {
-    const ALWAYS: [UIA_CONTROLTYPE_ID; 13] = [
-        UIA_ButtonControlTypeId,
-        UIA_SplitButtonControlTypeId,
-        UIA_HyperlinkControlTypeId,
-        UIA_MenuItemControlTypeId,
-        UIA_TabItemControlTypeId,
-        UIA_ListItemControlTypeId,
-        UIA_TreeItemControlTypeId,
-        UIA_CheckBoxControlTypeId,
-        UIA_RadioButtonControlTypeId,
-        UIA_ComboBoxControlTypeId,
-        UIA_HeaderItemControlTypeId,
-        UIA_SliderControlTypeId,
-        UIA_SpinnerControlTypeId,
-    ];
+const ALWAYS: [UIA_CONTROLTYPE_ID; 13] = [
+    UIA_ButtonControlTypeId,
+    UIA_SplitButtonControlTypeId,
+    UIA_HyperlinkControlTypeId,
+    UIA_MenuItemControlTypeId,
+    UIA_TabItemControlTypeId,
+    UIA_ListItemControlTypeId,
+    UIA_TreeItemControlTypeId,
+    UIA_CheckBoxControlTypeId,
+    UIA_RadioButtonControlTypeId,
+    UIA_ComboBoxControlTypeId,
+    UIA_HeaderItemControlTypeId,
+    UIA_SliderControlTypeId,
+    UIA_SpinnerControlTypeId,
+];
+
+/// Whatever it is on, a click on it is its own.
+pub(crate) fn is_pressed_on_its_own(kind: UIA_CONTROLTYPE_ID) -> bool {
+    ALWAYS.contains(&kind)
+}
+
+/// Explorer reports each column of a row as a text field, and says that the
+/// keyboard reaches them. A click on any of them is a click on the row.
+///
+/// # Safety
+/// The element must hold a cache.
+unsafe fn is_column(element: &IUIAutomationElement, kind: UIA_CONTROLTYPE_ID) -> bool {
+    // SAFETY: as documented above.
+    let toolkit = || unsafe { element.CachedFrameworkId() };
+    kind == UIA_EditControlTypeId && toolkit().is_ok_and(|id| String::from_utf16_lossy(&id) == "DirectUI")
+}
+
+fn is_clickable(kind: UIA_CONTROLTYPE_ID, focusable: impl Fn() -> bool) -> bool {
     /// Labels only when the app says the keyboard can reach them too: every
     /// cell of a table is a data item, and a clickable card is just a group.
     const IF_FOCUSABLE: [UIA_CONTROLTYPE_ID; 5] = [
@@ -223,9 +376,5 @@ fn is_clickable(kind: UIA_CONTROLTYPE_ID, in_item: bool, focusable: impl Fn() ->
         UIA_ImageControlTypeId,
         UIA_TextControlTypeId,
     ];
-    if kind == UIA_EditControlTypeId {
-        // Explorer reports each column of a row as a text field.
-        return !in_item || focusable();
-    }
-    ALWAYS.contains(&kind) || (IF_FOCUSABLE.contains(&kind) && focusable())
+    kind == UIA_EditControlTypeId || ALWAYS.contains(&kind) || (IF_FOCUSABLE.contains(&kind) && focusable())
 }

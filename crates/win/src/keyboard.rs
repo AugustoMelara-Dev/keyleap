@@ -38,7 +38,8 @@ unsafe extern "system" fn on_key(code: i32, wparam: WPARAM, lparam: LPARAM) -> L
         // SAFETY: for HC_ACTION Windows passes a valid KBDLLHOOKSTRUCT.
         let key = unsafe { &*(lparam.0 as *const KBDLLHOOKSTRUCT) };
         let up = key.flags.contains(LLKHF_UP);
-        if key.dwExtraInfo != OURS && host::key(key.vkCode, key.scanCode, up) {
+        let extended = key.flags.contains(LLKHF_EXTENDED);
+        if key.dwExtraInfo != OURS && host::key((key.vkCode, key.scanCode, up, extended)) {
             return LRESULT(1);
         }
     }
@@ -120,40 +121,38 @@ fn character(key: u32, scan: u32, modifiers: Modifiers) -> Option<char> {
 
 pub(crate) const ESCAPE_ID: i32 = 100;
 
-/// False when another program already has it.
-pub(crate) fn register(window: HWND, id: i32, shortcut: &Shortcut) -> bool {
-    let mut modifiers = MOD_NOREPEAT;
-    for (on, flag) in [
+fn flags(shortcut: &Shortcut) -> HOT_KEY_MODIFIERS {
+    let each = [
         (shortcut.ctrl, MOD_CONTROL),
         (shortcut.alt, MOD_ALT),
         (shortcut.shift, MOD_SHIFT),
         (shortcut.win, MOD_WIN),
-    ] {
-        if on {
-            modifiers |= flag;
-        }
-    }
+    ];
+    let on = each.into_iter().filter(|(on, _)| *on);
+    on.fold(HOT_KEY_MODIFIERS(0), |all, (_, flag)| all | flag)
+}
+
+/// False when another program already has it.
+pub(crate) fn register(window: HWND, id: i32, shortcut: &Shortcut) -> bool {
+    let modifiers = flags(shortcut) | MOD_NOREPEAT;
     // SAFETY: a window of this thread and plain values.
     unsafe { RegisterHotKey(Some(window), id, modifiers, shortcut.key) }.is_ok()
 }
 
-pub(crate) fn watch_escape(window: HWND, on: bool) {
-    // With any modifier still held from the shortcut, Esc must work too.
-    let combinations = [
-        MOD_NOREPEAT,
-        MOD_ALT,
-        MOD_SHIFT,
-        MOD_ALT | MOD_SHIFT,
-        MOD_CONTROL | MOD_ALT,
-    ];
-    for (id, modifiers) in (ESCAPE_ID..).zip(combinations) {
+/// `Esc` with whatever part of a shortcut is still held.
+pub(crate) fn watch_escape(window: HWND, on: bool, shortcuts: &[Shortcut]) {
+    // Every set of modifiers is a number from 0 to 15.
+    for held in 0..16 {
+        let id = ESCAPE_ID + held as i32;
+        let part_of = |s: &Shortcut| held & !flags(s).0 == 0;
         // SAFETY: a window of this thread and plain values.
         unsafe {
-            let _ = if on {
-                RegisterHotKey(Some(window), id, modifiers, u32::from(VK_ESCAPE.0))
-            } else {
-                UnregisterHotKey(Some(window), id)
-            };
+            if !on {
+                let _ = UnregisterHotKey(Some(window), id);
+            } else if held == 0 || shortcuts.iter().any(part_of) {
+                let modifiers = HOT_KEY_MODIFIERS(held) | MOD_NOREPEAT;
+                let _ = RegisterHotKey(Some(window), id, modifiers, u32::from(VK_ESCAPE.0));
+            }
         }
     }
 }

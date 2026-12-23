@@ -37,7 +37,7 @@ pub fn program_in_front() -> Option<String> {
 /// The programs with a window on screen, front to back, without repeats.
 pub fn programs_with_windows() -> Vec<String> {
     let mut names: Vec<String> = Vec::new();
-    for found in visible(Scope::Everything) {
+    for found in visible(Scope::Everything, &[]) {
         if let Some(name) = program_of(found.window).filter(|name| !names.contains(name)) {
             names.push(name);
         }
@@ -69,6 +69,27 @@ pub fn is_the_only_one() -> bool {
 
 const RUN: PCWSTR = w!(r"Software\Microsoft\Windows\CurrentVersion\Run");
 
+/// Where Windows notes what someone turned off in the Task Manager: the first
+/// byte is odd then. Nothing documents it; `packaging/setup.iss` names it too.
+const APPROVED: PCWSTR = w!(r"Software\Microsoft\Windows\CurrentVersion\Explorer\StartupApproved\Run");
+
+fn is_turned_off_by_windows() -> bool {
+    let (mut note, mut size) = ([0u8; 12], 12u32);
+    // SAFETY: strings that outlive the call, and `note` has the size we say.
+    let read = unsafe {
+        RegGetValueW(
+            HKEY_CURRENT_USER,
+            APPROVED,
+            &HSTRING::from(APP_NAME),
+            RRF_RT_REG_BINARY,
+            None,
+            Some(note.as_mut_ptr().cast()),
+            Some(&mut size),
+        )
+    };
+    read.is_ok() && note[0] % 2 == 1
+}
+
 pub fn starts_with_windows() -> bool {
     // SAFETY: strings that outlive the call; only the presence is asked.
     unsafe {
@@ -83,6 +104,7 @@ pub fn starts_with_windows() -> bool {
         )
     }
     .is_ok()
+        && !is_turned_off_by_windows()
 }
 
 /// For this person only: no administrator needed.
@@ -92,6 +114,8 @@ pub fn set_starts_with_windows(on: bool, resident: &Path) -> bool {
     // SAFETY: strings that outlive the calls, and a length in bytes.
     unsafe {
         if on {
+            // Fails when there is none, which is the usual thing.
+            let _ = RegDeleteKeyValueW(HKEY_CURRENT_USER, APPROVED, &name);
             let length = (command.len() * 2) as u32;
             RegSetKeyValueW(
                 HKEY_CURRENT_USER,

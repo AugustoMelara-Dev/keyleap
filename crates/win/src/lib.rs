@@ -2,6 +2,7 @@
 #![cfg(windows)]
 
 mod desktop;
+mod hand;
 mod host;
 mod keyboard;
 mod mouse;

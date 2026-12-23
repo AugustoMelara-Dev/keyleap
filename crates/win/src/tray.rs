@@ -1,5 +1,7 @@
 //! The icon next to the clock, and its menu.
 
+use std::cell::{Cell, RefCell};
+
 use keyleap_core::paint::{Mark, Palette, icon};
 use keyleap_core::raster::Canvas;
 use windows::Win32::Foundation::*;
@@ -8,66 +10,77 @@ use windows::Win32::UI::Shell::*;
 use windows::Win32::UI::WindowsAndMessaging::*;
 use windows::core::HSTRING;
 
-use crate::host::TRAY;
+use crate::host::{SHOW_TRAY, TRAY};
 
-pub(crate) struct Tray {
-    window: HWND,
-    shown: Option<HICON>,
+/// What the icon has to say, as `show_soon` got it.
+struct News {
+    mark: Mark,
+    palette: Palette,
+    tip: String,
 }
 
-impl Tray {
-    pub fn new(window: HWND) -> Self {
-        Tray { window, shown: None }
-    }
+thread_local! {
+    static NEWS: RefCell<Option<News>> = const { RefCell::new(None) };
+    static SHOWN: Cell<Option<HICON>> = const { Cell::new(None) };
+}
 
-    fn data(&self) -> NOTIFYICONDATAW {
-        NOTIFYICONDATAW {
-            cbSize: size_of::<NOTIFYICONDATAW>() as u32,
-            hWnd: self.window,
-            uID: 1,
-            ..Default::default()
-        }
-    }
+/// Windows asks Explorer, which may be busy, and meanwhile hands us messages
+/// and keys. So this waits its turn instead of happening in the middle of
+/// something else.
+pub(crate) fn show_soon(window: HWND, mark: Mark, palette: Palette, tip: String) {
+    NEWS.set(Some(News { mark, palette, tip }));
+    // SAFETY: a window of this thread.
+    let _ = unsafe { PostMessageW(Some(window), SHOW_TRAY, WPARAM(0), LPARAM(0)) };
+}
 
-    pub fn show(&mut self, mark: Mark, palette: &Palette, tip: &str) {
-        // SAFETY: a plain question.
-        let size = unsafe { GetSystemMetrics(SM_CXSMICON) }.max(16);
-        let Some(image) = image(size, mark, palette) else {
-            return;
-        };
-        let mut data = self.data();
-        data.uFlags = NIF_ICON | NIF_MESSAGE | NIF_TIP | NIF_SHOWTIP;
-        data.uCallbackMessage = TRAY;
-        data.hIcon = image;
-        let room = data.szTip.len() - 1;
-        for (place, unit) in data.szTip.iter_mut().zip(tip.encode_utf16().take(room)) {
-            *place = unit;
-        }
-        data.Anonymous.uVersion = NOTIFYICON_VERSION_4;
-        // SAFETY: `data` carries its size and outlives each call; the previous
-        // image is destroyed once nobody shows it.
-        unsafe {
-            // Adding fails when it is there, changing when it is not. After
-            // Explorer restarts it is not, whatever we remember.
-            if !Shell_NotifyIconW(NIM_MODIFY, &data).as_bool() {
-                let _ = Shell_NotifyIconW(NIM_ADD, &data);
-                let _ = Shell_NotifyIconW(NIM_SETVERSION, &data);
-            }
-            if let Some(old) = self.shown.replace(image) {
-                let _ = DestroyIcon(old);
-            }
-        }
+fn data(window: HWND) -> NOTIFYICONDATAW {
+    NOTIFYICONDATAW {
+        cbSize: size_of::<NOTIFYICONDATAW>() as u32,
+        hWnd: window,
+        uID: 1,
+        ..Default::default()
     }
 }
 
-impl Drop for Tray {
-    fn drop(&mut self) {
-        // SAFETY: as above.
-        unsafe {
-            let _ = Shell_NotifyIconW(NIM_DELETE, &self.data());
-            if let Some(image) = self.shown.take() {
-                let _ = DestroyIcon(image);
-            }
+pub(crate) fn show(window: HWND) {
+    let Some(News { mark, palette, tip }) = NEWS.take() else {
+        return;
+    };
+    // SAFETY: a plain question.
+    let size = unsafe { GetSystemMetrics(SM_CXSMICON) }.max(16);
+    let Some(image) = image(size, mark, &palette) else {
+        return;
+    };
+    let mut data = data(window);
+    data.uFlags = NIF_ICON | NIF_MESSAGE | NIF_TIP | NIF_SHOWTIP;
+    data.uCallbackMessage = TRAY;
+    data.hIcon = image;
+    let room = data.szTip.len() - 1;
+    for (place, unit) in data.szTip.iter_mut().zip(tip.encode_utf16().take(room)) {
+        *place = unit;
+    }
+    data.Anonymous.uVersion = NOTIFYICON_VERSION_4;
+    // SAFETY: `data` carries its size and outlives each call; the previous
+    // image is destroyed once nobody shows it.
+    unsafe {
+        // Adding fails when it is there, changing when it is not. After
+        // Explorer restarts it is not, whatever we remember.
+        if !Shell_NotifyIconW(NIM_MODIFY, &data).as_bool() {
+            let _ = Shell_NotifyIconW(NIM_ADD, &data);
+            let _ = Shell_NotifyIconW(NIM_SETVERSION, &data);
+        }
+        if let Some(old) = SHOWN.replace(Some(image)) {
+            let _ = DestroyIcon(old);
+        }
+    }
+}
+
+pub(crate) fn remove(window: HWND) {
+    // SAFETY: as above.
+    unsafe {
+        let _ = Shell_NotifyIconW(NIM_DELETE, &data(window));
+        if let Some(image) = SHOWN.take() {
+            let _ = DestroyIcon(image);
         }
     }
 }

@@ -116,6 +116,7 @@ if ($used) { '      of it in RAM: {0:N1} MB' -f ($used.WorkingSetPrivate / 1MB) 
 '--- Updating while it runs'
 New-Item -ItemType Directory -Force $settings | Out-Null
 Set-Content "$settings\settings.txt" 'welcomed = true'
+if (-not (Test-Path $run)) { New-Item -Force $run | Out-Null }
 Set-ItemProperty $run $name "`"$resident`""
 $old = (Get-Resident).Id
 $code = Install-Silently

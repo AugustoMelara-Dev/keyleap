@@ -56,6 +56,7 @@ impl Resident {
             resting: false,
             taken: Vec::new(),
         };
+        resident.resting = resident.has_to_rest();
         resident.apply_shortcuts();
         Ok(resident)
     }
@@ -96,7 +97,7 @@ impl Resident {
         let tip = words::tray(self.tongue(), self.paused, &names);
         // The opposite of the taskbar, so that it stands out.
         let palette = high_contrast().unwrap_or(if taskbar_is_dark() { LIGHT } else { DARK });
-        self.front.platform.show_in_tray(mark, &palette, &tip);
+        self.front.platform.show_in_tray(mark, palette, tip);
     }
 
     /// Programs where the person wants us out of the way.
@@ -135,13 +136,13 @@ impl Host for Resident {
     }
 
     fn foreground_changed(&mut self) {
+        if !self.front.platform.front_is_the_same() {
+            self.front.handle(now(), Event::ScreenChanged);
+        }
         let resting = self.has_to_rest();
         if resting != self.resting {
             self.resting = resting;
             self.apply_shortcuts();
-        }
-        if !self.front.platform.front_is_the_same() {
-            self.front.handle(now(), Event::ScreenChanged);
         }
     }
 
@@ -152,6 +153,10 @@ impl Host for Resident {
     fn display_changed(&mut self) {
         self.front.handle(now(), Event::ScreenChanged);
         self.refresh();
+    }
+
+    fn desktop_switched(&mut self) {
+        self.front.lose_track(now());
     }
 
     fn reload(&mut self) {

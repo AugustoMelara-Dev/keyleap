@@ -3,12 +3,12 @@
 
 use keyleap_core::geometry::{Point, Rect};
 use keyleap_core::session::Refusal;
-use keyleap_core::target::click_points;
+use keyleap_core::target::{ForeignText, click_points};
 use windows::Win32::Foundation::*;
 use windows::Win32::UI::Accessibility::*;
 use windows::Win32::UI::WindowsAndMessaging::*;
 
-use crate::tree::{Automation, Element};
+use crate::tree::{Automation, Element, Row, is_pressed_on_its_own, name_of};
 use crate::windows_list::rect_of;
 
 /// Sub-pixel layouts report a pixel more or less from one reading to the next.
@@ -27,9 +27,13 @@ fn moved(before: &Rect, now: &Rect) -> bool {
     .any(|difference| difference.abs() > TOLERANCE_PX)
 }
 
-/// A point where a click reaches this element and nothing else.
-pub(crate) fn safe_point(automation: &Automation, element: &Element) -> Result<Point, Refusal> {
-    // SAFETY: interfaces used on the thread that created them.
+/// The element as it is now, if it is still what the label was on.
+pub(crate) fn unchanged(
+    automation: &Automation,
+    element: &Element,
+    others: &[Element],
+) -> Result<IUIAutomationElement, Refusal> {
+    // SAFETY: interfaces of the multithreaded apartment, which is ours.
     unsafe {
         let now = element
             .reference
@@ -37,17 +41,90 @@ pub(crate) fn safe_point(automation: &Automation, element: &Element) -> Result<P
             .map_err(|_| Refusal::Gone)?;
         let rect = now.CachedBoundingRectangle().map_err(|_| Refusal::Gone)?;
         let hidden = now.CachedIsOffscreen().is_ok_and(|hidden| hidden.as_bool());
-        if hidden || !IsWindow(Some(element.window)).as_bool() {
+        // Lists use the same element for one item and then for another.
+        let another = now.CachedControlType() != Ok(element.kind) || name_of(&now) != element.name;
+        if hidden || another || !IsWindow(Some(element.window)).as_bool() {
             return Err(Refusal::Gone);
         }
         if moved(&element.reported, &rect_of(rect)) {
             return Err(Refusal::Moved);
         }
+        if let Some(row) = &element.row
+            && !is_the_same_row(automation, element, row, others)
+        {
+            return Err(Refusal::Gone);
+        }
+        Ok(now)
     }
+}
+
+/// "Delete" says nothing about what it deletes: the row does.
+///
+/// # Safety
+/// On a thread of the multithreaded apartment.
+unsafe fn is_the_same_row(automation: &Automation, element: &Element, row: &Row, others: &[Element]) -> bool {
+    let same_name = |other: &Element| other.name == row.name && other.is_row();
+    let tells_apart = !row.name.as_str().is_empty() && others.iter().filter(|o| same_name(o)).count() < 2;
+    if tells_apart && element.is_row() {
+        // Its own name, already compared.
+        return true;
+    }
+    // SAFETY: as documented above.
+    unsafe {
+        let request = if tells_apart {
+            &automation.single
+        } else {
+            &automation.subtree
+        };
+        row.reference.BuildUpdatedCache(request).is_ok_and(|now| {
+            if tells_apart {
+                name_of(&now) == row.name
+            } else {
+                texts(&now) == texts(&row.reference)
+            }
+        })
+    }
+}
+
+/// The first names inside a row, in order.
+///
+/// # Safety
+/// The element must hold a cached subtree.
+unsafe fn texts(row: &IUIAutomationElement) -> Vec<ForeignText> {
+    const ENOUGH: usize = 48;
+    let mut found = Vec::new();
+    let mut stack = vec![row.clone()];
+    while let Some(element) = stack.pop()
+        && found.len() < ENOUGH
+    {
+        // SAFETY: as documented above.
+        unsafe {
+            found.push(name_of(&element));
+            if let Ok(children) = element.GetCachedChildren() {
+                let count = children.Length().unwrap_or(0);
+                stack.extend((0..count).rev().filter_map(|i| children.GetElement(i).ok()));
+            }
+        }
+    }
+    found
+}
+
+/// A point where a click reaches this element and nothing else.
+pub(crate) fn safe_point(
+    automation: &Automation,
+    element: &Element,
+    others: &[Element],
+) -> Result<Point, Refusal> {
     click_points(&element.area)
         .into_iter()
-        .find(|&point| is_hit(automation, element, point))
+        .find(|&point| is_hit(automation, element, others, point, true))
         .ok_or(Refusal::Covered)
+}
+
+/// A point where the wheel turns this panel and not one inside it.
+pub(crate) fn wheel_point(automation: &Automation, panel: &Element, others: &[Element]) -> Option<Point> {
+    let mut points = click_points(&panel.area).into_iter();
+    points.find(|&point| is_hit(automation, panel, others, point, false))
 }
 
 /// The top-level window a click on this point would reach.
@@ -63,11 +140,11 @@ fn at(point: Point) -> POINT {
     }
 }
 
-fn is_hit(automation: &Automation, element: &Element, point: Point) -> bool {
+fn is_hit(automation: &Automation, element: &Element, others: &[Element], point: Point, click: bool) -> bool {
     if window_at(point) != element.window {
         return false;
     }
-    // SAFETY: interfaces used on the thread that created them.
+    // SAFETY: interfaces of the multithreaded apartment, which is ours.
     unsafe {
         let Ok(hit) = automation
             .uia
@@ -77,31 +154,59 @@ fn is_hit(automation: &Automation, element: &Element, point: Point) -> bool {
         };
         // The frame's own buttons come from another provider, so they are
         // never "the same element" even when they are.
-        let twin = hit.CachedControlType().is_ok_and(|kind| kind == element.kind)
+        let twin = click
+            && hit.CachedControlType() == Ok(element.kind)
+            && !element.name.as_str().is_empty()
+            && name_of(&hit) == element.name
             && hit
                 .CachedBoundingRectangle()
                 .is_ok_and(|rect| !moved(&element.reported, &rect_of(rect)));
-        twin || is_inside(automation, element, hit) || is_caption_button(element, point)
+        let others: Vec<&Element> = others.iter().filter(|o| o.area.contains(point)).collect();
+        twin || is_inside(automation, element, &others, hit, click)
+            || (click && is_caption_button(element, point))
     }
 }
 
-/// Whether `hit` is our element or something within it, like the text of a link.
+/// Whether `hit` is our element or a mere part of it, like the text of a link.
+/// A button on a card is not part of the card: it has a life of its own.
 ///
 /// # Safety
-/// On the thread that created the interfaces.
-unsafe fn is_inside(automation: &Automation, element: &Element, hit: IUIAutomationElement) -> bool {
+/// On a thread of the multithreaded apartment. `hit` must hold a cache.
+unsafe fn is_inside(
+    automation: &Automation,
+    element: &Element,
+    others: &[&Element],
+    hit: IUIAutomationElement,
+    click: bool,
+) -> bool {
     // SAFETY: as documented above.
     unsafe {
         let Ok(walker) = automation.uia.RawViewWalker() else {
             return false;
         };
+        let same = |a: &IUIAutomationElement, b: &IUIAutomationElement| {
+            automation
+                .uia
+                .CompareElements(a, b)
+                .is_ok_and(|same| same.as_bool())
+        };
         let mut current = hit;
         for _ in 0..MAX_CLIMB {
-            let same = automation.uia.CompareElements(&current, &element.reference);
-            if same.is_ok_and(|same| same.as_bool()) {
+            if same(&current, &element.reference) {
                 return true;
             }
-            match walker.GetParentElement(&current) {
+            let rect = current.CachedBoundingRectangle().map(rect_of).unwrap_or_default();
+            // One that fills ours is ours with another name: `tidy` gave the
+            // two of them a single label.
+            let fills = rect.intersect(&element.area).area() * 10 >= element.area.area() * 8;
+            if !fills && !element.is_made_of_parts() {
+                let kind = current.CachedControlType().unwrap_or_default();
+                let labelled = || others.iter().any(|other| same(&current, &other.reference));
+                if (click && is_pressed_on_its_own(kind)) || labelled() {
+                    return false;
+                }
+            }
+            match walker.GetParentElementBuildCache(&current, &automation.single) {
                 Ok(parent) => current = parent,
                 Err(_) => return false,
             }

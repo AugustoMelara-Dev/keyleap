@@ -11,7 +11,7 @@ use windows::Win32::Foundation::*;
 use windows::Win32::Graphics::Gdi::*;
 use windows::Win32::System::LibraryLoader::GetModuleHandleW;
 use windows::Win32::UI::WindowsAndMessaging::*;
-use windows::core::{PCWSTR, Result, w};
+use windows::core::{HSTRING, PCWSTR, Result, w};
 
 /// How the overlay looks. The app decides it from the settings.
 pub struct Look {
@@ -35,14 +35,15 @@ impl Overlay {
     }
 
     pub fn draw(&mut self, view: &View<'_>) {
-        self.show(&Scene::of(view, &self.look.screens, self.look.tongue));
+        self.show(&Scene::of(view, &self.look.screens, self.look.tongue), "");
     }
 
     pub fn message(&mut self, text: &str, screen: Screen) {
-        self.show(&[Scene::message(text, screen)]);
+        self.show(&[Scene::message(text, screen)], text);
     }
 
-    fn show(&mut self, scenes: &[Scene]) {
+    /// `text` is what a screen reader finds as the name of the window.
+    fn show(&mut self, scenes: &[Scene], text: &str) {
         while self.windows.len() > scenes.len() {
             self.windows.pop().into_iter().for_each(destroy);
         }
@@ -51,6 +52,8 @@ impl Overlay {
             self.windows.push(window);
         }
         for (scene, &window) in scenes.iter().zip(&self.windows) {
+            // SAFETY: a window of this thread and a string that outlives the call.
+            let _ = unsafe { SetWindowTextW(window, &HSTRING::from(text)) };
             let _ = present(window, scene, &self.look.palette);
         }
     }

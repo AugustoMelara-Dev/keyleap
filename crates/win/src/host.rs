@@ -17,6 +17,7 @@ use windows::Win32::UI::WindowsAndMessaging::*;
 use windows::core::{PCWSTR, Result, w};
 
 use crate::keyboard::ESCAPE_ID;
+use crate::mouse;
 use crate::reader::Answer;
 use crate::tray;
 
@@ -45,13 +46,21 @@ pub trait Host {
     fn taskbar_restarted(&mut self);
     /// Monitors, scales or theme are different.
     fn display_changed(&mut self);
+    /// The lock screen, or the one that asks for a password: other keyboards.
+    fn desktop_switched(&mut self);
 }
+
+/// Code, scan code, released, and whether it is one of the extended keys.
+type PhysicalKey = (u32, u32, bool, bool);
+type News = Box<dyn FnOnce(&mut dyn Host)>;
 
 thread_local! {
     static HOST: RefCell<Option<Box<dyn Host>>> = const { RefCell::new(None) };
     static ANSWERS: RefCell<Option<Receiver<Event>>> = const { RefCell::new(None) };
     /// Keys that arrived while the host was busy with something else.
-    static LATE_KEYS: RefCell<Vec<(u32, u32, bool)>> = const { RefCell::new(Vec::new()) };
+    static LATE_KEYS: RefCell<Vec<PhysicalKey>> = const { RefCell::new(Vec::new()) };
+    /// The same, for everything else.
+    static LATE_NEWS: RefCell<Vec<News>> = const { RefCell::new(Vec::new()) };
     static TASKBAR: Cell<u32> = const { Cell::new(0) };
     static WATCHED: Cell<(isize, RECT)> = const { Cell::new((0, RECT { left: 0, top: 0, right: 0, bottom: 0 })) };
     static WINDOW: Cell<isize> = const { Cell::new(0) };
@@ -67,6 +76,8 @@ pub(crate) const STATUS: u32 = WM_APP + 5;
 const NIN_KEYSELECT: u32 = NIN_SELECT | 1;
 /// The settings window wants to hear a shortcut.
 pub(crate) const LEND: u32 = WM_APP + 6;
+pub(crate) const SHOW_TRAY: u32 = WM_APP + 7;
+const LATE_NEWS_CAME: u32 = WM_APP + 8;
 const TIMER: usize = 1;
 const MESSAGE_TIMER: usize = 2;
 /// Enough to read one short line.
@@ -138,8 +149,8 @@ pub fn quit() {
 /// Runs until `WM_QUIT`.
 pub fn run(host: Box<dyn Host>) {
     HOST.set(Some(host));
-    // SAFETY: `on_front` is static and the hook is removed below, on this
-    // thread; `message` outlives each call.
+    // SAFETY: both callbacks are static and the hooks are removed below, on
+    // this thread; `message` outlives each call.
     unsafe {
         let front = SetWinEventHook(
             EVENT_SYSTEM_FOREGROUND,
@@ -150,12 +161,23 @@ pub fn run(host: Box<dyn Host>) {
             0,
             WINEVENT_OUTOFCONTEXT | WINEVENT_SKIPOWNPROCESS,
         );
+        let desktop = SetWinEventHook(
+            EVENT_SYSTEM_DESKTOPSWITCH,
+            EVENT_SYSTEM_DESKTOPSWITCH,
+            None,
+            Some(on_desktop),
+            0,
+            0,
+            WINEVENT_OUTOFCONTEXT,
+        );
         let mut message = MSG::default();
         while GetMessageW(&mut message, None, 0, 0).0 > 0 {
             DispatchMessageW(&message);
         }
         let _ = UnhookWinEvent(front);
+        let _ = UnhookWinEvent(desktop);
     }
+    tray::remove(HWND(WINDOW.get() as _));
     HOST.take();
 }
 
@@ -209,7 +231,7 @@ unsafe extern "system" fn on_move(
     // Everything inside the window reports here too; only the frame matters.
     if object == OBJID_WINDOW.0 && window.0 as isize == watched && frame != frame_of(window) {
         WATCHED.set((watched, frame_of(window)));
-        with_host(|host| host.event(Event::ScreenChanged));
+        tell_host(|host| host.event(Event::ScreenChanged));
     }
 }
 
@@ -235,53 +257,79 @@ fn with_host(act: impl FnOnce(&mut dyn Host)) {
     });
 }
 
+/// News for the host now, or as soon as it finishes what it is doing. Windows
+/// calls us in the middle of some of its functions.
+fn tell_host(act: impl FnOnce(&mut dyn Host) + 'static) {
+    if HOST.with(|host| host.try_borrow_mut().is_ok()) {
+        with_host(act);
+    } else {
+        LATE_NEWS.with_borrow_mut(|news| news.push(Box::new(act)));
+        post(LATE_NEWS_CAME);
+    }
+}
+
+fn post(message: u32) {
+    // SAFETY: a window of this thread.
+    let _ = unsafe { PostMessageW(Some(HWND(WINDOW.get() as _)), message, WPARAM(0), LPARAM(0)) };
+}
+
 /// From the keyboard hook. True when the app below must not see the key.
-pub(crate) fn key(key: u32, scan: u32, up: bool) -> bool {
+pub(crate) fn key(key: PhysicalKey) -> bool {
+    let (code, scan, up, _) = key;
     let mut swallow = None;
-    with_host(|host| swallow = Some(host.key(key, scan, up)));
+    // One at a time: a key never passes the ones that came before.
+    if LATE_KEYS.with_borrow(Vec::is_empty) {
+        with_host(|host| swallow = Some(host.key(code, scan, up)));
+    }
     swallow.unwrap_or_else(|| {
-        // Windows called us in the middle of our own work. Keep it for later
-        // instead of letting it reach the app below.
-        LATE_KEYS.with_borrow_mut(|keys| keys.push((key, scan, up)));
-        // SAFETY: a window of this thread.
-        let _ = unsafe { PostMessageW(Some(HWND(WINDOW.get() as _)), LATE_KEY, WPARAM(0), LPARAM(0)) };
+        // Kept until the host can say whose it is.
+        LATE_KEYS.with_borrow_mut(|keys| keys.push(key));
+        post(LATE_KEY);
         true
     })
 }
 
+unsafe extern "system" fn on_desktop(_: HWINEVENTHOOK, _: u32, _: HWND, _: i32, _: i32, _: u32, _: u32) {
+    tell_host(|host| host.desktop_switched());
+}
+
 unsafe extern "system" fn on_front(_: HWINEVENTHOOK, _: u32, _: HWND, _: i32, _: i32, _: u32, _: u32) {
-    with_host(|host| host.foreground_changed());
+    tell_host(|host| host.foreground_changed());
 }
 
 unsafe extern "system" fn window_proc(window: HWND, message: u32, wparam: WPARAM, lparam: LPARAM) -> LRESULT {
     match message {
-        WM_HOTKEY if wparam.0 >= ESCAPE_ID as usize => with_host(|host| {
+        WM_HOTKEY if wparam.0 >= ESCAPE_ID as usize => tell_host(|host| {
             use keyleap_core::keys::{Code, Key};
             host.event(Event::Key(Key::of(Code::Escape)));
         }),
-        WM_HOTKEY => with_host(|host| host.shortcut(wparam.0)),
+        WM_HOTKEY => tell_host(move |host| host.shortcut(wparam.0)),
         WM_TIMER if wparam.0 == MESSAGE_TIMER => {
             // SAFETY: a window of this thread.
             let _ = unsafe { KillTimer(Some(window), MESSAGE_TIMER) };
-            with_host(|host| host.message_over());
+            tell_host(|host| host.message_over());
         }
-        WM_TIMER => with_host(|host| host.event(Event::Tick)),
+        WM_TIMER => tell_host(|host| host.event(Event::Tick)),
         ANSWER => {
             let events: Vec<Event> =
                 ANSWERS.with_borrow(|answers| answers.iter().flat_map(|a| a.try_iter()).collect());
             for event in events {
-                with_host(|host| host.event(event));
+                tell_host(move |host| host.event(event));
             }
         }
         LATE_KEY => {
-            for (code, scan, up) in LATE_KEYS.take() {
-                with_host(|host| {
-                    host.key(code, scan, up);
-                });
+            for (code, scan, up, extended) in LATE_KEYS.take() {
+                let mut ours = false;
+                with_host(|host| ours = host.key(code, scan, up));
+                if !ours {
+                    mouse::give_back(code, scan, up, extended);
+                }
             }
         }
-        LEND => with_host(|host| host.lend()),
-        RELOAD => with_host(|host| host.reload()),
+        LATE_NEWS_CAME => LATE_NEWS.take().into_iter().for_each(with_host),
+        SHOW_TRAY => tray::show(window),
+        LEND => tell_host(|host| host.lend()),
+        RELOAD => tell_host(|host| host.reload()),
         STATUS => {
             let mut status = 1;
             with_host(|host| status = host.status());
@@ -300,8 +348,8 @@ unsafe extern "system" fn window_proc(window: HWND, message: u32, wparam: WPARAM
             }
             _ => {}
         },
-        _ if message == TASKBAR.get() && message != 0 => with_host(|host| host.taskbar_restarted()),
-        WM_DISPLAYCHANGE | WM_SETTINGCHANGE | WM_DPICHANGED => with_host(|host| host.display_changed()),
+        _ if message == TASKBAR.get() && message != 0 => tell_host(|host| host.taskbar_restarted()),
+        WM_DISPLAYCHANGE | WM_SETTINGCHANGE | WM_DPICHANGED => tell_host(|host| host.display_changed()),
         WM_DESTROY => {
             // SAFETY: plain call.
             unsafe { PostQuitMessage(0) }

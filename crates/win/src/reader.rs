@@ -10,8 +10,10 @@ use std::time::{Duration, Instant};
 use keyleap_core::geometry::{Point, Rect};
 use keyleap_core::session::{Amount, Click, Direction, Event, Purpose, Refusal, Scope, Turn};
 use keyleap_core::target::{Target, TargetId};
-use windows::Win32::Foundation::HWND;
-use windows::Win32::UI::WindowsAndMessaging::IsHungAppWindow;
+use windows::Win32::Foundation::{HWND, LPARAM, WPARAM};
+use windows::Win32::UI::WindowsAndMessaging::{
+    IsHungAppWindow, SMTO_ABORTIFHUNG, SendMessageTimeoutW, WM_NULL,
+};
 
 use crate::hand;
 use crate::tree::{Automation, Element, Reading};
@@ -163,6 +165,17 @@ impl Reader {
     }
 }
 
+/// Whether a window attends its messages right now.
+fn answers(window: HWND) -> bool {
+    const LIMIT_MS: u32 = 40;
+    // SAFETY: an empty message with a time limit.
+    let reply = unsafe {
+        let (w, l) = (WPARAM(0), LPARAM(0));
+        SendMessageTimeoutW(window, WM_NULL, w, l, SMTO_ABORTIFHUNG, LIMIT_MS, None)
+    };
+    reply.0 != 0
+}
+
 struct Worker<'a> {
     screens: Vec<Rect>,
     automation: Automation,
@@ -216,7 +229,11 @@ impl Worker<'_> {
             .into_iter()
             .map(|w| HWND(w as _))
             .collect();
-        let windows = visible(scope, &opened);
+        let mut windows = visible(scope, &opened);
+        if windows.len() > 1 {
+            // One that is busy must not keep the others waiting.
+            windows.sort_by_key(|window| !answers(window.window));
+        }
         self.screens = screens(100).iter().map(|screen| screen.area).collect();
         let (mut unfinished, mut failure) = (Vec::new(), None);
         let count = windows.len();

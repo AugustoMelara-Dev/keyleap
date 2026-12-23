@@ -1,9 +1,10 @@
 //! Everything the window knows and what each action does to it.
 
-use std::collections::BTreeSet;
+use std::collections::{BTreeMap, BTreeSet};
 
 use keyleap_core::config::{ACTIVATIONS, Config, Shortcut, Theme};
 use keyleap_core::paint::{self, Palette};
+use keyleap_core::raster::Font;
 use keyleap_core::words::Tongue;
 
 use crate::colors::{self, Colors};
@@ -101,6 +102,8 @@ pub struct State {
     pub unsaved: bool,
     /// Stays the same while the person checks and unchecks.
     pub programs: Vec<String>,
+    /// What each file calls itself, for the ones that are open.
+    titles: BTreeMap<String, String>,
     pub program_page: usize,
     pub welcome: Option<Welcome>,
 }
@@ -117,6 +120,7 @@ impl State {
             too_few: false,
             unsaved: false,
             programs: Vec::new(),
+            titles: BTreeMap::new(),
             program_page: 0,
             welcome: first_run.then(Welcome::default),
         };
@@ -171,6 +175,16 @@ impl State {
     pub fn programs_shown(&self) -> impl Iterator<Item = (usize, &String)> {
         let start = self.program_page * PROGRAM_ROWS;
         self.programs.iter().enumerate().skip(start).take(PROGRAM_ROWS)
+    }
+
+    /// How to call a program: by its name, or by its file when it has none that
+    /// we can write, or another one is called the same.
+    pub fn title_of(&self, file: &str) -> String {
+        let title = self.titles.get(file).filter(|title| {
+            let same = self.titles.values().filter(|other| other == title).count();
+            same == 1 && !title.is_empty() && Font::Text.can_write(title)
+        });
+        title.map_or_else(|| file.to_owned(), Clone::clone)
     }
 
     pub fn trouble(&self) -> Option<Trouble> {
@@ -362,10 +376,12 @@ impl State {
     }
 
     /// The programs with a window. The ones left out go first, open or not.
-    pub fn set_programs(&mut self, open: Vec<String>) {
+    pub fn set_programs(&mut self, open: Vec<(String, String)>) {
+        self.titles.extend(open.iter().cloned());
         let left_out: BTreeSet<String> = self.config.excluded.iter().cloned().collect();
         let new = open
             .into_iter()
+            .map(|(file, _)| file)
             .filter(|name| !left_out.contains(name) && !OURS.contains(&name.as_str()));
         self.programs = left_out.iter().cloned().chain(new).collect();
         self.program_page = self.program_page.min(self.program_pages() - 1);

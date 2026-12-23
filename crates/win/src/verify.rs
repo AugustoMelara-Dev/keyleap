@@ -8,7 +8,8 @@ use windows::Win32::Foundation::*;
 use windows::Win32::UI::Accessibility::*;
 use windows::Win32::UI::WindowsAndMessaging::*;
 
-use crate::tree::{Automation, Element, Row, is_pressed_on_its_own, name_of};
+use crate::kinds::{is_pressed_on_its_own, name_of};
+use crate::tree::{Automation, Element, Row};
 use crate::windows_list::rect_of;
 
 /// Sub-pixel layouts report a pixel more or less from one reading to the next.

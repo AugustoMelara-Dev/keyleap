@@ -238,10 +238,15 @@ pub fn run(app: Box<dyn Window>) -> Result<()> {
     Ok(())
 }
 
-/// While the app listens for a shortcut no key does anything else.
+/// While the app listens for a shortcut no key does anything else. The arrows
+/// go up and down where there are rows.
 fn takes(message: &MSG) -> bool {
     let mut wanted = false;
     with(|app, _| wanted = app.wants_keys());
+    let arrow = message.message == WM_KEYDOWN && [VK_UP.0, VK_DOWN.0].contains(&(message.wParam.0 as u16));
+    if !wanted && arrow {
+        return controls::change_row(message.wParam.0 as u16 == VK_DOWN.0);
+    }
     if !wanted || !(WM_KEYFIRST..=WM_KEYLAST).contains(&message.message) {
         return false;
     }

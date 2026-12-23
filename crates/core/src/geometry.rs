@@ -93,6 +93,21 @@ impl Rect {
     }
 }
 
+/// The place in the closest row above or below the one at `from`, and there the
+/// one nearest to it. `None` when that was the last row.
+pub fn next_row(places: &[Rect], from: usize, down: bool) -> Option<usize> {
+    let start = places.get(from)?.center();
+    let rows = |place: &Rect| {
+        let away = place.center().y - start.y;
+        if down { away } else { -away }
+    };
+    let aside = |place: &Rect| (place.center().x - start.x).abs();
+    let there = places.iter().enumerate().filter(|(_, place)| rows(place) > 0);
+    there
+        .min_by_key(|(_, place)| (rows(place), aside(place)))
+        .map(|(index, _)| index)
+}
+
 #[cfg(test)]
 mod tests {
     use super::*;
@@ -115,5 +130,19 @@ mod tests {
             Rect::sized(0, 0, 5, 5).intersect(&Rect::sized(9, 9, 5, 5)).area(),
             0
         );
+    }
+
+    #[test]
+    fn up_and_down_go_to_the_nearest_of_the_next_row() {
+        // Three keys over two that are half a key to the right.
+        let row = |left: i32, top: i32, count: i32| {
+            (0..count).map(move |i| Rect::sized(left + i * 40, top, 30, 30))
+        };
+        let keys: Vec<Rect> = row(0, 0, 3).chain(row(18, 40, 2)).chain(row(18, 80, 1)).collect();
+        assert_eq!(next_row(&keys, 0, true), Some(3));
+        assert_eq!(next_row(&keys, 2, true), Some(4));
+        assert_eq!(next_row(&keys, 4, false), Some(1));
+        assert_eq!(next_row(&keys, 4, true), Some(5));
+        assert_eq!(next_row(&keys, 0, false), None);
     }
 }

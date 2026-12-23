@@ -175,6 +175,31 @@ pub fn menu_items(window: HWND) -> Vec<Rect> {
     items.map(|part| part.rect).collect()
 }
 
+/// Presses the button with that name, wherever it is. For what other programs
+/// ask in front of the one under test.
+pub fn answer(name: &'static str) -> bool {
+    let pressing = std::thread::spawn(move || -> Result<()> {
+        // SAFETY: as in `read`.
+        unsafe {
+            CoInitializeEx(None, COINIT_MULTITHREADED).ok()?;
+            let uia: IUIAutomation = CoCreateInstance(&CUIAutomation8, None, CLSCTX_INPROC_SERVER)?;
+            let name = uia.CreatePropertyCondition(UIA_NamePropertyId, &VARIANT::from(name))?;
+            let windows = uia
+                .GetRootElement()?
+                .FindAll(TreeScope_Children, &uia.CreateTrueCondition()?)?;
+            for i in 0..windows.Length()? {
+                if let Ok(button) = windows.GetElement(i)?.FindFirst(TreeScope_Descendants, &name) {
+                    let press: IUIAutomationInvokePattern =
+                        button.GetCurrentPatternAs(UIA_InvokePatternId)?;
+                    return press.Invoke();
+                }
+            }
+            Err(windows::core::Error::empty())
+        }
+    });
+    pressing.join().is_ok_and(|pressed| pressed.is_ok())
+}
+
 /// The page inside a browser: what is around it is not ours.
 /// Browsers draw their own bars as pages too, from the top of the window.
 pub fn page(parts: &[Part], window: Rect) -> Option<Rect> {

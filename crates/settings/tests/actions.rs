@@ -138,10 +138,45 @@ fn letters_come_and_go_and_three_stay() {
     assert!(s.too_few);
 }
 
+fn open(files: &[&str]) -> Vec<(String, String)> {
+    files
+        .iter()
+        .map(|file| (file.to_string(), String::new()))
+        .collect()
+}
+
+#[test]
+fn programs_go_by_the_name_people_know() {
+    let mut s = state("en-US");
+    let named = |file: &str, title: &str| (file.to_owned(), title.to_owned());
+    s.set_programs(vec![
+        named("code.exe", "Visual Studio Code"),
+        named("a.exe", "Tool"),
+        named("b.exe", "Tool"),
+        named("c.exe", "電卓"),
+        named("d.exe", ""),
+        named("e.exe", "Über Größe™"),
+    ]);
+    let titles: Vec<String> = s.programs.iter().map(|file| s.title_of(file)).collect();
+    assert_eq!(
+        titles,
+        [
+            "Visual Studio Code",
+            "a.exe",
+            "b.exe",
+            "c.exe",
+            "d.exe",
+            "Über Größe™"
+        ]
+    );
+    s.clicked(Id::Program(0), true);
+    assert_eq!(s.config.excluded, ["code.exe"]);
+}
+
 #[test]
 fn our_own_window_cannot_be_left_out() {
     let mut s = state("en-US");
-    s.set_programs(vec!["keyleap-settings.exe".into(), "code.exe".into()]);
+    s.set_programs(open(&["keyleap-settings.exe", "code.exe"]));
     assert_eq!(s.programs, ["code.exe"]);
     s.clicked(Id::Program(0), true);
     assert_eq!(s.config.excluded, ["code.exe"]);

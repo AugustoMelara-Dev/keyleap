@@ -14,10 +14,10 @@ const ROW: i32 = 38;
 
 pub fn controls(state: &State) -> Vec<Control> {
     let mut all: Vec<Control> = Vec::new();
-    for (row, (index, name)) in state.programs_shown().enumerate() {
+    for (row, (index, file)) in state.programs_shown().enumerate() {
         let place = Rect::sized(LEFT, TOP + row as i32 * ROW, RIGHT - LEFT, ROW - 8);
-        let off = state.config.excluded.contains(name);
-        all.push(Control::check(Id::Program(index), place, name, off).in_group(row));
+        let off = state.config.excluded.contains(file);
+        all.push(Control::check(Id::Program(index), place, state.title_of(file), off).in_group(row));
     }
     let pages = state.program_pages();
     if pages > 1 {
@@ -50,7 +50,7 @@ pub fn draw_control(state: &State, pen: &mut Pen<'_, '_>, control: &Control, tou
         pen.left(quiet, Rect { left, ..words }, aside);
         words.right = left - 12;
     }
-    // Names can be as long as a file name.
+    // A name can be as long as its author likes.
     let name = shorten(pen, &control.name, words.width() - 40);
     let checked = Touch {
         focus: touch.focus && !control.checked,

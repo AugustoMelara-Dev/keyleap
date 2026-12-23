@@ -40,6 +40,11 @@ impl Font {
         &table[index]
     }
 
+    /// Whether every letter has its drawing.
+    pub fn can_write(self, text: &str) -> bool {
+        text.chars().all(|c| self.glyph(c).character == c)
+    }
+
     pub fn width(self, text: &str, size: f32) -> f32 {
         let units: u32 = text.chars().map(|c| u32::from(self.glyph(c).advance)).sum();
         units as f32 * size / 1000.0

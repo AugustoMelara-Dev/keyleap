@@ -69,7 +69,9 @@ out = [
     "",
 ]
 out += table("LABEL", "assets/fonts/label-700.woff2", label)
-out += table("TEXT", "assets/fonts/text-600.woff2", text)
+# What people search for and how their programs are called: all of Latin-1.
+others = [chr(c) for c in range(0xC0, 0x100)] + list("™®©–—ª°")
+out += table("TEXT", "assets/fonts/text-600.woff2", sorted({*text, *others}))
 out += table("BODY", "assets/fonts/text-400.woff2", text)
 out += table("TITLE", "assets/fonts/text-700.woff2", text)
 open("crates/core/src/glyphs.rs", "w").write("\n".join(out) + "\n")

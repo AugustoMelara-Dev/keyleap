@@ -6,7 +6,6 @@ use std::process::Command;
 
 use keyleap_core::geometry::Rect;
 use windows::Win32::Foundation::*;
-use windows::Win32::UI::Input::KeyboardAndMouse::VK_ESCAPE;
 use windows::Win32::UI::WindowsAndMessaging::*;
 
 use crate::expected::{Expected, Said};
@@ -71,11 +70,6 @@ fn firefox(name: &str, page: &str) -> Command {
             true,
         ),
         ("browser.shell.checkDefaultBrowser", false),
-        // Its experiments ask to be pinned to the taskbar, over everything.
-        ("app.normandy.enabled", false),
-        ("app.shield.optoutstudies.enabled", false),
-        ("messaging-system.rsexperimentloader.enabled", false),
-        ("nimbus.rollouts.enabled", false),
     ];
     let lines = quiet.map(|(key, value)| format!("user_pref(\"{key}\", {value});\n"));
     std::fs::write(home.join("user.js"), lines.concat()).unwrap();
@@ -275,8 +269,9 @@ impl App {
             };
         }
         if !face(window) {
-            // Whatever Windows is asking in front of it.
-            tap(VK_ESCAPE);
+            // Firefox asks to be pinned to the taskbar, over everything.
+            crate::outside::answer("No, thanks");
+            pause(1000);
         }
         if !face(window) {
             return Err("it does not stay in front".into());

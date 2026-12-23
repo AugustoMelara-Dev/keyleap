@@ -134,13 +134,16 @@ pub fn all(language: &str) -> Vec<(&'static str, State)> {
             on(language, Programs, |s| {
                 s.config.excluded = vec!["code.exe".into(), "blender.exe".into()];
                 let open = [
-                    "explorer.exe",
-                    "msedge.exe",
-                    "code.exe",
-                    "slack.exe",
-                    "spotify.exe",
+                    ("explorer.exe", "Windows Explorer"),
+                    ("msedge.exe", "Microsoft Edge"),
+                    ("code.exe", "Visual Studio Code"),
+                    ("slack.exe", "Slack"),
+                    ("spotify.exe", "Spotify"),
                 ];
-                s.set_programs(open.map(str::to_owned).to_vec());
+                s.set_programs(
+                    open.map(|(file, title)| (file.to_owned(), title.to_owned()))
+                        .to_vec(),
+                );
             }),
         ),
         ("programs-empty", on(language, Programs, |_| {})),
@@ -148,7 +151,12 @@ pub fn all(language: &str) -> Vec<(&'static str, State)> {
             "programs-many",
             on(language, Programs, |s| {
                 s.config.excluded = vec![format!("{}.exe", "wide name ".repeat(20))];
-                s.set_programs(programs(24));
+                s.set_programs(
+                    programs(24)
+                        .into_iter()
+                        .map(|file| (file, String::new()))
+                        .collect(),
+                );
             }),
         ),
         ("windows", on(language, Windows, |_| {})),

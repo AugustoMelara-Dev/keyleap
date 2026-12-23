@@ -89,12 +89,13 @@ fn everywhere(eyes: &Eyes, fixture: &Fixture, out: &Path) -> Result<String, Stri
 }
 
 /// One that does not answer, among the others, holds back nobody.
-fn hung_neighbour(eyes: &Eyes, fixture: &Fixture) -> Result<String, String> {
+/// `ahead`: the one that hangs is the one in use.
+fn hung_neighbour(eyes: &Eyes, fixture: &Fixture, ahead: bool) -> Result<String, String> {
     const HUNG_MS: usize = 7000;
     let other = Fixture::open_next_to(&[fixture.window]);
     fixture.move_to(0, 0);
     other.move_to(950, 480);
-    face(fixture.window);
+    face(if ahead { other.window } else { fixture.window });
     pause(300);
     let area = fixture.button_rect(12);
     let started = std::time::Instant::now();
@@ -150,7 +151,8 @@ pub fn run(report: &mut Report, eyes: &Eyes, fixture: &Fixture, out: &Path) {
     report.check("several clicks in a row", continuous(eyes, fixture));
     report.check("only move the pointer", move_only(eyes, fixture));
     report.check("two windows", everywhere(eyes, fixture, out));
-    report.check("a neighbour that hangs", hung_neighbour(eyes, fixture));
+    report.check("a neighbour that hangs", hung_neighbour(eyes, fixture, false));
+    report.check("the app in use hangs", hung_neighbour(eyes, fixture, true));
     report.check("scroll", scroll(eyes));
     face(fixture.window);
     for percent in [125, 150] {

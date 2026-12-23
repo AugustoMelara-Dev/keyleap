@@ -62,7 +62,10 @@ impl App {
                 Effect::LendShortcuts => {
                     borrow_shortcuts();
                 }
-                Effect::LookForPrograms => self.state.set_programs(keyleap_win::programs_with_windows()),
+                Effect::LookForPrograms => {
+                    let open = keyleap_win::programs_with_windows().into_iter();
+                    self.state.set_programs(open.map(|p| (p.file, p.title)).collect());
+                }
                 Effect::StartWithWindows(on) => {
                     if let Some(path) = resident_path() {
                         keyleap_win::set_starts_with_windows(on, &path);

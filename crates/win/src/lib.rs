@@ -5,6 +5,7 @@ mod desktop;
 mod hand;
 mod host;
 mod keyboard;
+mod kinds;
 mod mouse;
 mod overlay;
 mod programs;

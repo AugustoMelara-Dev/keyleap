@@ -2,6 +2,7 @@
 
 use std::cell::{Cell, RefCell};
 
+use keyleap_core::geometry::{Rect, next_row};
 use windows::Win32::Foundation::*;
 use windows::Win32::Graphics::Gdi::*;
 use windows::Win32::System::LibraryLoader::GetModuleHandleW;
@@ -24,6 +25,26 @@ thread_local! {
 
 pub(super) fn find(id: u16) -> Option<HWND> {
     SHOWN.with_borrow(|shown| shown.iter().find(|(c, _)| c.id == id).map(|&(_, w)| w))
+}
+
+/// Up and down among boxes laid out in rows. Windows only knows next and
+/// previous. False when there is nothing there.
+pub(super) fn change_row(down: bool) -> bool {
+    // SAFETY: no arguments.
+    let focus = unsafe { GetFocus() };
+    let target = SHOWN.with_borrow(|shown| {
+        let from = shown.iter().position(|&(_, window)| window == focus)?;
+        let first = shown[..=from].iter().rposition(|(c, _)| c.first)?;
+        let rest = shown[first + 1..].iter().position(|(c, _)| c.first);
+        let group = &shown[first..rest.map_or(shown.len(), |end| first + 1 + end)];
+        if group.iter().any(|(c, _)| c.role != Role::Check) {
+            return None;
+        }
+        let places: Vec<Rect> = group.iter().map(|(c, _)| c.place).collect();
+        next_row(&places, from - first, down).map(|index| group[index].1)
+    });
+    // SAFETY: a window of this thread.
+    target.is_some_and(|window| unsafe { SetFocus(Some(window)) }.is_ok())
 }
 
 /// Whether the last click came from a mouse or a key of this computer.

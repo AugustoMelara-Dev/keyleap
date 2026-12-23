@@ -6,6 +6,7 @@ use std::path::Path;
 use keyleap_core::name::APP_NAME;
 use keyleap_core::session::Scope;
 use windows::Win32::Foundation::*;
+use windows::Win32::Storage::FileSystem::*;
 use windows::Win32::System::Registry::*;
 use windows::Win32::System::Threading::*;
 use windows::Win32::UI::WindowsAndMessaging::GetForegroundWindow;
@@ -13,7 +14,16 @@ use windows::core::{HSTRING, PCWSTR, PWSTR, w};
 
 use crate::windows_list::{process_of, visible};
 
-fn program_of(window: HWND) -> Option<String> {
+/// A program with a window open.
+#[derive(Debug, Clone, PartialEq, Eq)]
+pub struct Program {
+    /// File name in lower case, like `code.exe`: what the settings keep.
+    pub file: String,
+    /// What its author calls it, if the file says so.
+    pub title: String,
+}
+
+fn path_of(window: HWND) -> Option<String> {
     let mut path = [0u16; 1024];
     let mut length = path.len() as u32;
     // SAFETY: the buffer and its length outlive the call; the handle is closed.
@@ -24,25 +34,64 @@ fn program_of(window: HWND) -> Option<String> {
         let _ = CloseHandle(process);
         read.ok()?;
     }
-    let path = String::from_utf16_lossy(&path[..length as usize]);
+    Some(String::from_utf16_lossy(&path[..length as usize]))
+}
+
+fn file_of(path: &str) -> Option<String> {
     Some(path.rsplit('\\').next()?.to_lowercase())
+}
+
+/// The description in the version block of a file, in its first language.
+fn title_of(path: &str) -> Option<String> {
+    let path = HSTRING::from(path);
+    // SAFETY: the block has the size Windows asked for and outlives the
+    // pointers into it, whose lengths come from the same calls.
+    unsafe {
+        let size = GetFileVersionInfoSizeW(&path, None);
+        let mut block = vec![0u8; size as usize];
+        GetFileVersionInfoW(&path, None, size, block.as_mut_ptr().cast()).ok()?;
+        let query = |what: &str| {
+            let (mut at, mut length) = (std::ptr::null_mut(), 0);
+            VerQueryValueW(block.as_ptr().cast(), &HSTRING::from(what), &mut at, &mut length)
+                .as_bool()
+                .then_some((at, length as usize))
+                .filter(|&(at, length)| !at.is_null() && length > 0)
+        };
+        let (language, bytes) = query(r"\VarFileInfo\Translation")?;
+        if bytes < 4 {
+            return None;
+        }
+        let [language, page] = language.cast::<[u16; 2]>().read_unaligned();
+        let (text, length) = query(&format!(
+            r"\StringFileInfo\{language:04x}{page:04x}\FileDescription"
+        ))?;
+        let text = std::slice::from_raw_parts(text.cast::<u16>(), length);
+        let text = String::from_utf16_lossy(text);
+        let text = text.trim_end_matches('\0').trim();
+        (!text.is_empty()).then(|| text.to_owned())
+    }
 }
 
 /// File name in lower case, like `code.exe`: what the settings keep.
 pub fn program_in_front() -> Option<String> {
     // SAFETY: no arguments.
-    program_of(unsafe { GetForegroundWindow() })
+    file_of(&path_of(unsafe { GetForegroundWindow() })?)
 }
 
 /// The programs with a window on screen, front to back, without repeats.
-pub fn programs_with_windows() -> Vec<String> {
-    let mut names: Vec<String> = Vec::new();
+pub fn programs_with_windows() -> Vec<Program> {
+    let mut programs: Vec<Program> = Vec::new();
     for found in visible(Scope::Everything, &[]) {
-        if let Some(name) = program_of(found.window).filter(|name| !names.contains(name)) {
-            names.push(name);
+        let path = path_of(found.window);
+        let Some((path, file)) = path.and_then(|p| file_of(&p).map(|file| (p, file))) else {
+            continue;
+        };
+        if programs.iter().all(|known| known.file != file) {
+            let title = title_of(&path).unwrap_or_default();
+            programs.push(Program { file, title });
         }
     }
-    names
+    programs
 }
 
 /// Starts one of our own programs, from the folder this one is in.

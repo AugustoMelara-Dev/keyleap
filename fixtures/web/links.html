@@ -1,0 +1,16 @@
+<!doctype html>
+<!-- 300 links in view at once, and more below to scroll to. -->
+<html lang="en">
+<meta charset="utf-8">
+<title>300 links</title>
+<style>
+  body { margin: 8px; font: 13px/20px "Segoe UI", sans-serif; }
+  nav { display: grid; grid-template-columns: repeat(12, 1fr); }
+  footer { padding-top: 1200px; }
+</style>
+<nav></nav>
+<footer>The end</footer>
+<script>
+  document.querySelector("nav").innerHTML =
+    Array.from({ length: 300 }, (_, i) => `<div><a href="#${i + 1}">Link ${i + 1}</a></div>`).join("");
+</script>

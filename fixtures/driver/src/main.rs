@@ -2,6 +2,7 @@
 //! apps below say what they received. Runs the same resident that ships.
 //!
 //! - `driver <folder> [clicks]`: what must always hold, on a window of ours.
+//! - `driver film <folder> [scene]`: a video of each function.
 //! - `driver matrix <folder> <app>`: how well it works in one app, in numbers.
 
 #[cfg(windows)]
@@ -10,6 +11,8 @@ mod apps;
 mod checks;
 #[cfg(any(windows, test))]
 mod expected;
+#[cfg(windows)]
+mod film;
 #[cfg(windows)]
 mod hands;
 #[cfg(windows)]
@@ -29,6 +32,7 @@ fn main() {
     #[cfg(windows)]
     spy::start(match std::env::args().nth(1).as_deref() {
         Some("matrix") => matrix::run,
+        Some("film") => film::run,
         _ => checks::run,
     });
 }

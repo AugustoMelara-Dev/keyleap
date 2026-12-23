@@ -256,19 +256,31 @@ pub fn front() -> HWND {
     unsafe { GetForegroundWindow() }
 }
 
-/// A plain window on top of everything that does not take the focus.
-pub fn cover(area: Rect) -> KillOnDrop {
+/// A plain window on top of everything that does not take the focus. It waits
+/// off the screen: opening it is what would.
+pub struct Cover {
+    window: HWND,
+    _process: KillOnDrop,
+}
+
+impl Cover {
+    pub fn put_on(&self, area: Rect) {
+        let (width, height) = (area.width(), area.height());
+        let quietly = SWP_NOACTIVATE | SWP_NOZORDER;
+        // SAFETY: plain values.
+        let _ = unsafe { SetWindowPos(self.window, None, area.left, area.top, width, height, quietly) };
+    }
+}
+
+pub fn cover() -> Cover {
     let script = format!(
         "Add-Type -AssemblyName System.Windows.Forms; \
          Add-Type 'public class Cover : System.Windows.Forms.Form {{ protected override bool ShowWithoutActivation {{ get {{ return true; }} }} }}' -ReferencedAssemblies System.Windows.Forms; \
          $f = New-Object Cover; $f.Text = 'cover'; $f.TopMost = $true; $f.FormBorderStyle = 'None'; $f.StartPosition = 'Manual'; \
          $f.SetBounds({}, {}, {}, {}); [Windows.Forms.Application]::Run($f)",
-        area.left,
-        area.top,
-        area.width(),
-        area.height()
+        -4000, -4000, 100, 100
     );
-    let child =
+    let process =
         spawn(Command::new("powershell").args(["-NoProfile", "-WindowStyle", "Hidden", "-Command", &script]));
     let find = || {
         // SAFETY: strings that outlive the call.
@@ -276,9 +288,12 @@ pub fn cover(area: Rect) -> KillOnDrop {
         // SAFETY: a handle only.
         unsafe { IsWindowVisible(window) }.as_bool().then_some(window)
     };
-    wait(20_000, find).expect("nothing covers the window");
+    let window = wait(20_000, find).expect("the cover never opened");
     pause(200);
-    child
+    Cover {
+        window,
+        _process: process,
+    }
 }
 
 /// Private memory of this process, in KB.

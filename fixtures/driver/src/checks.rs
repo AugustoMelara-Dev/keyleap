@@ -322,17 +322,19 @@ pub fn run(eyes: Eyes) -> bool {
             pause(50);
         }),
     );
-    let mut covering = None;
+    let covering = cover();
+    face(fixture.window);
     let area = fixture.button_rect(23);
     report.check(
         "element covered",
         no_click(&eyes, &fixture, 23, || {
-            covering = Some(cover(Rect::new(
+            covering.put_on(Rect::new(
                 area.left - 9,
                 area.top - 9,
                 area.right + 9,
                 area.bottom + 9,
-            )));
+            ));
+            pause(50);
         }),
     );
     drop(covering);

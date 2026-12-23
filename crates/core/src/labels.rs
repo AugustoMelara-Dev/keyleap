@@ -18,13 +18,15 @@ pub enum AlphabetError {
 ///
 /// Elements can arrive in several batches: a browser answers with its toolbar
 /// first and the page later. Renaming what is already on screen could turn the
-/// key being pressed into another element's label, so each batch that is not
-/// the last one leaves one branch of the tree unused and the next batch grows
-/// from there.
+/// key being pressed into another element's label. So a first batch that is not
+/// the last one gets two letters from the start, and the next ones get what it
+/// left. One is always kept, to grow from it when they are over.
 #[derive(Debug, Clone)]
 pub struct Labeler {
     alphabet: Vec<char>,
-    branch: Option<String>,
+    /// Texts that no label uses or starts with, easiest first. `None` before
+    /// the first batch.
+    free: Option<Vec<String>>,
 }
 
 impl Labeler {
@@ -43,35 +45,47 @@ impl Labeler {
         }
         Ok(Labeler {
             alphabet: letters,
-            branch: Some(String::new()),
+            free: None,
         })
     }
 
     /// Returns `count` new labels, easiest first. After a call with `last` set
     /// there is no room left and further calls return nothing.
     pub fn take(&mut self, count: usize, last: bool) -> Vec<String> {
-        let Some(branch) = self.branch.take() else {
-            return Vec::new();
+        let letters = || self.alphabet.iter().map(char::to_string).collect();
+        let mut free: Vec<String> = match self.free.take() {
+            Some(free) => free,
+            None if last => letters(),
+            None => self.expand(&letters()),
         };
-        let usable = if last {
-            self.alphabet.len()
-        } else {
-            let hardest = self.alphabet[self.alphabet.len() - 1];
-            self.branch = Some(format!("{branch}{hardest}"));
-            self.alphabet.len() - 1
-        };
-        self.grow(&branch, usable, count)
+        let mut kept = None;
+        if !last {
+            if free.len() == 1 {
+                free = self.expand(&free);
+            }
+            kept = free.pop();
+        }
+        let mut labels = self.grow(free, count);
+        let mut rest = labels.split_off(count.min(labels.len()));
+        rest.extend(kept);
+        self.free = Some(if last { Vec::new() } else { rest });
+        labels
     }
 
-    /// Walks a tree breadth first. Expanding a leaf trades one short label for
-    /// several longer ones, so it starts with the hardest letter and keeps the
-    /// easy single letters for as long as possible.
-    fn grow(&self, branch: &str, usable: usize, count: usize) -> Vec<String> {
+    /// Spreads the first letters: "sa, da, fa" before "ss, sa, sd".
+    fn expand(&self, parents: &[String]) -> Vec<String> {
+        let under = |letter: &char| {
+            let letter = *letter;
+            parents.iter().map(move |parent| format!("{parent}{letter}"))
+        };
+        self.alphabet.iter().flat_map(under).collect()
+    }
+
+    /// Walks a tree breadth first until it has at least `count` leaves.
+    /// Expanding one trades a short label for several longer ones, so it
+    /// starts with the hardest and keeps the easy ones for as long as possible.
+    fn grow(&self, mut level: Vec<String>, count: usize) -> Vec<String> {
         let mut done: Vec<String> = Vec::new();
-        let mut level: Vec<String> = self.alphabet[..usable]
-            .iter()
-            .map(|letter| format!("{branch}{letter}"))
-            .collect();
         loop {
             let missing = count.saturating_sub(done.len() + level.len());
             let gain = self.alphabet.len() - 1;
@@ -79,15 +93,10 @@ impl Labeler {
             let parents = level.split_off(level.len() - expand);
             done.append(&mut level);
             if parents.is_empty() {
-                break;
+                return done;
             }
-            // Spread the first letters: "sa, da, fa" before "ss, sa, sd".
-            for letter in &self.alphabet {
-                level.extend(parents.iter().map(|parent| format!("{parent}{letter}")));
-            }
+            level = self.expand(&parents);
         }
-        done.truncate(count);
-        done
     }
 }
 
@@ -126,6 +135,14 @@ mod tests {
         assert_eq!(Labeler::new("ab").err(), Some(AlphabetError::TooShort));
         assert_eq!(Labeler::new("abca").err(), Some(AlphabetError::Repeated('a')));
         assert_eq!(Labeler::new("ab1").err(), Some(AlphabetError::NotALetter('1')));
+    }
+
+    #[test]
+    fn what_arrives_late_gets_two_letters_too() {
+        let mut labeler = Labeler::new(DEFAULT_ALPHABET).unwrap();
+        for (count, last) in [(20, false), (65, false), (13, false), (60, true)] {
+            assert!(labeler.take(count, last).iter().all(|label| label.len() == 2));
+        }
     }
 
     #[test]

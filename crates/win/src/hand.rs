@@ -7,7 +7,7 @@ use std::sync::atomic::Ordering;
 use std::sync::mpsc::Receiver;
 use std::time::{Duration, Instant};
 
-use keyleap_core::geometry::Point;
+use keyleap_core::geometry::{Point, Rect};
 use keyleap_core::session::{Amount, Click, Direction, Event, Refusal, Turn};
 use keyleap_core::target::TargetId;
 use windows::Win32::Foundation::HWND;
@@ -21,7 +21,7 @@ use crate::verify::{safe_point, unchanged, wheel_point, window_at};
 use crate::windows_list::{is_above_us, on_screen};
 
 /// How long after a click a menu may take to show up.
-const MENU_LIMIT: Duration = Duration::from_millis(600);
+const MENU_LIMIT: Duration = Duration::from_millis(900);
 const MENU_PAUSE: Duration = Duration::from_millis(25);
 
 pub(crate) enum Job {
@@ -121,31 +121,28 @@ impl Hand<'_> {
     }
 
     /// Looks for windows that were not there before the click and have a menu
-    /// in them, and leaves them for the reader.
+    /// in them, waits until it has unfolded and leaves them for the reader.
     fn menu_opens(&self, before: &[HWND]) -> bool {
         let started = Instant::now();
-        let mut seen = before.to_vec();
+        let mut previous = Vec::new();
         while started.elapsed() < MENU_LIMIT {
             std::thread::sleep(MENU_PAUSE);
             // The person is already doing something else.
             if self.shared.wanted.load(Ordering::SeqCst) != 0 {
                 return false;
             }
-            let now = on_screen();
-            let new: Vec<HWND> = now.iter().copied().filter(|w| !seen.contains(w)).collect();
-            let menus: Vec<HWND> = new
-                .into_iter()
-                .filter(|&w| self.automation.has_menu(w).unwrap_or(false))
+            let new = on_screen().into_iter().filter(|w| !before.contains(w));
+            let mut menus: Vec<(HWND, Vec<Rect>)> = new
+                .map(|w| (w, self.automation.menu_items(w).unwrap_or_default()))
                 .collect();
-            if !menus.is_empty()
-                && let Ok(mut opened) = self.shared.opened.lock()
-            {
-                *opened = menus.into_iter().map(|w| w.0 as isize).collect();
-                return true;
+            menus.retain(|(_, items)| !items.is_empty());
+            if menus.is_empty() || menus != previous {
+                previous = menus;
+                continue;
             }
-            // One without a menu gets a second look: it may still be filling.
-            if started.elapsed() > MENU_LIMIT / 2 {
-                seen = now;
+            if let Ok(mut opened) = self.shared.opened.lock() {
+                *opened = menus.into_iter().map(|(w, _)| w.0 as isize).collect();
+                return true;
             }
         }
         false

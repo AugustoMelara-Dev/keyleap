@@ -154,6 +154,13 @@ impl Session {
                 // A click often changes the window: that is its job.
                 State::Clicking { .. } | State::Idle => Vec::new(),
             },
+            Event::WindowMoved => match self.state {
+                // The keys were for the labels: say why they are gone.
+                State::Labels(ref labels) if !labels.keep_going => {
+                    self.close(Some(Notice::Refused(Refusal::Moved)))
+                }
+                _ => self.handle(now, Event::ScreenChanged),
+            },
             Event::CaptureLost(why) if self.is_showing() => self.close(Some(why)),
             Event::CaptureLost(_) => Vec::new(),
             Event::Tick => self.tick(now),

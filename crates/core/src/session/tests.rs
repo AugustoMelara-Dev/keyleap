@@ -228,6 +228,14 @@ fn keep_going_follows_a_click_that_opened_another_window() {
 }
 
 #[test]
+fn labels_that_go_because_the_window_moved_say_so() {
+    let mut s = open(3);
+    let effects = s.handle(90, Event::WindowMoved);
+    assert!(s.is_idle());
+    assert!(effects.contains(&Effect::Tell(Notice::Refused(Refusal::Moved))));
+}
+
+#[test]
 fn labels_grow_with_the_scale_of_their_screen() {
     let settings = session().settings;
     assert_eq!(settings.label_size(2, 100), (28, 20));
@@ -518,6 +526,7 @@ fn event_from(kind: u8, a: u32, b: u32, s: &Session, world: &World) -> Event {
             turn,
             why: Refusal::Moved,
         },
+        14 if b.is_multiple_of(2) => Event::WindowMoved,
         14 => Event::ScreenChanged,
         15 => Event::CaptureLost(Notice::KeyboardUnavailable),
         16 | 17 => Event::Tick,

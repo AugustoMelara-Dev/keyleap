@@ -43,7 +43,7 @@ foreach ($processor in $Arch) {
     New-Item -ItemType Directory "$folder\licenses" | Out-Null
     foreach ($program in $programs) { Copy-Item "target\$target\release\$program.exe" $folder }
     Copy-Item LICENSE "$folder\licenses\$name.txt"
-    Copy-Item assets\fonts\OFL-*.txt "$folder\licenses"
+    Copy-Item assets\fonts\OFL-*.txt, assets\licenses\*.txt "$folder\licenses"
     Compress-Archive "$folder\*" "$out\$name-$version-portable-$processor.zip"
     $folders += "/D$processor=$folder"
 }

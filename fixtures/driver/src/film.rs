@@ -131,7 +131,7 @@ fn right_click(set: &Set) -> Result<String, String> {
     down(VK_LSHIFT);
     slowly(last);
     up(VK_LSHIFT);
-    idle(set.eyes)?;
+    pause(300);
     let seen = set.read().map_err(|_| "no labels on the menu")?;
     set.photo("menu");
     tap(VK_ESCAPE);
@@ -169,7 +169,7 @@ fn tray(set: &Set) -> Result<String, String> {
     down(VK_LSHIFT);
     slowly(last);
     up(VK_LSHIFT);
-    idle(set.eyes)?;
+    pause(300);
     let seen = set.read().map_err(|_| "no labels on the menu")?;
     set.photo("tray-menu");
     slowly(&set.named(&seen, screen, "Pause")?);

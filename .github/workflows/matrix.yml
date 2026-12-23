@@ -2,13 +2,14 @@ name: matrix
 
 # In which apps it works, how fast, and whether every click lands: one runner
 # per app, and a table with all of them at the end. Slower than `windows`, so
-# it runs only when the test apps or the driver change.
+# it runs only when the test apps or what reads and clicks change.
 on:
   push:
     branches: ["claude/**"]
     paths:
       - ".github/workflows/matrix.yml"
       - "fixtures/**"
+      - "crates/win/**"
 
 permissions:
   contents: read

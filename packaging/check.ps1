@@ -96,7 +96,8 @@ Save-Picture $screen "$Evidence\after-install.png"
 Test-That 'the program' (Test-Path $resident)
 if (-not (Test-Path "$app\$lower-settings.exe")) { "note  there is no $lower-settings.exe in this build" }
 Test-That 'the Start menu entry' (Test-Path $link)
-Test-That 'the licences' (Test-Path "$app\licenses\$name.txt")
+$licences = @(Get-ChildItem "$app\licenses\*.txt").Name
+Test-That 'the licences' (-not (Compare-Object $licences @("$name.txt", 'OFL-next.txt', 'OFL-mono.txt', 'rust.txt', 'windows-rs.txt'))) ($licences -join ', ')
 $details = (Get-Item $resident).VersionInfo
 Test-That 'its details' ($details.ProductName -eq $name -and $details.ProductVersion) "$($details.FileDescription) $($details.ProductVersion)"
 

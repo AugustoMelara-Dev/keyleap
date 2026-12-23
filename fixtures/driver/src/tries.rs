@@ -208,7 +208,10 @@ pub fn label_a_menu(asking: Asking, app: &Opened, shot: &Path) -> Result<String,
     down(VK_LSHIFT);
     type_letters(label);
     up(VK_LSHIFT);
-    idle(asking.eyes)?;
+    // Those of the menu may come before we look.
+    let before = seen.labels.len();
+    let done = |seen: &Seen| seen.idle || (!seen.labels.is_empty() && seen.labels.len() != before);
+    asking.eyes.wait(3000, done).ok_or("the labels never went away")?;
     let refused = message();
     let labelled = asking.eyes.wait(2500, |seen| !seen.labels.is_empty());
     pause(500);

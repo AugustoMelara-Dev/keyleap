@@ -231,7 +231,7 @@ unsafe extern "system" fn on_move(
     // Everything inside the window reports here too; only the frame matters.
     if object == OBJID_WINDOW.0 && window.0 as isize == watched && frame != frame_of(window) {
         WATCHED.set((watched, frame_of(window)));
-        tell_host(|host| host.event(Event::ScreenChanged));
+        tell_host(|host| host.event(Event::WindowMoved));
     }
 }
 

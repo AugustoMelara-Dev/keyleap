@@ -95,8 +95,10 @@ pub enum Event {
         why: Refusal,
     },
     Key(Key),
-    /// The window in front changed, moved or closed, or the displays did.
+    /// The window in front changed or closed, or the displays did.
     ScreenChanged,
+    /// The window in front moved, and its labels are not on it any more.
+    WindowMoved,
     Clicked {
         turn: Turn,
     },

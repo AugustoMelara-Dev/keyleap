@@ -111,11 +111,19 @@ impl Automation {
         }
     }
 
-    pub fn has_menu(&self, window: HWND) -> Result<bool> {
+    /// Where the entries of a menu are now. They move while it unfolds.
+    pub fn menu_items(&self, window: HWND) -> Result<Vec<Rect>> {
         // SAFETY: interfaces used on a thread of their apartment.
         unsafe {
             let root = self.uia.ElementFromHandle(window)?;
-            Ok(root.FindFirst(TreeScope_Subtree, &self.menu_item).is_ok())
+            let items = root.FindAllBuildCache(TreeScope_Subtree, &self.menu_item, &self.single)?;
+            let seen = (0..items.Length()?).filter_map(|i| {
+                let item = items.GetElement(i).ok()?;
+                let hidden = item.CachedIsOffscreen().is_ok_and(|hidden| hidden.as_bool());
+                let place = item.CachedBoundingRectangle().ok()?;
+                (!hidden).then(|| rect_of(place))
+            });
+            Ok(seen.collect())
         }
     }
 

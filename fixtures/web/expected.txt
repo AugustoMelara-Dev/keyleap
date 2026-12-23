@@ -20,6 +20,8 @@ Frame button
 Shadow button
 Half covered
 Open dialog
+Product
+Remove
 Row 1
 Row 2
 # after File

@@ -84,7 +84,9 @@ fn firefox(name: &str, page: &str) -> Command {
 /// Enough lines to scroll, in Notepad and in VS Code.
 fn long_text() -> PathBuf {
     let path = home("text").join("lines.txt");
-    let lines: String = (1..=400).map(|i| format!("This is line {i}\r\n")).collect();
+    // Each one different, so that a photo tells whether it moved.
+    let line = |i: usize| format!("{i} {}\r\n", "words and ".repeat(i * 7 % 23 + 1));
+    let lines: String = (1..=400).map(line).collect();
     std::fs::write(&path, lines).unwrap();
     path
 }

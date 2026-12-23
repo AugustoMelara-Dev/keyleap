@@ -166,17 +166,17 @@ unsafe fn part(element: &IUIAutomationElement) -> Result<Part> {
     }
 }
 
-/// How many entries the open menus have.
-pub fn menu_items(window: HWND) -> usize {
-    let parts = read(window).unwrap_or_default();
-    parts
-        .iter()
-        .filter(|part| part.kind == UIA_MenuItemControlTypeId)
-        .count()
+/// Where the entries of the open menus are.
+pub fn menu_items(window: HWND) -> Vec<Rect> {
+    let parts = read(window).unwrap_or_default().into_iter();
+    let items = parts.filter(|part| part.kind == UIA_MenuItemControlTypeId);
+    items.map(|part| part.rect).collect()
 }
 
 /// The page inside a browser: what is around it is not ours.
-pub fn page(parts: &[Part]) -> Option<Rect> {
+/// Browsers draw their own bars as pages too, from the top of the window.
+pub fn page(parts: &[Part], window: Rect) -> Option<Rect> {
     let documents = parts.iter().filter(|part| part.kind == UIA_DocumentControlTypeId);
-    documents.map(|part| part.rect).max_by_key(Rect::area)
+    let below_the_bars = documents.filter(|part| part.rect.top > window.top + 40);
+    below_the_bars.map(|part| part.rect).max_by_key(Rect::area)
 }

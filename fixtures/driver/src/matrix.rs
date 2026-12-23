@@ -239,9 +239,9 @@ impl Case<'_> {
 
     fn click(&self, report: &mut Report, row: &mut Row, places: &[Rect]) {
         let Some(expected) = &self.expected else {
-            let (good, tried) = tries::reach(self.asking, self.opened, places);
+            let (good, tried, missed) = tries::reach(self.asking, self.opened, places);
             row.clicks = format!("{good} of {tried} (pointer only)");
-            let detail = format!("the pointer reached {good} of {tried} elements");
+            let detail = format!("the pointer reached {good} of {tried} elements; not {missed:?}");
             let enough = tried > 0 && good as f64 >= tried as f64 * ENOUGH;
             report.check(
                 "labels lead to their element",

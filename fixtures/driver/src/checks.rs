@@ -124,8 +124,12 @@ fn no_click(eyes: &Eyes, fixture: &Fixture, button: i32, disturb: impl FnOnce())
     type_letters(&label);
     idle(eyes)?;
     pause(150);
+    let why = message();
+    if why.is_empty() {
+        return Err("nothing was clicked, and it did not say why".into());
+    }
     if fixture.said() == before {
-        Ok("nothing was clicked".into())
+        Ok(format!("nothing was clicked, and it says {why:?}"))
     } else {
         Err(format!("it clicked: {:?}", fixture.said()))
     }
@@ -304,6 +308,13 @@ pub fn run(eyes: Eyes) -> bool {
     );
     drop(fixture);
     fixture = Fixture::open();
+    report.check(
+        "same place, another thing",
+        no_click(&eyes, &fixture, 24, || {
+            fixture.post(4, 24);
+            pause(50);
+        }),
+    );
     report.check(
         "element gone",
         no_click(&eyes, &fixture, 22, || {

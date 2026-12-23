@@ -109,6 +109,10 @@ impl Host for Spy {
     fn message_over(&mut self) {
         self.resident.message_over();
     }
+    fn desktop_switched(&mut self) {
+        self.resident.desktop_switched();
+        self.look();
+    }
     fn reload(&mut self) {
         self.resident.reload();
         self.look();

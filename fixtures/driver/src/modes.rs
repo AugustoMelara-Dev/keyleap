@@ -88,6 +88,33 @@ fn everywhere(eyes: &Eyes, fixture: &Fixture, out: &Path) -> Result<String, Stri
     ))
 }
 
+/// One that does not answer, among the others, holds back nobody.
+fn hung_neighbour(eyes: &Eyes, fixture: &Fixture) -> Result<String, String> {
+    const HUNG_MS: usize = 7000;
+    let other = Fixture::open_next_to(&[fixture.window]);
+    fixture.move_to(0, 0);
+    other.move_to(950, 480);
+    face(fixture.window);
+    pause(300);
+    let area = fixture.button_rect(12);
+    let started = std::time::Instant::now();
+    other.post(1, HUNG_MS);
+    pause(100);
+    chord(&[VK_LMENU, VK_LSHIFT, DOT]);
+    let seen = eyes
+        .wait(5000, has(area))
+        .ok_or("no labels on the one that answers")?;
+    type_letters(&label_of(&seen, area)?);
+    wait(3000, || fixture.said().ends_with("left 12").then_some(()))
+        .ok_or_else(|| format!("the click did not land: {:?}", message()))?;
+    let landed = started.elapsed().as_millis();
+    if landed > HUNG_MS as u128 {
+        return Err("the click waited for the other window".into());
+    }
+    idle(eyes)?;
+    Ok(format!("clicked {landed} ms after the other one hung"))
+}
+
 /// The page of the web fixture in Edge: two panels, only one may move.
 fn scroll(eyes: &Eyes) -> Result<String, String> {
     let mut app = apps::find("edge").ok_or("no such app")?;
@@ -123,6 +150,7 @@ pub fn run(report: &mut Report, eyes: &Eyes, fixture: &Fixture, out: &Path) {
     report.check("several clicks in a row", continuous(eyes, fixture));
     report.check("only move the pointer", move_only(eyes, fixture));
     report.check("two windows", everywhere(eyes, fixture, out));
+    report.check("a neighbour that hangs", hung_neighbour(eyes, fixture));
     report.check("scroll", scroll(eyes));
     face(fixture.window);
     for percent in [125, 150] {

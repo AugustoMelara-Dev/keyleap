@@ -4,14 +4,12 @@
 use std::path::Path;
 
 use keyleap_core::geometry::Rect;
-use windows::Win32::Foundation::{HWND, LPARAM, WPARAM};
+use windows::Win32::Foundation::HWND;
 use windows::Win32::UI::Input::KeyboardAndMouse::*;
-use windows::Win32::UI::WindowsAndMessaging::{FindWindowW, PostMessageW, WM_HOTKEY};
-use windows::core::{PCWSTR, w};
 
 use crate::apps::{App, Opened};
 use crate::checks::{DOT, idle};
-use crate::expected::{After, compare};
+use crate::expected::{After, compare, is_served};
 use crate::hands::*;
 use crate::outside;
 use crate::spy::{Eyes, Seen};
@@ -53,6 +51,16 @@ impl Asking<'_> {
             tap(VK_ESCAPE);
         }
         idle(self.eyes)
+    }
+
+    /// The same, for a click that may have opened a menu: ours show up on it
+    /// a moment later and take the first Esc.
+    pub fn close_all(&self) -> Result<(), String> {
+        for _ in 0..3 {
+            tap(VK_ESCAPE);
+            pause(200);
+        }
+        self.close()
     }
 }
 
@@ -114,7 +122,7 @@ impl Landings {
     fn count(&mut self, name: &str, landing: Landing) {
         match landing {
             Landing::Right => self.right += 1,
-            Landing::Nowhere => self.nowhere.push(name.to_owned()),
+            Landing::Nowhere => self.nowhere.push(format!("{name} ({:?})", message())),
             Landing::Wrong(other) => self.wrong.push(format!("{name} reached {other:?}")),
         }
     }
@@ -131,43 +139,28 @@ pub fn use_each(asking: Asking, app: &Opened, names: &[String]) -> Result<Landin
         let seen = asking.eyes.wait(1500, named).unwrap_or(seen);
         match label_named(&seen, name, asking.area) {
             Some(label) => landings.count(name, land(app, name, &label)),
-            None => landings.nowhere.push(name.clone()),
+            None => landings.nowhere.push(format!("{name} (no label)")),
         }
-        asking.close()?;
-        // Closes a menu, a list or a calendar that the click opened.
-        tap(VK_ESCAPE);
-        pause(150);
+        asking.close_all()?;
     }
     Ok(landings)
 }
 
-/// Asks for labels without pressing a key, to tell a menu that closes because
-/// of the keys of the shortcut from one that closes because of the labels.
-fn ask_silently() {
-    // SAFETY: static strings and plain values, to a window of this process.
-    let _ = unsafe {
-        let host = FindWindowW(w!("KeyleapHost"), PCWSTR::null());
-        host.and_then(|host| PostMessageW(Some(host), WM_HOTKEY, WPARAM(0), LPARAM(0)))
-    };
-}
-
 /// Opens something of ours and labels what it shows, without closing it.
 pub fn label_what_opens(asking: Asking, app: &Opened, after: &After, shot: &Path) -> Result<String, String> {
-    let open = |silently: bool| -> Result<Seen, String> {
+    let open = || -> Result<Seen, String> {
         face(app.window);
         let seen = asking.labels()?;
         let label = label_named(&seen, &after.clicking, asking.area).ok_or("no label to open it with")?;
         if !matches!(land(app, &after.clicking, &label), Landing::Right) {
             return Err("it did not open".into());
         }
-        idle(asking.eyes)?;
-        pause(500);
-        if silently {
-            ask_silently();
-        } else {
+        // A menu with a window of its own gets them without asking. A page
+        // that draws one inside itself does not.
+        if asking.eyes.wait(1500, |seen| !seen.labels.is_empty()).is_none() {
             asking.press();
+            asking.wait(6000)?;
         }
-        asking.wait(6000)?;
         pause(800);
         Ok(asking.eyes.now())
     };
@@ -175,22 +168,14 @@ pub fn label_what_opens(asking: Asking, app: &Opened, after: &After, shot: &Path
     let whole = Rect::new(i32::MIN / 2, i32::MIN / 2, i32::MAX / 2, i32::MAX / 2);
     let missing = |seen: &Seen| compare(&after.names, names_in(seen, whole)).missing;
     let give_up = |why: String| {
-        let _ = asking.close();
-        tap(VK_ESCAPE);
-        pause(200);
+        let _ = asking.close_all();
         Err(why)
     };
-    let seen = open(false)?;
+    let seen = open()?;
     save_screen(shot);
     let gone = missing(&seen);
     if !gone.is_empty() {
-        let _ = give_up(String::new());
-        let silent = open(true).map(|seen| missing(&seen).is_empty());
-        let why = match silent {
-            Ok(true) => "pressing the shortcut closes it: without keys they all get one",
-            _ => "not even without pressing keys",
-        };
-        return give_up(format!("no label for {gone:?}; {why}"));
+        return give_up(format!("no label for {gone:?}"));
     }
     if after.alone {
         let extra = compare(&after.names, names_in(&seen, asking.area)).extra;
@@ -206,51 +191,46 @@ pub fn label_what_opens(asking: Asking, app: &Opened, after: &After, shot: &Path
         Landing::Nowhere => return give_up(format!("{name:?} did not hear the click")),
         Landing::Wrong(other) => return give_up(format!("{name:?} reached {other:?}")),
     }
-    asking.close()?;
+    asking.close_all()?;
     Ok(format!("{} more labels, and a click on one", after.names.len()))
 }
 
-/// The same in an app that is not ours: only counts.
+/// The same in an app that is not ours, with a right click by keyboard on
+/// whatever is nearest to its middle: only counts.
 pub fn label_a_menu(asking: Asking, app: &Opened, shot: &Path) -> Result<String, String> {
-    let close = || {
-        let _ = asking.close();
-        tap(VK_ESCAPE);
-        tap(VK_ESCAPE);
-        pause(400);
-    };
-    let try_it = |silently: bool| -> Result<(usize, usize), String> {
-        face(app.window);
-        let resting = outside::menu_items(app.window);
-        let middle = asking.area.center();
-        right_click(middle.x, middle.y);
-        pause(1500);
-        let open = outside::menu_items(app.window);
-        if open <= resting {
-            return Err("a right click opened no menu".into());
-        }
-        if silently {
-            ask_silently();
-        } else {
-            asking.press();
-        }
-        let labels = asking.wait(6000);
-        pause(300);
-        let left = outside::menu_items(app.window).saturating_sub(resting);
-        labels.map(|_| (open - resting, left))
-    };
-    let result = try_it(false);
+    face(app.window);
+    let resting = outside::menu_items(app.window);
+    let seen = asking.labels()?;
+    let middle = asking.area.center();
+    let distance = |rect: &Rect| (rect.center().x - middle.x).abs() + (rect.center().y - middle.y).abs();
+    let nearest = seen.labels.iter().min_by_key(|(_, rect)| distance(rect));
+    let (label, _) = nearest.ok_or("no labels")?;
+    down(VK_LSHIFT);
+    type_letters(label);
+    up(VK_LSHIFT);
+    idle(asking.eyes)?;
+    let refused = message();
+    let labelled = asking.eyes.wait(2500, |seen| !seen.labels.is_empty());
+    pause(500);
+    let mut open = outside::menu_items(app.window);
+    open.retain(|item| !resting.contains(item));
+    let seen = asking.eyes.now();
     save_screen(shot);
-    close();
-    let (open, left) = result?;
-    if left >= open {
-        return Ok(format!("still open, with its {open} entries"));
+    asking.close_all()?;
+    if open.is_empty() {
+        return Err(format!("the right click opened no menu; it says {refused:?}"));
     }
-    let silent = try_it(true);
-    close();
-    Err(match silent {
-        Ok((open, left)) if left >= open => "pressing the shortcut closes it; the labels do not".into(),
-        _ => format!("it had {open} entries and {left} are left"),
-    })
+    if labelled.is_none() {
+        return Err(format!("a menu of {} entries got no labels", open.len()));
+    }
+    let places: Vec<Rect> = seen.labels.iter().map(|(_, rect)| *rect).collect();
+    let served = open.iter().filter(|item| is_served(item, &places)).count();
+    let detail = format!("labels on {served} of its {} entries", open.len());
+    if served * 10 >= open.len() * 9 {
+        Ok(detail)
+    } else {
+        Err(detail)
+    }
 }
 
 /// Types with Ctrl and Shift held: go there, do not click.
@@ -264,7 +244,8 @@ pub fn type_moving(label: &str) {
 
 /// For apps where clicking everything is not an option: how many labels lead
 /// the pointer to their element, through the same checks as a click.
-pub fn reach(asking: Asking, app: &Opened, places: &[Rect]) -> (usize, usize) {
+pub fn reach(asking: Asking, app: &Opened, places: &[Rect]) -> (usize, usize, Vec<String>) {
+    let mut missed = Vec::new();
     let step = places.len().div_ceil(30).max(1);
     let (mut good, mut tried) = (0, 0);
     for &place in places.iter().step_by(step) {
@@ -277,11 +258,16 @@ pub fn reach(asking: Asking, app: &Opened, places: &[Rect]) -> (usize, usize) {
         if let Some((label, _)) = label {
             tried += 1;
             type_moving(label);
-            good += usize::from(wait(1000, || place.contains(pointer()).then_some(())).is_some());
+            if wait(1000, || place.contains(pointer()).then_some(())).is_some() {
+                good += 1;
+            } else {
+                // Only a place and our own words: whose it is stays unsaid.
+                missed.push(format!("{place:?} {:?}", message()));
+            }
         }
         let _ = asking.close();
     }
-    (good, tried)
+    (good, tried, missed)
 }
 
 const MINUS: VIRTUAL_KEY = VK_OEM_MINUS;
@@ -349,7 +335,7 @@ pub fn area_of(app: &App, opened: &Opened, parts: &[outside::Part]) -> Rect {
     if app.is_taskbar() {
         opened.frame()
     } else if app.is_ours() && app.is_browser() {
-        outside::page(parts).unwrap_or(opened.client())
+        outside::page(parts, opened.frame()).unwrap_or(opened.client())
     } else {
         opened.client()
     }

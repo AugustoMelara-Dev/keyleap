@@ -67,6 +67,9 @@
   <section class="panel" id="long" tabindex="0" role="region" aria-label="Long panel"></section>
   <section class="panel" id="short" tabindex="0" role="region" aria-label="Short panel"></section>
   <section><button id="open">Open dialog</button></section>
+  <section class="card" role="link" tabindex="0" aria-label="Product">
+    <div style="display:grid;place-items:center;height:60px"><button>Remove</button></div>
+  </section>
 </main>
 <dialog aria-label="A question"><p>Shall we go on?</p><button>Accept</button> <button>Dismiss</button></dialog>
 <script>
@@ -91,7 +94,7 @@
     if (target.closest(pressed)) say("left", nameOf(target.closest(pressed)));
   });
   document.addEventListener("click", ({ target }) => {
-    const control = target.closest("button, a, input[type=checkbox], input[type=radio], [role=menuitem], [role=option], [role=treeitem], [role=button]");
+    const control = target.closest("button, a, input[type=checkbox], input[type=radio], [role=menuitem], [role=option], [role=treeitem], [role=button], [role=link]");
     if (!control) return;
     say("left", nameOf(control));
     showMenu(control.id === "file");

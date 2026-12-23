@@ -74,22 +74,6 @@ pub fn chord(keys: &[VIRTUAL_KEY]) -> Instant {
     started
 }
 
-/// A right click by hand, to open a menu the app under test did not.
-pub fn right_click(x: i32, y: i32) {
-    let button = |flags| INPUT {
-        r#type: INPUT_MOUSE,
-        Anonymous: INPUT_0 {
-            mi: MOUSEINPUT {
-                dwFlags: flags,
-                ..Default::default()
-            },
-        },
-    };
-    // SAFETY: plain values.
-    let _ = unsafe { SetCursorPos(x, y) };
-    send(&[button(MOUSEEVENTF_RIGHTDOWN), button(MOUSEEVENTF_RIGHTUP)]);
-}
-
 pub fn pointer() -> Point {
     let mut at = POINT::default();
     // SAFETY: `at` outlives the call.
@@ -245,6 +229,13 @@ pub fn windows(wanted: impl Fn(HWND) -> bool) -> Vec<HWND> {
     // SAFETY: a handle only.
     all.retain(|&window| unsafe { IsWindowVisible(window) }.as_bool() && wanted(window));
     all
+}
+
+/// The sentence the app has on screen, as a screen reader finds it.
+pub fn message() -> String {
+    let shown = windows(|window| class_of(window) == "KeyleapLabels");
+    let mut texts = shown.into_iter().map(title_of);
+    texts.find(|text| !text.is_empty()).unwrap_or_default()
 }
 
 /// Brings a window to the front, and says whether it got there.

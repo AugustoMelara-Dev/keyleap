@@ -7,6 +7,7 @@ use std::process::{Child, Command, Stdio};
 
 use keyleap_core::config::Config;
 use keyleap_core::geometry::Rect;
+use keyleap_core::name::APP_NAME;
 use windows::Win32::Foundation::*;
 use windows::Win32::UI::Input::KeyboardAndMouse::*;
 use windows::Win32::UI::WindowsAndMessaging::*;
@@ -77,12 +78,14 @@ impl Set<'_> {
     }
 
     fn named(&self, seen: &Seen, app: Rect, name: &str) -> Result<String, String> {
-        // Ours are called "Size: 150 %": the group comes first.
-        let group = format!("{name}:");
+        // Ours are called "Size: 150 %": the group comes first. Explorer adds
+        // "(pinned)".
+        let (group, noted) = (format!("{name}:"), format!("{name} ("));
         let mut all = seen.labels.iter().zip(&seen.names);
         let found = all.find(|((_, place), called)| {
             let called = called.as_str();
-            app.contains(place.center()) && (called == name || called.starts_with(&group))
+            app.contains(place.center())
+                && (called == name || called.starts_with(&group) || called.starts_with(&noted))
         });
         found
             .map(|((label, _), _)| label.clone())
@@ -117,7 +120,7 @@ fn click(set: &Set) -> Result<String, String> {
     Ok("opened a folder".into())
 }
 
-/// Shift with the last letter, and labels again on the menu that opens.
+/// Shift with the last letter. The menu gets its labels by itself.
 fn right_click(set: &Set) -> Result<String, String> {
     let app = explorer()?;
     let _camera = set.film("right-click")?;
@@ -128,14 +131,57 @@ fn right_click(set: &Set) -> Result<String, String> {
     down(VK_LSHIFT);
     slowly(last);
     up(VK_LSHIFT);
-    pause(1500);
-    let seen = set.ask(&[VK_LMENU, DOT])?;
+    idle(set.eyes)?;
+    let seen = set.read().map_err(|_| "no labels on the menu")?;
     set.photo("menu");
     tap(VK_ESCAPE);
     idle(set.eyes)?;
     pause(300);
     tap(VK_ESCAPE);
-    Ok(format!("{} labels with its menu open", seen.labels.len()))
+    Ok(format!("{} labels on its menu", seen.labels.len()))
+}
+
+/// Everywhere, so also the taskbar, and a right click on our own icon.
+fn tray(set: &Set) -> Result<String, String> {
+    let _camera = set.film("tray")?;
+    let everything = [VK_LMENU, VK_LSHIFT, DOT];
+    let screen = Rect::new(0, 0, i32::MAX, i32::MAX);
+    let find = |seen: &Seen| {
+        let mut all = seen.labels.iter().zip(&seen.names);
+        let ours = all.find(|(_, name)| name.as_str().starts_with(APP_NAME));
+        ours.map(|((label, _), _)| label.clone())
+    };
+    let mut seen = set.ask(&everything)?;
+    if find(&seen).is_none() {
+        // Windows keeps new icons behind an arrow.
+        slowly(
+            &set.named(&seen, screen, "Show Hidden Icons")
+                .or_else(|_| set.named(&seen, screen, "Show hidden icons"))?,
+        );
+        idle(set.eyes)?;
+        pause(900);
+        seen = set.ask(&everything)?;
+    }
+    let label = find(&seen).ok_or("no label on our icon")?;
+    set.photo("tray");
+    let (first, last) = label.split_at(label.len() - 1);
+    slowly(first);
+    down(VK_LSHIFT);
+    slowly(last);
+    up(VK_LSHIFT);
+    idle(set.eyes)?;
+    let seen = set.read().map_err(|_| "no labels on the menu")?;
+    set.photo("tray-menu");
+    slowly(&set.named(&seen, screen, "Pause")?);
+    idle(set.eyes)?;
+    pause(900);
+    alt(DOT);
+    let paused = set.eyes.wait(1500, |s| s.showing).is_none();
+    set.photo("tray-paused");
+    if !paused {
+        return Err("it did not pause".into());
+    }
+    Ok("paused from its icon".into())
 }
 
 fn search(set: &Set) -> Result<String, String> {
@@ -377,6 +423,7 @@ pub fn run(eyes: Eyes) -> bool {
     scene("continuous", &|| continuous(&set, &fixture));
     scene("grid", &|| grid(&set, &fixture));
     scene("everywhere", &|| everywhere(&set, &fixture));
+    scene("tray", &|| tray(&set));
     println!("{} films failed", report.failed);
     report.failed == 0
 }

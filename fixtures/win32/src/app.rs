@@ -17,6 +17,9 @@ const HANG: u32 = WM_APP + 1;
 const REMOVE: u32 = WM_APP + 2;
 /// Moves the buttons one place, as a list that just got a new row.
 const SHUFFLE: u32 = WM_APP + 3;
+/// Gives button `wparam` another name in the same place, as a list does when
+/// it uses the same row for another thing.
+const RENAME: u32 = WM_APP + 4;
 
 thread_local!(static CLICKS: Cell<u32> = const { Cell::new(0) });
 
@@ -62,6 +65,12 @@ unsafe extern "system" fn on_window(window: HWND, message: u32, wparam: WPARAM, 
         REMOVE => unsafe {
             if let Ok(button) = GetDlgItem(Some(window), wparam.0 as i32) {
                 let _ = DestroyWindow(button);
+            }
+        },
+        // SAFETY: handles of this process and a static string.
+        RENAME => unsafe {
+            if let Ok(button) = GetDlgItem(Some(window), wparam.0 as i32) {
+                let _ = SetWindowTextW(button, w!("Delete everything"));
             }
         },
         SHUFFLE => {

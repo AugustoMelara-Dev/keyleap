@@ -6,7 +6,8 @@ use std::time::{Duration, Instant};
 use keyleap::resident::Resident;
 use keyleap_core::config::Config;
 use keyleap_core::geometry::Rect;
-use keyleap_core::session::{Event, View};
+use keyleap_core::session::{Entry, Event, View};
+use keyleap_core::target::ForeignText;
 use keyleap_core::words::MenuItem;
 use keyleap_win::Host;
 
@@ -14,6 +15,13 @@ use keyleap_win::Host;
 pub struct Seen {
     /// Label, element.
     pub labels: Vec<(String, Rect)>,
+    /// What each of those elements is called. It may belong to another app:
+    /// compare it, never print it.
+    pub names: Vec<ForeignText>,
+    /// Where each label is drawn.
+    pub places: Vec<Rect>,
+    /// The panel the keys move.
+    pub scrolling: Option<Rect>,
     pub showing: bool,
     pub idle: bool,
     pub since: Option<Instant>,
@@ -49,12 +57,17 @@ impl Spy {
     fn look(&self) {
         let front = self.resident.front();
         let mut seen = self.eyes.0.lock().unwrap();
-        let labels = match front.view() {
-            View::Labels { entries, .. } | View::Search { entries, .. } => {
-                entries.iter().map(|e| (e.label.clone(), e.target.rect)).collect()
-            }
+        let entries: &[Entry] = match front.view() {
+            View::Labels { entries, .. } | View::Search { entries, .. } => entries,
+            _ => &[],
+        };
+        let labels: Vec<_> = match front.view() {
             View::Grid(grid) => grid.cells.iter().map(|c| (c.label.clone(), c.rect)).collect(),
-            _ => Vec::new(),
+            _ => entries.iter().map(|e| (e.label.clone(), e.target.rect)).collect(),
+        };
+        let scrolling = match front.view() {
+            View::Scroll { area } => Some(area),
+            _ => None,
         };
         let showing = !matches!(front.view(), View::Nothing);
         if showing != seen.showing || labels.len() != seen.labels.len() {
@@ -62,6 +75,9 @@ impl Spy {
         }
         *seen = Seen {
             labels,
+            names: entries.iter().map(|e| e.target.name.clone()).collect(),
+            places: entries.iter().map(|e| e.place).collect(),
+            scrolling,
             showing,
             idle: front.is_idle(),
             since: seen.since,

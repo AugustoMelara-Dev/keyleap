@@ -6,17 +6,20 @@ use std::time::{Duration, Instant};
 use keyleap_core::geometry::Rect;
 use windows::Win32::UI::Input::KeyboardAndMouse::*;
 
+use crate::expected::percentile;
 use crate::hands::*;
+use crate::modes;
 use crate::spy::{Eyes, Seen};
 
-const DOT: VIRTUAL_KEY = VK_OEM_PERIOD;
+pub const DOT: VIRTUAL_KEY = VK_OEM_PERIOD;
 
-struct Report {
-    failed: u32,
+#[derive(Default)]
+pub struct Report {
+    pub failed: u32,
 }
 
 impl Report {
-    fn check(&mut self, name: &str, result: Result<String, String>) {
+    pub fn check(&mut self, name: &str, result: Result<String, String>) {
         match result {
             Ok(detail) => println!("PASS  {name}: {detail}"),
             Err(why) => {
@@ -27,31 +30,23 @@ impl Report {
     }
 }
 
-fn open_labels(eyes: &Eyes) -> Result<Seen, String> {
+pub fn open_labels(eyes: &Eyes) -> Result<Seen, String> {
     alt(DOT);
     eyes.wait(4000, |s| !s.labels.is_empty())
         .ok_or_else(|| "no labels".to_owned())
 }
 
-fn label_of(seen: &Seen, area: Rect) -> Result<String, String> {
+pub fn label_of(seen: &Seen, area: Rect) -> Result<String, String> {
     let found = seen.labels.iter().find(|(_, rect)| *rect == area);
     found
         .map(|(label, _)| label.clone())
         .ok_or("that button got no label".into())
 }
 
-fn idle(eyes: &Eyes) -> Result<(), String> {
+pub fn idle(eyes: &Eyes) -> Result<(), String> {
     eyes.wait(3000, |s| s.idle)
         .map(|_| ())
         .ok_or("it never went back to idle".into())
-}
-
-fn percentile(values: &mut [f64], p: f64) -> f64 {
-    values.sort_by(f64::total_cmp);
-    values
-        .get(((values.len().max(1) - 1) as f64 * p).round() as usize)
-        .copied()
-        .unwrap_or(0.0)
 }
 
 /// Many clicks in a row, each on a known button, with a key typed right after.
@@ -277,7 +272,7 @@ pub fn run(eyes: Eyes) -> bool {
     let out = PathBuf::from(arguments.get(1).map_or("evidence", |s| s.as_str()));
     std::fs::create_dir_all(&out).unwrap();
     let rounds = arguments.get(2).and_then(|n| n.parse().ok()).unwrap_or(200);
-    let mut report = Report { failed: 0 };
+    let mut report = Report::default();
     println!("resident at rest: {} KB private", memory_kb());
 
     let mut fixture = Fixture::open();
@@ -333,6 +328,7 @@ pub fn run(eyes: Eyes) -> bool {
     report.check("grid", grid(&eyes, &fixture, &out));
     report.check("search", search(&eyes, &fixture, &out));
     report.check("shortcut again", twice(&eyes, &fixture));
+    modes::run(&mut report, &eyes, &fixture, &out);
     report.check("app that hangs", hung_app(&eyes, &fixture));
     println!("resident after everything: {} KB private", memory_kb());
     println!("{} checks failed", report.failed);

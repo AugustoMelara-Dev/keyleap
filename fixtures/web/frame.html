@@ -1,0 +1,9 @@
+<!doctype html>
+<html lang="en">
+<meta charset="utf-8">
+<title>Frame</title>
+<body style="margin: 6px"><button style="font: 15px sans-serif">Frame button</button>
+<script>
+  // A local file may not touch the page around it, but it may write to it.
+  document.querySelector("button").onclick = () => parent.postMessage("Frame button", "*");
+</script>

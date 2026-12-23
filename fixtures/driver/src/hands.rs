@@ -4,14 +4,14 @@ use std::path::Path;
 use std::process::{Child, Command, Stdio};
 use std::time::{Duration, Instant};
 
-use keyleap_core::geometry::Rect;
+use keyleap_core::geometry::{Point, Rect};
 use windows::Win32::Foundation::*;
 use windows::Win32::Graphics::Gdi::*;
 use windows::Win32::System::ProcessStatus::*;
 use windows::Win32::System::Threading::GetCurrentProcess;
 use windows::Win32::UI::Input::KeyboardAndMouse::*;
 use windows::Win32::UI::WindowsAndMessaging::*;
-use windows::core::{HSTRING, PCWSTR, w};
+use windows::core::{BOOL, HSTRING, PCWSTR, w};
 
 pub fn pause(ms: u64) {
     std::thread::sleep(Duration::from_millis(ms));
@@ -62,14 +62,39 @@ pub fn tap(key: VIRTUAL_KEY) {
 
 /// Alt and a key, both released, as fast as a person who knows the shortcut.
 pub fn alt(key: VIRTUAL_KEY) -> Instant {
+    chord(&[VK_LMENU, key])
+}
+
+/// Down in this order, up in the opposite one.
+pub fn chord(keys: &[VIRTUAL_KEY]) -> Instant {
     let started = Instant::now();
-    send(&[
-        event(VK_LMENU, false),
-        event(key, false),
-        event(key, true),
-        event(VK_LMENU, true),
-    ]);
+    let press = keys.iter().map(|&key| event(key, false));
+    let release = keys.iter().rev().map(|&key| event(key, true));
+    send(&press.chain(release).collect::<Vec<_>>());
     started
+}
+
+/// A right click by hand, to open a menu the app under test did not.
+pub fn right_click(x: i32, y: i32) {
+    let button = |flags| INPUT {
+        r#type: INPUT_MOUSE,
+        Anonymous: INPUT_0 {
+            mi: MOUSEINPUT {
+                dwFlags: flags,
+                ..Default::default()
+            },
+        },
+    };
+    // SAFETY: plain values.
+    let _ = unsafe { SetCursorPos(x, y) };
+    send(&[button(MOUSEEVENTF_RIGHTDOWN), button(MOUSEEVENTF_RIGHTUP)]);
+}
+
+pub fn pointer() -> Point {
+    let mut at = POINT::default();
+    // SAFETY: `at` outlives the call.
+    let _ = unsafe { GetCursorPos(&mut at) };
+    Point { x: at.x, y: at.y }
 }
 
 pub fn type_letters(text: &str) {
@@ -95,12 +120,16 @@ impl Drop for KillOnDrop {
 }
 
 pub fn spawn(command: &mut Command) -> KillOnDrop {
+    try_spawn(command).expect("the test app is missing")
+}
+
+pub fn try_spawn(command: &mut Command) -> std::io::Result<KillOnDrop> {
     // Without our stdout: a child that inherits the pipe keeps the caller waiting.
     let quiet = command
         .stdin(Stdio::null())
         .stdout(Stdio::null())
         .stderr(Stdio::null());
-    KillOnDrop(quiet.spawn().expect("the test app is missing"))
+    quiet.spawn().map(KillOnDrop)
 }
 
 /// The win32 fixture, seen from outside.
@@ -111,12 +140,19 @@ pub struct Fixture {
 
 impl Fixture {
     pub fn open() -> Self {
+        Self::open_next_to(&[])
+    }
+
+    /// Another one, while those are open.
+    pub fn open_next_to(others: &[HWND]) -> Self {
         let exe = std::env::current_exe()
             .unwrap()
             .with_file_name("fixture-win32.exe");
         let process = spawn(&mut Command::new(exe));
-        // SAFETY: static strings.
-        let find = || unsafe { FindWindowW(w!("KeyleapFixture"), PCWSTR::null()) }.ok();
+        let find = || {
+            let mut all = windows(|window| class_of(window) == "KeyleapFixture").into_iter();
+            all.find(|window| !others.contains(window))
+        };
         let window = wait(10_000, find).expect("no fixture window");
         wait(5000, || (front() == window).then_some(())).expect("the fixture is not in front");
         pause(300);
@@ -127,10 +163,7 @@ impl Fixture {
     }
 
     pub fn said(&self) -> String {
-        let mut text = [0u16; 128];
-        // SAFETY: the buffer outlives the call.
-        let length = unsafe { GetWindowTextW(self.window, &mut text) } as usize;
-        String::from_utf16_lossy(&text[..length])
+        title_of(self.window)
     }
 
     /// What was typed into its text field.
@@ -185,6 +218,48 @@ impl Fixture {
     }
 }
 
+pub fn title_of(window: HWND) -> String {
+    let mut text = [0u16; 256];
+    // SAFETY: the buffer outlives the call.
+    let length = unsafe { GetWindowTextW(window, &mut text) } as usize;
+    String::from_utf16_lossy(&text[..length])
+}
+
+pub fn class_of(window: HWND) -> String {
+    let mut name = [0u16; 128];
+    // SAFETY: the buffer outlives the call.
+    let length = unsafe { GetClassNameW(window, &mut name) } as usize;
+    String::from_utf16_lossy(&name[..length])
+}
+
+/// The visible top-level windows that pass, front to back.
+pub fn windows(wanted: impl Fn(HWND) -> bool) -> Vec<HWND> {
+    unsafe extern "system" fn each(window: HWND, list: LPARAM) -> BOOL {
+        // SAFETY: `list` is the vector passed to EnumWindows just below.
+        unsafe { (*(list.0 as *mut Vec<HWND>)).push(window) };
+        true.into()
+    }
+    let mut all: Vec<HWND> = Vec::new();
+    // SAFETY: the callback only runs during this call, while `all` is alive.
+    let _ = unsafe { EnumWindows(Some(each), LPARAM(&raw mut all as isize)) };
+    // SAFETY: a handle only.
+    all.retain(|&window| unsafe { IsWindowVisible(window) }.as_bool() && wanted(window));
+    all
+}
+
+/// Brings a window to the front, and says whether it got there.
+pub fn face(window: HWND) -> bool {
+    wait(3000, || {
+        if front() != window {
+            // SAFETY: a handle only.
+            let _ = unsafe { SetForegroundWindow(window) };
+            pause(50);
+        }
+        (front() == window).then_some(())
+    })
+    .is_some()
+}
+
 pub fn front() -> HWND {
     // SAFETY: no arguments.
     unsafe { GetForegroundWindow() }
@@ -224,7 +299,14 @@ pub fn memory_kb() -> usize {
     counters.PrivateUsage / 1024
 }
 
-pub fn save_screen(path: &Path) {
+/// The main screen: width, height and its pixels as RGBA.
+pub struct Picture {
+    pub width: i32,
+    pub height: i32,
+    pub pixels: Vec<u8>,
+}
+
+pub fn look() -> Picture {
     // SAFETY: the buffer holds width * height 32-bit pixels, as `info` says;
     // GDI objects are released in pairs.
     let (width, height, mut pixels) = unsafe {
@@ -269,13 +351,43 @@ pub fn save_screen(path: &Path) {
         let _ = DeleteObject(bitmap.into());
         let _ = DeleteDC(memory);
         ReleaseDC(None, screen);
-        (width as u32, height as u32, pixels)
+        (width, height, pixels)
     };
     for pixel in pixels.chunks_exact_mut(4) {
         pixel.swap(0, 2);
         pixel[3] = 255;
     }
-    let mut encoder = png::Encoder::new(std::fs::File::create(path).unwrap(), width, height);
+    Picture {
+        width,
+        height,
+        pixels,
+    }
+}
+
+impl Picture {
+    /// How much of `area` is not the same in the other one, from 0 to 1.
+    pub fn difference(&self, other: &Picture, area: Rect) -> f64 {
+        let area = area.intersect(&Rect::new(0, 0, self.width, self.height));
+        let mut changed = 0;
+        for y in area.top..area.bottom {
+            let row = |x: i32| ((y * self.width + x) * 4) as usize;
+            let places = (area.left..area.right).map(row);
+            changed += places
+                .filter(|&at| self.pixels[at..at + 4] != other.pixels[at..at + 4])
+                .count();
+        }
+        changed as f64 / area.area().max(1) as f64
+    }
+}
+
+pub fn save_screen(path: &Path) {
+    let Picture {
+        width,
+        height,
+        pixels,
+    } = look();
+    let file = std::fs::File::create(path).unwrap();
+    let mut encoder = png::Encoder::new(file, width as u32, height as u32);
     encoder.set_color(png::ColorType::Rgba);
     encoder.set_depth(png::BitDepth::Eight);
     let mut writer = encoder.write_header().unwrap();

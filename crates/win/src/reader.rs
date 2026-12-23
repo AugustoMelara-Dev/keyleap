@@ -42,6 +42,8 @@ pub(crate) struct Shared {
     /// One of the threads could not start. The next request tries again.
     pub broken: AtomicBool,
     pub elements: Mutex<HashMap<TargetId, Element>>,
+    /// The turn those elements belong to.
+    owner: AtomicU32,
     pub last_click: Mutex<Option<Instant>>,
     /// Windows with a menu that the last click opened.
     pub opened: Mutex<Vec<isize>>,
@@ -59,8 +61,11 @@ impl Shared {
             .is_ok()
     }
 
-    pub fn forget(&self) {
-        if let Ok(mut elements) = self.elements.lock() {
+    /// What was read for that turn, unless something newer took its place.
+    pub fn forget(&self, turn: Turn) {
+        if let Ok(mut elements) = self.elements.lock()
+            && self.owner.load(Ordering::SeqCst) == turn.0
+        {
             elements.clear();
         }
     }
@@ -71,6 +76,8 @@ pub(crate) struct Reader {
     jobs: Option<Sender<Job>>,
     hand: Option<Sender<hand::Job>>,
     shared: Arc<Shared>,
+    /// The turn of the last thing asked for.
+    turn: Turn,
 }
 
 impl Reader {
@@ -82,6 +89,7 @@ impl Reader {
             jobs: None,
             hand: None,
             shared: Arc::default(),
+            turn: Turn(0),
         };
         reader.start();
         reader
@@ -117,6 +125,7 @@ impl Reader {
             self.shared.wanted.store(0, Ordering::SeqCst);
             self.start();
         }
+        self.turn = turn;
         self.shared.wanted.store(turn.0, Ordering::SeqCst);
         if let Some(jobs) = &self.jobs {
             let _ = jobs.send(Job(turn, scope, purpose));
@@ -139,7 +148,7 @@ impl Reader {
 
     pub fn abandon(&self) {
         self.shared.wanted.store(0, Ordering::SeqCst);
-        self.ask(hand::Job::Forget);
+        self.ask(hand::Job::Forget(self.turn));
     }
 
     fn ask(&self, job: hand::Job) {
@@ -184,7 +193,10 @@ fn work(jobs: &Receiver<Job>, shared: &Shared, answer: &Answer) {
 
 impl Worker<'_> {
     fn read(&mut self, turn: Turn, scope: Scope, purpose: Purpose) {
-        self.shared.forget();
+        if let Ok(mut elements) = self.shared.elements.lock() {
+            elements.clear();
+            self.shared.owner.store(turn.0, Ordering::SeqCst);
+        }
         let last = self.shared.last_click.lock().map_or(None, |mut last| last.take());
         if let Some(rest) = last.and_then(|click| SETTLE.checked_sub(click.elapsed())) {
             std::thread::sleep(rest);

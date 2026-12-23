@@ -69,6 +69,12 @@ pub fn click_points(rect: &Rect) -> [Point; 9] {
     ]
 }
 
+/// Whether `inner` takes nearly all of `outer`: a click on one is a click on
+/// the other.
+pub fn fills(inner: &Rect, outer: &Rect) -> bool {
+    inner.intersect(outer).area() * 4 >= outer.area() * 3
+}
+
 /// Removes what nobody would want a second label for, and sorts by reading
 /// order. A row and the only link inside it take the same click: the smaller
 /// one stays, because its rectangle is where people look.
@@ -77,10 +83,7 @@ pub fn tidy(mut targets: Vec<Target>) -> Vec<Target> {
     targets.sort_by_key(|t| (t.rect.area(), t.id));
     let mut kept: Vec<Target> = Vec::with_capacity(targets.len());
     for target in targets {
-        let twin = kept.iter().any(|k| {
-            let shared = k.rect.intersect(&target.rect).area();
-            shared * 10 >= target.rect.area() * 8
-        });
+        let twin = kept.iter().any(|k| fills(&k.rect, &target.rect));
         if !twin {
             kept.push(target);
         }

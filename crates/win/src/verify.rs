@@ -3,7 +3,7 @@
 
 use keyleap_core::geometry::{Point, Rect};
 use keyleap_core::session::Refusal;
-use keyleap_core::target::{ForeignText, click_points};
+use keyleap_core::target::{ForeignText, click_points, fills};
 use windows::Win32::Foundation::*;
 use windows::Win32::UI::Accessibility::*;
 use windows::Win32::UI::WindowsAndMessaging::*;
@@ -117,14 +117,17 @@ pub(crate) fn safe_point(
 ) -> Result<Point, Refusal> {
     click_points(&element.area)
         .into_iter()
-        .find(|&point| is_hit(automation, element, others, point, true))
+        .find(|&point| under(automation, element, others, point, true) == Under::Ours)
         .ok_or(Refusal::Covered)
 }
 
-/// A point where the wheel turns this panel and not one inside it.
+/// A point where the wheel turns this panel and not one inside it. Some apps
+/// do not say what is where: then any place that is not of another one will do.
 pub(crate) fn wheel_point(automation: &Automation, panel: &Element, others: &[Element]) -> Option<Point> {
-    let mut points = click_points(&panel.area).into_iter();
-    points.find(|&point| is_hit(automation, panel, others, point, false))
+    let points = click_points(&panel.area);
+    let answers = points.map(|point| under(automation, panel, others, point, false));
+    let place = |wanted| answers.iter().position(|answer| *answer == wanted);
+    place(Under::Ours).or(place(Under::Unknown)).map(|i| points[i])
 }
 
 /// The top-level window a click on this point would reach.
@@ -140,9 +143,17 @@ fn at(point: Point) -> POINT {
     }
 }
 
-fn is_hit(automation: &Automation, element: &Element, others: &[Element], point: Point, click: bool) -> bool {
+/// What a click on a point would reach.
+#[derive(Clone, Copy, PartialEq, Eq)]
+enum Under {
+    Ours,
+    Another,
+    Unknown,
+}
+
+fn under(automation: &Automation, element: &Element, others: &[Element], point: Point, click: bool) -> Under {
     if window_at(point) != element.window {
-        return false;
+        return Under::Another;
     }
     // SAFETY: interfaces of the multithreaded apartment, which is ours.
     unsafe {
@@ -150,20 +161,21 @@ fn is_hit(automation: &Automation, element: &Element, others: &[Element], point:
             .uia
             .ElementFromPointBuildCache(at(point), &automation.single)
         else {
-            return false;
+            return Under::Unknown;
         };
+        let place = hit.CachedBoundingRectangle().map(rect_of).unwrap_or_default();
         // The frame's own buttons come from another provider, so they are
         // never "the same element" even when they are.
         let twin = click
             && hit.CachedControlType() == Ok(element.kind)
             && !element.name.as_str().is_empty()
             && name_of(&hit) == element.name
-            && hit
-                .CachedBoundingRectangle()
-                .is_ok_and(|rect| !moved(&element.reported, &rect_of(rect)));
+            && (fills(&place, &element.reported) || fills(&element.reported, &place));
+        if twin || (click && is_caption_button(element, point)) {
+            return Under::Ours;
+        }
         let others: Vec<&Element> = others.iter().filter(|o| o.area.contains(point)).collect();
-        twin || is_inside(automation, element, &others, hit, click)
-            || (click && is_caption_button(element, point))
+        climb(automation, element, &others, hit, click)
     }
 }
 
@@ -172,17 +184,17 @@ fn is_hit(automation: &Automation, element: &Element, others: &[Element], point:
 ///
 /// # Safety
 /// On a thread of the multithreaded apartment. `hit` must hold a cache.
-unsafe fn is_inside(
+unsafe fn climb(
     automation: &Automation,
     element: &Element,
     others: &[&Element],
     hit: IUIAutomationElement,
     click: bool,
-) -> bool {
+) -> Under {
     // SAFETY: as documented above.
     unsafe {
         let Ok(walker) = automation.uia.RawViewWalker() else {
-            return false;
+            return Under::Unknown;
         };
         let same = |a: &IUIAutomationElement, b: &IUIAutomationElement| {
             automation
@@ -190,43 +202,55 @@ unsafe fn is_inside(
                 .CompareElements(a, b)
                 .is_ok_and(|same| same.as_bool())
         };
+        // Some answer for the whole of a button in two halves, never for one.
+        if click
+            && hit.CachedControlType() == Ok(UIA_SplitButtonControlTypeId)
+            && walker
+                .GetParentElement(&element.reference)
+                .is_ok_and(|parent| same(&parent, &hit))
+        {
+            return Under::Ours;
+        }
         let mut current = hit;
         for _ in 0..MAX_CLIMB {
             if same(&current, &element.reference) {
-                return true;
+                return Under::Ours;
             }
             let rect = current.CachedBoundingRectangle().map(rect_of).unwrap_or_default();
             // One that fills ours is ours with another name: `tidy` gave the
             // two of them a single label.
-            let fills = rect.intersect(&element.area).area() * 10 >= element.area.area() * 8;
-            if !fills && !element.is_made_of_parts() {
+            if !fills(&rect, &element.area) && !element.is_made_of_parts() {
                 let kind = current.CachedControlType().unwrap_or_default();
                 let labelled = || others.iter().any(|other| same(&current, &other.reference));
                 if (click && is_pressed_on_its_own(kind)) || labelled() {
-                    return false;
+                    return Under::Another;
                 }
             }
             match walker.GetParentElementBuildCache(&current, &automation.single) {
                 Ok(parent) => current = parent,
-                Err(_) => return false,
+                Err(_) => return Under::Unknown,
             }
         }
-        false
+        Under::Unknown
     }
 }
 
 /// Browsers and editors draw their own minimise, maximise and close, and UI
 /// Automation answers for the whole window there. The window itself knows.
 fn is_caption_button(element: &Element, point: Point) -> bool {
-    if element.kind != UIA_ButtonControlTypeId {
-        return false;
-    }
+    let buttons = [HTMINBUTTON, HTMAXBUTTON, HTCLOSE];
+    element.kind == UIA_ButtonControlTypeId
+        && part_of_frame(element.window, point).is_some_and(|part| buttons.contains(&part))
+}
+
+/// What part of its frame a window says that a point is.
+pub(crate) fn part_of_frame(window: HWND, point: Point) -> Option<u32> {
     let position = LPARAM(((point.y as u16 as isize) << 16) | point.x as u16 as isize);
     let mut answer = 0usize;
     // SAFETY: a plain message with a time limit; `answer` outlives the call.
     let replied = unsafe {
         SendMessageTimeoutW(
-            element.window,
+            window,
             WM_NCHITTEST,
             WPARAM(0),
             position,
@@ -235,6 +259,5 @@ fn is_caption_button(element: &Element, point: Point) -> bool {
             Some(&mut answer),
         )
     };
-    let buttons = [HTMINBUTTON, HTMAXBUTTON, HTCLOSE];
-    replied.0 != 0 && buttons.contains(&(answer as u32))
+    (replied.0 != 0).then_some(answer as u32)
 }

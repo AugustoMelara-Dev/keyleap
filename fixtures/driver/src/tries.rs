@@ -147,7 +147,14 @@ pub fn use_each(asking: Asking, app: &Opened, names: &[String]) -> Result<Landin
 }
 
 /// Opens something of ours and labels what it shows, without closing it.
-pub fn label_what_opens(asking: Asking, app: &Opened, after: &After, shot: &Path) -> Result<String, String> {
+/// `around` says which labels are not of the page but of its browser.
+pub fn label_what_opens(
+    asking: Asking,
+    app: &Opened,
+    after: &After,
+    around: impl Fn(&String) -> bool,
+    shot: &Path,
+) -> Result<String, String> {
     let open = || -> Result<Seen, String> {
         face(app.window);
         let seen = asking.labels()?;
@@ -178,7 +185,8 @@ pub fn label_what_opens(asking: Asking, app: &Opened, after: &After, shot: &Path
         return give_up(format!("no label for {gone:?}"));
     }
     if after.alone {
-        let extra = compare(&after.names, names_in(&seen, asking.area)).extra;
+        let mut extra = compare(&after.names, names_in(&seen, asking.area)).extra;
+        extra.retain(|name| !around(name));
         if !extra.is_empty() {
             return give_up(format!("labels on what is behind: {extra:?}"));
         }

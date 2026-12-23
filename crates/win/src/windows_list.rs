@@ -93,7 +93,7 @@ fn is_on_screen(window: HWND) -> bool {
 }
 
 /// Without the invisible borders Windows adds around a frame.
-fn area_of(window: HWND) -> Option<Rect> {
+pub(crate) fn area_of(window: HWND) -> Option<Rect> {
     let mut rect = RECT::default();
     // SAFETY: `rect` is the RECT both calls fill in.
     unsafe {

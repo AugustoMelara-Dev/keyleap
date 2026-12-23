@@ -105,6 +105,10 @@ fn release_modifiers() -> Vec<INPUT> {
     events
 }
 
+pub(crate) fn space() -> bool {
+    send(&[key(VK_SPACE, false), key(VK_SPACE, true)])
+}
+
 /// A key that we kept from the app below and turned out to be its own.
 pub(crate) fn give_back(code: u32, scan: u32, up: bool, extended: bool) {
     let mut event = key(VIRTUAL_KEY(code as u16), up);

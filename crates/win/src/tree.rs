@@ -9,9 +9,11 @@ use windows::Win32::Foundation::HWND;
 use windows::Win32::System::Com::*;
 use windows::Win32::System::Variant::VARIANT;
 use windows::Win32::UI::Accessibility::*;
+use windows::Win32::UI::WindowsAndMessaging::{HTCAPTION, HTTOP, HTTOPLEFT};
 use windows::core::{Interface, Result};
 
-use crate::windows_list::{Visible, class_of, rect_of};
+use crate::verify::part_of_frame;
+use crate::windows_list::{Visible, area_of, class_of, rect_of};
 
 /// The item of a list that an element is in, or is.
 pub(crate) struct Row {
@@ -148,6 +150,7 @@ impl Automation {
         if walk.elements.is_empty() {
             walk.elements = walk.maybe;
         }
+        walk.elements.retain(|element| !is_missing_icon(element));
         let class = class_of(visible.window);
         let browser = class.starts_with("Chrome_WidgetWin") || class == "MozillaWindowClass";
         Ok(Reading {
@@ -199,8 +202,13 @@ impl Walk<'_> {
     /// # Safety
     /// The element must hold a cached subtree, on this thread.
     unsafe fn visit(&mut self, root: &IUIAutomationElement) {
-        let mut stack = vec![(root.clone(), None, 0)];
-        while let Some((element, row, depth)) = stack.pop() {
+        let start = Place {
+            row: None,
+            clip: self.visible.area,
+            holder: None,
+        };
+        let mut stack = vec![(root.clone(), start, 0)];
+        while let Some((element, mut place, depth)) = stack.pop() {
             // SAFETY: as documented above.
             unsafe {
                 let kind = element.CachedControlType().unwrap_or_default();
@@ -208,25 +216,32 @@ impl Walk<'_> {
                     .GetCachedChildren()
                     .and_then(|all| (0..all.Length()?).map(|i| all.GetElement(i)).collect())
                     .unwrap_or_default();
-                let row = if is_item(kind) {
-                    Some(Arc::new(Row {
+                if is_item(kind) {
+                    place.row = Some(Arc::new(Row {
                         reference: element.clone(),
                         name: name_of(&element),
-                    }))
-                } else {
-                    row
-                };
-                let _ = self.consider(&element, kind, row.as_ref(), &children);
+                    }));
+                }
+                let _ = self.consider(&element, kind, &place, &children);
                 if kind == UIA_DocumentControlTypeId {
                     self.pages += 1;
                     self.full_pages += u32::from(!children.is_empty());
                 }
                 // Their arrows and thumbs move with the wheel and the letters.
                 let whole = [UIA_ScrollBarControlTypeId, UIA_SliderControlTypeId].contains(&kind);
-                if depth < MAX_DEPTH && !whole {
-                    let inside = children.into_iter().rev();
-                    stack.extend(inside.map(|child| (child, row.clone(), depth + 1)));
+                if depth >= MAX_DEPTH || whole {
+                    continue;
                 }
+                let rect = element.CachedBoundingRectangle().map(rect_of).unwrap_or_default();
+                // WPF counts as visible what its panels have scrolled away.
+                if !rect.is_empty() && toolkit_of(&element) == "WPF" && says_it_scrolls(&element) {
+                    place.clip = place.clip.intersect(&rect);
+                }
+                if rect.width() >= PANEL && rect.height() >= ONE_LINE {
+                    place.holder = Some(element);
+                }
+                let inside = children.into_iter().rev();
+                stack.extend(inside.map(|child| (child, place.clone(), depth + 1)));
             }
         }
     }
@@ -236,33 +251,40 @@ impl Walk<'_> {
     unsafe fn consider(
         &mut self,
         element: &IUIAutomationElement,
-        kind: UIA_CONTROLTYPE_ID,
-        row: Option<&Arc<Row>>,
+        mut kind: UIA_CONTROLTYPE_ID,
+        place: &Place,
         children: &[IUIAutomationElement],
     ) -> Result<()> {
         // SAFETY: as documented above.
         unsafe {
             let focusable = || element.CachedIsKeyboardFocusable().is_ok_and(|f| f.as_bool());
             // Inside a row, not the row itself.
-            let in_row = row.is_some() && !is_item(kind);
+            let in_row = place.row.is_some() && !is_item(kind);
             let (wanted, maybe) = match self.purpose {
-                Purpose::Click => (
-                    is_clickable(kind, focusable) && !(in_row && is_column(element, kind)),
-                    false,
-                ),
-                Purpose::Scroll => {
-                    let says = element.GetCachedPropertyValue(UIA_IsScrollPatternAvailablePropertyId)?;
-                    (
-                        bool::try_from(&says).unwrap_or(false),
-                        may_scroll(kind, focusable),
-                    )
+                Purpose::Click => {
+                    let page = || kind == UIA_DocumentControlTypeId && is_web(element);
+                    let column = || in_row && is_column(element, kind);
+                    (is_clickable(kind, focusable) && !page() && !column(), false)
                 }
+                Purpose::Scroll => (says_it_scrolls(element), may_scroll(kind, focusable)),
             };
             if !(wanted || maybe) || !element.CachedIsEnabled()?.as_bool() {
                 return Ok(());
             }
-            let reported = rect_of(element.CachedBoundingRectangle()?);
-            let shown = own_line(kind, reported, children).intersect(&self.visible.area);
+            let mut element = element;
+            let mut reported = rect_of(element.CachedBoundingRectangle()?);
+            // Editors like the one in VS Code write in a field as small as the
+            // cursor. What people click is what holds it.
+            if self.purpose == Purpose::Click
+                && kind == UIA_EditControlTypeId
+                && reported.width().min(reported.height()) < 3
+                && let Some(holder) = place.holder.as_ref().filter(|_| focusable())
+            {
+                element = holder;
+                kind = holder.CachedControlType()?;
+                reported = rect_of(holder.CachedBoundingRectangle()?);
+            }
+            let shown = own_line(kind, reported, children).intersect(&place.clip);
             let pieces = self.screens.iter().map(|screen| shown.intersect(screen));
             let area = pieces.max_by_key(|piece| piece.area()).unwrap_or(shown);
             if area.is_empty() || !is_reachable(&area, &self.visible.in_front) {
@@ -283,12 +305,51 @@ impl Walk<'_> {
                 area,
                 name: name_of(element),
                 window: self.visible.window,
-                row: row.cloned(),
+                row: place.row.clone(),
             });
         }
         Ok(())
     }
 }
+
+/// What an element inherits from the ones around it.
+#[derive(Clone)]
+struct Place {
+    row: Option<Arc<Row>>,
+    /// What the panels around it let see.
+    clip: Rect,
+    /// The closest one big enough to be clicked.
+    holder: Option<IUIAutomationElement>,
+}
+
+/// # Safety
+/// The element must hold a cache.
+unsafe fn says_it_scrolls(element: &IUIAutomationElement) -> bool {
+    // SAFETY: as documented above.
+    let says = unsafe { element.GetCachedPropertyValue(UIA_IsScrollPatternAvailablePropertyId) };
+    says.is_ok_and(|says| bool::try_from(&says).unwrap_or(false))
+}
+
+/// # Safety
+/// The element must hold a cache.
+unsafe fn toolkit_of(element: &IUIAutomationElement) -> String {
+    // SAFETY: as documented above.
+    let id = unsafe { element.CachedFrameworkId() };
+    id.map_or(String::new(), |id| String::from_utf16_lossy(&id))
+}
+
+/// A page is not something to click. A document in Notepad or Word is.
+///
+/// # Safety
+/// The element must hold a cache.
+unsafe fn is_web(element: &IUIAutomationElement) -> bool {
+    // SAFETY: as documented above.
+    let toolkit = unsafe { toolkit_of(element) };
+    ["Chrome", "Gecko", "InternetExplorer"].contains(&toolkit.as_str())
+}
+
+/// Lower than this, a panel does not even hold a line of text.
+const ONE_LINE: i32 = 16;
 
 /// Smaller than this, a panel that may scroll is not worth a label.
 const PANEL: i32 = 80;
@@ -313,8 +374,8 @@ pub(crate) unsafe fn name_of(element: &IUIAutomationElement) -> ForeignText {
     )
 }
 
-/// An open branch of a tree may count its children as part of itself. Its own
-/// line is where its text is.
+/// An open branch of a tree may count its children as part of itself, and WPF
+/// only hears clicks on its text. That is its own line.
 ///
 /// # Safety
 /// The children must hold a cache.
@@ -324,17 +385,25 @@ unsafe fn own_line(kind: UIA_CONTROLTYPE_ID, whole: Rect, children: &[IUIAutomat
     }
     // SAFETY: as documented above.
     unsafe {
-        let of_kind = |kind| {
-            children
-                .iter()
-                .find(|child| child.CachedControlType() == Ok(kind))
-        };
-        if of_kind(UIA_TreeItemControlTypeId).is_none() {
-            return whole;
-        }
-        let text = of_kind(UIA_TextControlTypeId).and_then(|text| text.CachedBoundingRectangle().ok());
+        let mut all = children.iter();
+        let text = all.find(|child| child.CachedControlType() == Ok(UIA_TextControlTypeId));
+        let text = text.and_then(|text| text.CachedBoundingRectangle().ok());
         text.map_or(whole, |text| rect_of(text).intersect(&whole))
     }
+}
+
+/// Every window says that it has a system menu at its corner, also the ones
+/// that draw their own frame and have something else there.
+fn is_missing_icon(element: &Element) -> bool {
+    let (area, window) = (element.area, element.window);
+    let at_the_corner = || {
+        let whole = area_of(window).unwrap_or_default();
+        area.left - whole.left < 16 && area.bottom - whole.top < 48
+    };
+    element.kind == UIA_MenuItemControlTypeId
+        && at_the_corner()
+        && part_of_frame(window, area.center())
+            .is_some_and(|part| [HTCAPTION, HTTOPLEFT, HTTOP].contains(&part))
 }
 
 fn is_item(kind: UIA_CONTROLTYPE_ID) -> bool {
@@ -374,14 +443,14 @@ pub(crate) fn is_pressed_on_its_own(kind: UIA_CONTROLTYPE_ID) -> bool {
 /// The element must hold a cache.
 unsafe fn is_column(element: &IUIAutomationElement, kind: UIA_CONTROLTYPE_ID) -> bool {
     // SAFETY: as documented above.
-    let toolkit = || unsafe { element.CachedFrameworkId() };
-    kind == UIA_EditControlTypeId && toolkit().is_ok_and(|id| String::from_utf16_lossy(&id) == "DirectUI")
+    kind == UIA_EditControlTypeId && unsafe { toolkit_of(element) } == "DirectUI"
 }
 
 fn is_clickable(kind: UIA_CONTROLTYPE_ID, focusable: impl Fn() -> bool) -> bool {
     /// Labels only when the app says the keyboard can reach them too: every
     /// cell of a table is a data item, and a clickable card is just a group.
-    const IF_FOCUSABLE: [UIA_CONTROLTYPE_ID; 5] = [
+    const IF_FOCUSABLE: [UIA_CONTROLTYPE_ID; 6] = [
+        UIA_DocumentControlTypeId,
         UIA_DataItemControlTypeId,
         UIA_CustomControlTypeId,
         UIA_GroupControlTypeId,

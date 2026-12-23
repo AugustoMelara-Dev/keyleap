@@ -28,7 +28,7 @@ pub(crate) enum Job {
     Click(Turn, TargetId, Click),
     ClickAt(Turn, Point, Click),
     Scroll(TargetId, Direction, Amount),
-    Forget,
+    Forget(Turn),
 }
 
 struct Hand<'a> {
@@ -63,7 +63,7 @@ pub(crate) fn work(jobs: &Receiver<Job>, shared: &Shared, answer: &Answer) {
                 mouse::click(point, how).then_some(()).ok_or(Refusal::Elevated)
             }),
             Job::Scroll(target, direction, amount) => hand.scroll(target, direction, amount),
-            Job::Forget => shared.forget(),
+            Job::Forget(turn) => shared.forget(turn),
         }
         shared.clicking.store(false, Ordering::SeqCst);
     }
@@ -79,7 +79,7 @@ impl Hand<'_> {
     ) {
         let before = on_screen();
         let result = click();
-        self.shared.forget();
+        self.shared.forget(turn);
         match result {
             Ok(()) => {
                 // From here on nobody has to wait for us.
@@ -152,10 +152,13 @@ impl Hand<'_> {
         let Some((panel, others)) = self.find(target) else {
             return;
         };
-        if let Some(point) = wheel_point(&self.automation, &panel, &others) {
-            mouse::wheel(point, direction, amount);
-        } else {
-            let _ = ask_to_scroll(&panel.reference, direction, amount);
+        match wheel_point(&self.automation, &panel, &others) {
+            Some(point) => {
+                mouse::wheel(point, direction, amount);
+            }
+            None => {
+                let _ = ask_to_scroll(&panel.reference, direction, amount);
+            }
         }
     }
 }
@@ -166,25 +169,27 @@ impl Hand<'_> {
 fn press(element: &IUIAutomationElement, window: HWND) -> bool {
     // SAFETY: an interface of the multithreaded apartment, which is ours.
     unsafe {
-        if element
-            .CachedFrameworkId()
-            .map_or(true, |id| String::from_utf16_lossy(&id) != "WPF")
-        {
+        let toolkit = element.CachedFrameworkId();
+        if toolkit.map_or(true, |id| String::from_utf16_lossy(&id) != "WPF") {
             return false;
         }
         let invoke = element.GetCurrentPatternAs::<IUIAutomationInvokePattern>(UIA_InvokePatternId);
+        if let Ok(invoke) = invoke {
+            // A click would also bring its window to the front.
+            if window != GetForegroundWindow() {
+                let _ = element.SetFocus();
+            }
+            return invoke.Invoke().is_ok();
+        }
+        // Its pattern ticks a box without telling the program that someone
+        // did. The space bar is what a person without a mouse uses.
         let toggle = element.GetCurrentPatternAs::<IUIAutomationTogglePattern>(UIA_TogglePatternId);
-        if invoke.is_err() && toggle.is_err() {
-            return false;
-        }
-        // A click would also bring its window to the front.
-        if window != GetForegroundWindow() {
-            let _ = element.SetFocus();
-        }
-        invoke
-            .and_then(|p| p.Invoke())
-            .or_else(|_| toggle?.Toggle())
-            .is_ok()
+        let focused = || {
+            element
+                .CurrentHasKeyboardFocus()
+                .is_ok_and(|focus| focus.as_bool())
+        };
+        toggle.is_ok() && element.SetFocus().is_ok() && focused() && mouse::space()
     }
 }
 

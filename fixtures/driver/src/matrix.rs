@@ -272,7 +272,10 @@ impl Case<'_> {
         if let Some(expected) = &self.expected {
             for after in &expected.after {
                 let shot = self.file(&format!("open-{}", after.clicking.replace(' ', "-")), "png");
-                let result = tries::label_what_opens(self.asking, self.opened, after, &shot);
+                let result = {
+                    let around = |name: &String| self.app.is_browser() && !expected.window.contains(name);
+                    tries::label_what_opens(self.asking, self.opened, after, around, &shot)
+                };
                 if !after.alone {
                     row.menu = yes_or_no(&result);
                 }

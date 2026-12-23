@@ -10,5 +10,9 @@ publish.workspace = true
 keyleap-core = { path = "../core" }
 keyleap-win = { path = "../win" }
 
+[build-dependencies]
+keyleap-core = { path = "../core" }
+packaging = { path = "../../packaging/look" }
+
 [lints.rust]
 unsafe_code = "forbid"

@@ -12,6 +12,7 @@ mod store;
 mod system;
 mod tray;
 mod tree;
+pub mod ui;
 mod verify;
 mod windows_list;
 

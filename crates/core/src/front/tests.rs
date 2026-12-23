@@ -163,6 +163,27 @@ fn the_shortcut_again_closes_the_labels() {
 }
 
 #[test]
+fn holding_the_shortcut_does_not_close_what_it_opened() {
+    const PERIOD: u32 = 0xBE;
+    let mut f = front();
+    f.set_shortcuts(&[crate::config::Shortcut::parse("Alt+Period")]);
+    f.platform.held.extend([ALT, PERIOD]);
+    open(&mut f, 3);
+    assert!(f.key_down(50, PERIOD, 0));
+    assert!(f.platform.drawn);
+}
+
+#[test]
+fn a_shift_let_go_before_the_letter_does_not_count() {
+    let mut f = front();
+    open(&mut f, 3);
+    f.key_down(50, SHIFT, 0);
+    f.key_up(51, SHIFT);
+    f.key_down(52, u32::from('S'), 0);
+    assert_eq!(f.platform.clicks, [(TargetId(0), Click::Left)]);
+}
+
+#[test]
 fn a_fresh_shift_makes_it_a_right_click() {
     let mut f = front();
     open(&mut f, 3);

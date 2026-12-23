@@ -222,3 +222,89 @@ fn pieces(view: &View<'_>, screen: Screen, tongue: Tongue) -> Vec<Piece> {
         View::Scroll { .. } => Vec::new(),
     }
 }
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+    use crate::target::{ForeignText, Target, TargetId};
+
+    const SCREENS: [Screen; 2] = [
+        Screen {
+            area: Rect::new(0, 0, 1920, 1080),
+            scale: 100,
+        },
+        Screen {
+            area: Rect::new(1920, 0, 5760, 2160),
+            scale: 200,
+        },
+    ];
+
+    fn entry(label: &str, x: i32) -> Entry {
+        Entry {
+            target: Target {
+                id: TargetId(x as u32),
+                rect: Rect::sized(x, 100, 80, 30),
+                name: ForeignText::new("x"),
+            },
+            label: label.into(),
+            place: Rect::sized(x, 130, 26, 20),
+        }
+    }
+
+    fn labels(entries: &[Entry], typed: &str, keep_going: bool) -> Vec<Scene> {
+        let view = View::Labels {
+            entries,
+            typed,
+            keep_going,
+        };
+        Scene::of(&view, &SCREENS, Tongue::English)
+    }
+
+    #[test]
+    fn labels_that_do_not_match_go_away() {
+        let entries = [entry("ms", 100), entry("ma", 200), entry("ps", 300)];
+        assert_eq!(labels(&entries, "", false)[0].pieces.len(), 3);
+        assert_eq!(labels(&entries, "m", false)[0].pieces.len(), 2);
+    }
+
+    #[test]
+    fn each_monitor_draws_its_own_labels() {
+        let entries = [entry("ms", 100), entry("ma", 3000)];
+        let scenes = labels(&entries, "", false);
+        assert_eq!(scenes.len(), 2);
+        for scene in &scenes {
+            assert!(scene.screen.area.encloses(&scene.bounds()));
+        }
+    }
+
+    #[test]
+    fn the_hint_goes_only_where_the_labels_are() {
+        let scenes = labels(&[entry("s", 3000)], "", true);
+        assert_eq!(scenes.len(), 1);
+        assert_eq!(scenes[0].screen, SCREENS[1]);
+    }
+
+    #[test]
+    fn everything_drawn_stays_inside_the_bounds() {
+        let entries = [entry("ms", 100), entry("ma", 200)];
+        let scene = &labels(&entries, "m", true)[0];
+        let bounds = scene.bounds();
+        let (width, height) = (bounds.width() + 20, bounds.height() + 20);
+        let mut pixels = vec![0; (width * height) as usize];
+        let mut canvas = Canvas {
+            width,
+            height,
+            pixels: &mut pixels,
+        };
+        scene.draw(
+            &mut canvas,
+            (bounds.left - 10, bounds.top - 10),
+            &crate::paint::DARK,
+        );
+        let edge = |i: i32| {
+            let (x, y) = (i % width, i / width);
+            x < 10 || y < 10 || x >= width - 10 || y >= height - 10
+        };
+        assert!((0..width * height).all(|i| !edge(i) || pixels[i as usize] == 0));
+    }
+}

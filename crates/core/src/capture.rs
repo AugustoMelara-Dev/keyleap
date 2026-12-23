@@ -33,13 +33,12 @@ impl Capture {
     /// Labels are about to appear. `held` are the keys down right now.
     pub fn start(&mut self, held: impl IntoIterator<Item = u32>) {
         self.active = true;
-        self.held_before = held.into_iter().filter(|key| !self.ours.contains(key)).collect();
+        self.held_before = held.into_iter().collect();
     }
 
     /// Labels are gone. New presses pass from this instant on.
     pub fn stop(&mut self, now: u64) {
         self.active = false;
-        self.held_before.clear();
         self.tail_ends = now + TAIL_LIMIT_MS;
     }
 

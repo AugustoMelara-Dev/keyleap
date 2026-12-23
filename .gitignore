@@ -1,3 +1,4 @@
 /target
 /evidence
 node_modules
+.claude/worktrees/

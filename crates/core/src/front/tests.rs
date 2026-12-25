@@ -8,6 +8,7 @@ use proptest::prelude::*;
 
 const SCREEN: Rect = Rect::new(0, 0, 1920, 1080);
 const ESC: u32 = 27;
+const TAB: u32 = 9;
 const SHIFT: u32 = 160;
 const CTRL: u32 = 162;
 const ALT: u32 = 164;
@@ -245,8 +246,9 @@ fn without_a_keyboard_there_are_no_labels() {
 #[test]
 fn a_modifier_kept_down_counts_for_every_click_in_a_row() {
     for (held, how) in [(CTRL, Click::Middle), (SHIFT, Click::Right)] {
-        // Soon enough for the hook to be still there, and much later.
-        for wait in [200, 2500] {
+        // Until the hook has to go. After that, nothing is clicked: see
+        // `the_hook_does_not_wait_for_the_next_letters_longer_than_it_may`.
+        for wait in [200, TAIL_LIMIT_MS - 30] {
             let mut f = front();
             open(&mut f, 3);
             f.key_down(50, 9, 0);
@@ -317,6 +319,8 @@ proptest! {
                 _ => {
                     let key = physical[a as usize % physical.len()];
                     let showing = f.session.is_showing();
+                    // Esc is ours too while labels are on their way.
+                    let cancels = key == ESC && !f.session.is_idle();
                     if f.platform.held.contains(&key) && a % 5 > 0 {
                         // The hook sees it before the key state changes.
                         let swallowed = f.platform.hooked && f.key_up(now, key);
@@ -330,11 +334,11 @@ proptest! {
                         let swallowed = f.platform.hooked && f.key_down(now, key, 0);
                         f.platform.held.insert(key);
                         prop_assert!(swallowed || !showing, "a key leaked");
-                        prop_assert!(!swallowed || showing || !new, "a key was stolen");
+                        prop_assert!(!swallowed || showing || cancels || !new, "a key was stolen");
                         if !swallowed {
                             below.insert(key);
                         }
-                        if key == ESC && showing {
+                        if key == ESC && (showing || (cancels && swallowed && new)) {
                             prop_assert!(f.session.is_idle(), "Esc did not cancel");
                         }
                     }
@@ -346,7 +350,7 @@ proptest! {
             prop_assert!(!tail || f.deadline().is_some(), "Esc is never given back");
             prop_assert_eq!(f.platform.hooked, f.hooked);
             prop_assert!(f.hooked || !f.session.is_showing(), "labels without a keyboard");
-            prop_assert!(!f.hooked || f.session.is_showing() || f.hook_ends.is_some(), "endless hook");
+            prop_assert!(!f.hooked || f.session.is_showing() || f.hook_ends.is_some_and(|end| now < end), "endless hook");
         }
         f.handle(now, Event::Stop);
         while let Some(due) = f.deadline() {
@@ -448,4 +452,53 @@ fn a_key_for_the_menu_while_it_is_read_leaves_the_menu_alone() {
         );
         assert_eq!(f.platform.drawn && f.platform.hooked, !touched);
     }
+}
+
+/// Tab, and then a middle click: Ctrl stays down while the next letters come.
+fn after_a_middle_click_in_a_row() -> Front<Fake> {
+    let mut f = front();
+    open(&mut f, 3);
+    f.key_down(50, TAB, 0);
+    f.key_up(51, TAB);
+    f.key_down(60, CTRL, 0);
+    f.key_down(70, u32::from('S'), 0);
+    f.key_up(80, u32::from('S'));
+    let turn = *f.platform.pending.last().unwrap();
+    f.handle(700, Event::Clicked { turn });
+    f
+}
+
+#[test]
+fn the_hook_does_not_wait_for_the_next_letters_longer_than_it_may() {
+    let mut f = after_a_middle_click_in_a_row();
+    assert!(f.platform.hooked);
+    let end = 70 + TAIL_LIMIT_MS;
+    assert_eq!(f.deadline(), Some(end));
+    f.handle(end, Event::Tick);
+    assert!(!f.platform.hooked && f.is_idle());
+    // Letters now would be for a click without Ctrl.
+    let turn = *f.platform.pending.last().unwrap();
+    f.handle(
+        end + 10,
+        Event::Found {
+            turn,
+            targets: targets(3),
+            last: true,
+        },
+    );
+    assert!(!f.platform.drawn && !f.platform.hooked);
+    assert_eq!(f.platform.notices, [Notice::AppNotAnswering]);
+}
+
+#[test]
+fn escape_cancels_between_two_clicks_with_ctrl_down() {
+    let mut f = after_a_middle_click_in_a_row();
+    assert!(f.key_down(800, ESC, 0));
+    assert!(f.session.is_idle());
+    assert!(f.key_up(810, ESC));
+    f.key_up(820, CTRL);
+    assert!(f.is_idle());
+    // Any other key is for the program below.
+    let mut f = after_a_middle_click_in_a_row();
+    assert!(!f.key_down(800, u32::from('X'), 0));
 }

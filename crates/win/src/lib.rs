@@ -10,6 +10,7 @@ mod mouse;
 mod overlay;
 mod programs;
 mod reader;
+mod same;
 mod store;
 mod system;
 mod tray;

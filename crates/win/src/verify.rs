@@ -3,114 +3,20 @@
 
 use std::time::Duration;
 
-use keyleap_core::geometry::{Point, Rect};
+use keyleap_core::geometry::Point;
+use keyleap_core::hit::{Layer, Under, whose};
 use keyleap_core::session::Refusal;
-use keyleap_core::target::{ForeignText, click_points, fills, link_points};
+use keyleap_core::target::{click_points, fills, link_points};
 use windows::Win32::Foundation::*;
 use windows::Win32::UI::Accessibility::*;
 use windows::Win32::UI::WindowsAndMessaging::*;
 
-use crate::kinds::{is_pressed_on_its_own, name_of};
-use crate::tree::{Automation, Element, Row};
+use crate::kinds::{is_item, is_pressed_on_its_own, name_of};
+use crate::tree::{Automation, Element};
 use crate::windows_list::rect_of;
 
-/// Sub-pixel layouts report a pixel more or less from one reading to the next.
-const TOLERANCE_PX: i32 = 2;
 /// Parents to climb from what is under the point, looking for our element.
 const MAX_CLIMB: usize = 24;
-
-fn moved(before: &Rect, now: &Rect) -> bool {
-    [
-        before.left - now.left,
-        before.top - now.top,
-        before.right - now.right,
-        before.bottom - now.bottom,
-    ]
-    .iter()
-    .any(|difference| difference.abs() > TOLERANCE_PX)
-}
-
-/// The element as it is now, if it is still what the label was on.
-pub(crate) fn unchanged(
-    automation: &Automation,
-    element: &Element,
-    others: &[Element],
-) -> Result<IUIAutomationElement, Refusal> {
-    // SAFETY: interfaces of the multithreaded apartment, which is ours.
-    unsafe {
-        let now = element
-            .reference
-            .BuildUpdatedCache(&automation.single)
-            .map_err(|_| Refusal::Gone)?;
-        let rect = now.CachedBoundingRectangle().map_err(|_| Refusal::Gone)?;
-        let hidden = now.CachedIsOffscreen().is_ok_and(|hidden| hidden.as_bool());
-        // Lists use the same element for one item and then for another.
-        let another = now.CachedControlType() != Ok(element.kind) || name_of(&now) != element.name;
-        if hidden || another || !IsWindow(Some(element.window)).as_bool() {
-            return Err(Refusal::Gone);
-        }
-        if moved(&element.reported, &rect_of(rect)) {
-            return Err(Refusal::Moved);
-        }
-        if let Some(row) = &element.row
-            && !is_the_same_row(automation, element, row, others)
-        {
-            return Err(Refusal::Gone);
-        }
-        Ok(now)
-    }
-}
-
-/// "Delete" says nothing about what it deletes: the row does.
-///
-/// # Safety
-/// On a thread of the multithreaded apartment.
-unsafe fn is_the_same_row(automation: &Automation, element: &Element, row: &Row, others: &[Element]) -> bool {
-    let same_name = |other: &Element| other.name == row.name && other.is_row();
-    let tells_apart = !row.name.as_str().is_empty() && others.iter().filter(|o| same_name(o)).count() < 2;
-    if tells_apart && element.is_row() {
-        // Its own name, already compared.
-        return true;
-    }
-    // SAFETY: as documented above.
-    unsafe {
-        let request = if tells_apart {
-            &automation.single
-        } else {
-            &automation.subtree
-        };
-        row.reference.BuildUpdatedCache(request).is_ok_and(|now| {
-            if tells_apart {
-                name_of(&now) == row.name
-            } else {
-                texts(&now) == texts(&row.reference)
-            }
-        })
-    }
-}
-
-/// The first names inside a row, in order.
-///
-/// # Safety
-/// The element must hold a cached subtree.
-unsafe fn texts(row: &IUIAutomationElement) -> Vec<ForeignText> {
-    const ENOUGH: usize = 48;
-    let mut found = Vec::new();
-    let mut stack = vec![row.clone()];
-    while let Some(element) = stack.pop()
-        && found.len() < ENOUGH
-    {
-        // SAFETY: as documented above.
-        unsafe {
-            found.push(name_of(&element));
-            if let Ok(children) = element.GetCachedChildren() {
-                let count = children.Length().unwrap_or(0);
-                stack.extend((0..count).rev().filter_map(|i| children.GetElement(i).ok()));
-            }
-        }
-    }
-    found
-}
 
 /// Longer than the pages of these tests take to say what is on a point.
 const ASK_AGAIN: Duration = Duration::from_millis(25);
@@ -176,13 +82,6 @@ fn at(point: Point) -> POINT {
 }
 
 /// What a click on a point would reach.
-#[derive(Clone, Copy, PartialEq, Eq)]
-enum Under {
-    Ours,
-    Another,
-    Unknown,
-}
-
 fn under(automation: &Automation, element: &Element, others: &[Element], point: Point, click: bool) -> Under {
     if window_at(point) != element.window {
         return Under::Another;
@@ -214,8 +113,7 @@ fn under(automation: &Automation, element: &Element, others: &[Element], point: 
     }
 }
 
-/// Whether `hit` is our element or a mere part of it, like the text of a link.
-/// A button on a card is not part of the card: it has a life of its own.
+/// The elements from `hit` to the top, and what each one means for a click.
 ///
 /// # Safety
 /// On a thread of the multithreaded apartment. `hit` must hold a cache.
@@ -246,49 +144,63 @@ unsafe fn climb(
         {
             return Under::Ours;
         }
-        let around = if click && element.writes {
-            holders(automation, &walker, element)
+        // Only what is around ours, never what is beside it: of two in the same
+        // place, one covers the other.
+        let around = if click && (element.writes || others.iter().any(|o| is_twin(o, element))) {
+            wrappers(automation, &walker, element)
         } else {
             Vec::new()
         };
-        let mut current = hit;
-        for _ in 0..MAX_CLIMB {
-            if same(&current, &element.reference) || around.iter().any(|holder| same(&current, holder)) {
-                return Under::Ours;
-            }
+        let layer = |current: &IUIAutomationElement| {
+            let ours = same(current, &element.reference);
+            let known = others.iter().find(|other| same(current, &other.reference));
+            let wraps_ours = around.iter().any(|wrapper| same(current, wrapper));
             let rect = current.CachedBoundingRectangle().map(rect_of).unwrap_or_default();
-            // They were one on top of the other when the label was shown, and
-            // got one for both.
-            let twins = |other: &&&Element| {
-                fills(&rect, &element.area) && fills(&element.area, &rect) && same(&current, &other.reference)
+            let kind = current.CachedControlType().unwrap_or_default();
+            let pressed = click && is_pressed_on_its_own(kind);
+            // A list box is made of buttons that do what it does.
+            let part = element.is_made_of_parts();
+            let expected = || {
+                let name = name_of(current);
+                let as_it_was = known.is_some_and(|known| known.name == name);
+                // Two of them with the same place: nobody knows which was on top.
+                let rival = |o: &&Element| {
+                    is_twin(o, element) && is_pressed_on_its_own(o.kind) && !is_item(o.kind) && o.name != name
+                };
+                name == element.name || (as_it_was && !others.iter().any(rival))
             };
-            if click && others.iter().any(|other| twins(&other)) {
-                return Under::Ours;
+            Layer {
+                ours,
+                wraps_ours: wraps_ours && (element.writes || known.is_some()),
+                control: !ours && !wraps_ours && !part && (pressed || known.is_some()),
+                fills: fills(&rect, &element.area),
+                expected: !click || expected(),
             }
-            // One that fills ours is ours with another name: `tidy` gave the
-            // two of them a single label.
-            if !fills(&rect, &element.area) && !element.is_made_of_parts() {
-                let kind = current.CachedControlType().unwrap_or_default();
-                let labelled = || others.iter().any(|other| same(&current, &other.reference));
-                if (click && is_pressed_on_its_own(kind)) || labelled() {
-                    return Under::Another;
-                }
-            }
-            match walker.GetParentElementBuildCache(&current, &automation.single) {
-                Ok(parent) => current = parent,
-                Err(_) => return Under::Unknown,
-            }
-        }
-        Under::Unknown
+        };
+        let mut next = Some(hit);
+        let layers = std::iter::from_fn(|| {
+            let current = next.take()?;
+            let layer = layer(&current);
+            next = walker
+                .GetParentElementBuildCache(&current, &automation.single)
+                .ok();
+            Some(layer)
+        });
+        whose(layers.take(MAX_CLIMB))
     }
 }
 
-/// Editors draw their text beside the field where it is written: both are in
-/// something of the same size.
+/// In the same place, so both got one label.
+fn is_twin(other: &Element, element: &Element) -> bool {
+    fills(&other.area, &element.area) && fills(&element.area, &other.area)
+}
+
+/// What is around an element with its same size. Editors draw their text there,
+/// beside the field where it is written.
 ///
 /// # Safety
 /// As `climb`.
-unsafe fn holders(
+unsafe fn wrappers(
     automation: &Automation,
     walker: &IUIAutomationTreeWalker,
     element: &Element,

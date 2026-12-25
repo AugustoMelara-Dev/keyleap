@@ -32,34 +32,52 @@ fn change(app: &Opened) {
     point_at(page.center().x, page.bottom - 60);
 }
 
-fn try_one(asking: Asking, app: &Opened, name: &str, says: &str, changes: bool) -> Result<String, String> {
-    face(app.window);
+fn label_on(asking: Asking, name: &str) -> Result<String, String> {
     asking.labels()?;
     let named = |seen: &Seen| label_named(seen, name, asking.area).is_some();
-    let seen = asking.eyes.wait(1500, named).ok_or("no label on it")?;
-    let label = label_named(&seen, name, asking.area).ok_or("no label on it")?;
-    if changes {
-        change(app);
+    let seen = asking.eyes.wait(1500, named);
+    let label = seen.and_then(|seen| label_named(&seen, name, asking.area));
+    if label.is_none() {
+        asking.close_all()?;
     }
+    label.ok_or("no label on it".into())
+}
+
+fn as_it_was(asking: Asking, app: &Opened, name: &str, says: &str) -> Result<String, String> {
+    face(app.window);
+    let label = label_on(asking, name)?;
     let landing = land(app, says, &label);
     let said = message();
     asking.close_all()?;
-    match (landing, changes) {
-        (Landing::Right, false) => Ok("reached".into()),
-        (Landing::Nowhere, true) if !said.is_empty() => Ok(format!("nothing was clicked: {said:?}")),
-        (Landing::Nowhere, _) => Err(format!("nothing happened: {said:?}")),
-        (Landing::Wrong(other), _) => Err(format!("it reached {other:?}")),
-        (Landing::Right, true) => Err("it was clicked, and it is not there any more".into()),
+    match landing {
+        Landing::Right => Ok("reached".into()),
+        Landing::Nowhere => Err(format!("nothing happened: {said:?}")),
+        Landing::Wrong(other) => Err(format!("it reached {other:?}")),
+    }
+}
+
+fn after_it_changed(asking: Asking, app: &Opened, name: &str, says: &str) -> Result<String, String> {
+    face(app.window);
+    let label = label_on(asking, name)?;
+    change(app);
+    let landing = land(app, says, &label);
+    let said = message();
+    asking.close_all()?;
+    // Back to how it was, for the next one.
+    change(app);
+    match landing {
+        Landing::Nowhere if !said.is_empty() => Ok(format!("nothing was clicked: {said:?}")),
+        Landing::Nowhere => Err("nothing happened, without a word".into()),
+        Landing::Right => Err("it was clicked, and it is not there any more".into()),
+        Landing::Wrong(other) => Err(format!("it reached {other:?}")),
     }
 }
 
 pub fn run(asking: Asking, app: &Opened, report: &mut Report) {
     for (name, says) in CASES {
-        let same = try_one(asking, app, name, says, false);
+        let same = as_it_was(asking, app, name, says);
         report.check(&format!("{name:?} as it was"), same);
-        let changed = try_one(asking, app, name, says, true);
+        let changed = after_it_changed(asking, app, name, says);
         report.check(&format!("{name:?} after it changed"), changed);
-        // Back to how it was, for the next one.
-        change(app);
     }
 }

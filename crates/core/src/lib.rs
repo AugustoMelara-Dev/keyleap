@@ -8,6 +8,7 @@ pub mod geometry;
 #[rustfmt::skip]
 mod glyphs;
 pub mod grid;
+pub mod hit;
 pub mod keys;
 pub mod labels;
 pub mod layout;

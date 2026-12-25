@@ -19,8 +19,9 @@ use windows::Win32::UI::WindowsAndMessaging::GetForegroundWindow;
 use crate::kinds::toolkit_of;
 use crate::mouse;
 use crate::reader::{Answer, Shared};
+use crate::same::unchanged;
 use crate::tree::{Automation, Element};
-use crate::verify::{safe_point, unchanged, wheel_point, window_at};
+use crate::verify::{safe_point, wheel_point, window_at};
 use crate::windows_list::{has_title_bar, is_above_us, on_screen};
 
 /// How long after a click a menu may take to show up.

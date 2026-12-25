@@ -1,5 +1,6 @@
 //! What the reader finds on screen.
 
+use std::cmp::Reverse;
 use std::fmt;
 
 use crate::geometry::{Point, Rect};
@@ -102,10 +103,11 @@ pub fn is_taken(rect: &Rect, controls: &[Rect]) -> bool {
 
 /// Removes what nobody would want a second label for, and sorts by reading
 /// order. A row and the only link inside it take the same click: the smaller
-/// one stays, because its rectangle is where people look.
+/// one stays, because its rectangle is where people look. Of two with the very
+/// same place, the one read last: it is inside the other, or on top of it.
 pub fn tidy(mut targets: Vec<Target>) -> Vec<Target> {
     targets.retain(|t| t.rect.width() >= 3 && t.rect.height() >= 3);
-    targets.sort_by_key(|t| (t.rect.area(), t.id));
+    targets.sort_by_key(|t| (t.rect.area(), Reverse(t.id)));
     let mut kept: Vec<Target> = Vec::with_capacity(targets.len());
     for target in targets {
         let twin = kept.iter().any(|k| fills(&k.rect, &target.rect));
@@ -194,6 +196,12 @@ mod tests {
             target(2, Rect::sized(2, 1, 95, 28)),
         ]);
         assert_eq!(ids(&kept), [2]);
+    }
+
+    #[test]
+    fn of_two_in_the_same_place_the_one_on_top_gets_the_label() {
+        let place = Rect::sized(0, 0, 100, 30);
+        assert_eq!(ids(&tidy(vec![target(1, place), target(2, place)])), [2]);
     }
 
     #[test]

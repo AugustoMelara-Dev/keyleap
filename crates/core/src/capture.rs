@@ -53,6 +53,12 @@ impl Capture {
         !self.active && (self.ours.is_empty() || now >= self.tail_ends)
     }
 
+    /// A key that just went down is for us, though labels are gone. Not one
+    /// that the app below saw go down before.
+    pub fn take(&mut self, key: u32) -> bool {
+        !self.held_before.contains(&key) && self.ours.insert(key)
+    }
+
     /// Down right now, whoever saw it go down.
     pub fn holds(&self, key: u32) -> bool {
         self.ours.contains(&key) || self.held_before.contains(&key)

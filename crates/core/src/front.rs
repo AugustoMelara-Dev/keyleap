@@ -101,9 +101,8 @@ impl<P: Platform> Front<P> {
 
     /// When `Event::Tick` has to arrive, if nothing else does before.
     pub fn deadline(&self) -> Option<u64> {
-        let hook_ends = self.hook_ends.filter(|_| !self.waits_with_a_modifier());
         let look = self.escape_tail.as_ref().map(|tail| tail.next_look);
-        let all = [self.session.deadline(), hook_ends, look];
+        let all = [self.session.deadline(), self.hook_ends, look];
         all.into_iter().flatten().min()
     }
 
@@ -135,6 +134,12 @@ impl<P: Platform> Front<P> {
         };
         let effects = self.session.handle(now, event);
         self.apply(now, effects);
+        if self.waits_with_a_modifier() && self.hook_ends.is_some_and(|end| now >= end) {
+            // The next letters would come without the Ctrl that is still down,
+            // and be for another click. Better none.
+            let undo = self.session.handle(u64::MAX, Event::Tick);
+            self.apply(now, undo);
+        }
         self.release_hook(now);
         self.release_escape(now);
     }
@@ -143,6 +148,11 @@ impl<P: Platform> Front<P> {
     pub fn key_down(&mut self, now: u64, key: u32, scan: u32) -> bool {
         let verdict = self.capture.key_down(key, now);
         let Verdict::Swallow { fresh } = verdict else {
+            if key == ESCAPE && self.waits_with_a_modifier() && self.capture.take(key) {
+                // With Ctrl down it is not the shortcut that `watch_escape` has.
+                self.handle(now, Event::Key(Key::of(Code::Escape)));
+                return true;
+            }
             self.release_hook(now);
             return false;
         };
@@ -195,7 +205,7 @@ impl<P: Platform> Front<P> {
 
     /// Between two clicks in a row with Ctrl or Shift kept down. Without the
     /// hook nobody would tell us that it is still there, or that it went up.
-    /// The session has a deadline then, so this ends.
+    /// It ends with `hook_ends`.
     fn waits_with_a_modifier(&self) -> bool {
         !self.modifiers.is_empty() && self.session.deadline().is_some()
     }

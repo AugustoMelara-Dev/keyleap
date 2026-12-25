@@ -1,5 +1,6 @@
 //! Reads one window in a single trip and keeps what can be clicked.
 
+use std::rc::Rc;
 use std::sync::{Arc, Mutex};
 
 use keyleap_core::geometry::Rect;
@@ -12,6 +13,7 @@ use windows::Win32::UI::Accessibility::*;
 use windows::core::{Interface, Result};
 
 use crate::kinds::*;
+use crate::same::{Near, Spot};
 use crate::windows_list::{Visible, class_of, rect_of};
 
 /// The item of a list that an element is in, or is.
@@ -39,7 +41,10 @@ pub(crate) struct Element {
     pub name: ForeignText,
     pub window: HWND,
     pub row: Option<Arc<Row>>,
-    /// A place to write in. What is around its text is still the place.
+    /// Outside of rows: the row tells more.
+    pub near: Option<Arc<Near>>,
+    /// What holds the tiny field of an editor. What is around its text is still
+    /// the place to write in.
     pub writes: bool,
     /// Part of a web page, not of the browser.
     pub in_page: bool,
@@ -80,6 +85,8 @@ pub(crate) struct Automation {
     panels: IUIAutomationCacheRequest,
     menu_item: IUIAutomationCondition,
     pub single: IUIAutomationCacheRequest,
+    /// Goes through the same elements that `subtree` reads.
+    pub in_sight: IUIAutomationTreeWalker,
 }
 
 /// How long an app may take to hand over an element, and then its contents.
@@ -103,9 +110,9 @@ impl Automation {
             }
             let subtree = request(&uia)?;
             subtree.SetTreeScope(TreeScope_Subtree)?;
-            subtree.SetTreeFilter(
-                &uia.CreatePropertyCondition(UIA_IsOffscreenPropertyId, &VARIANT::from(false))?,
-            )?;
+            let seen = uia.CreatePropertyCondition(UIA_IsOffscreenPropertyId, &VARIANT::from(false))?;
+            subtree.SetTreeFilter(&seen)?;
+            let in_sight = uia.CreateTreeWalker(&seen)?;
             let panels = subtree.Clone()?;
             for property in [
                 UIA_ScrollVerticallyScrollablePropertyId,
@@ -124,6 +131,7 @@ impl Automation {
                 subtree,
                 panels,
                 single,
+                in_sight,
                 menu_item,
             })
         }
@@ -263,6 +271,7 @@ impl Walk<'_> {
     unsafe fn visit(&mut self, root: &IUIAutomationElement) {
         let start = Place {
             row: None,
+            spot: None,
             clip: self.visible.area,
             holder: None,
             in_page: false,
@@ -304,8 +313,19 @@ impl Walk<'_> {
                 if rect.width() >= PANEL && rect.height() >= ONE_LINE {
                     place.holder = Some(element);
                 }
-                let inside = children.into_iter().rev();
-                stack.extend(inside.map(|child| (child, place.clone(), depth + 1)));
+                let (brothers, above) = (Rc::new(children), place.spot.take());
+                stack.extend(brothers.iter().enumerate().rev().map(|(at, child)| {
+                    let spot = Some(Rc::new(Spot {
+                        brothers: brothers.clone(),
+                        at,
+                        above: above.clone(),
+                    }));
+                    let place = Place {
+                        spot,
+                        ..place.clone()
+                    };
+                    (child.clone(), place, depth + 1)
+                }));
             }
         }
     }
@@ -372,7 +392,12 @@ impl Walk<'_> {
                 name: name_of(element),
                 window: self.visible.window,
                 row: place.row.clone(),
-                writes,
+                near: if place.row.is_none() && holder.is_none() {
+                    Near::of(place.spot.as_ref()).map(Arc::new)
+                } else {
+                    None
+                },
+                writes: holder.is_some(),
                 in_page: place.in_page,
                 in_menu: place.in_menu || kind == UIA_MenuItemControlTypeId,
             });
@@ -385,6 +410,7 @@ impl Walk<'_> {
 #[derive(Clone)]
 struct Place {
     row: Option<Arc<Row>>,
+    spot: Option<Rc<Spot>>,
     /// What the panels around it let see.
     clip: Rect,
     /// The closest one big enough to be clicked.

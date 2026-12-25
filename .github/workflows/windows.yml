@@ -29,7 +29,7 @@ env:
 jobs:
   desktop:
     runs-on: windows-latest
-    timeout-minutes: 15
+    timeout-minutes: 20
     steps:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
         with:
@@ -40,7 +40,7 @@ jobs:
       - name: Build
         run: cargo build --release -p keyleap -p keyleap-settings -p driver -p fixture-win32
       - name: Use the app on a desktop
-        timeout-minutes: 6
+        timeout-minutes: 10
         shell: pwsh
         run: |
           New-Item -ItemType Directory -Force evidence | Out-Null
@@ -48,7 +48,7 @@ jobs:
           # The runner's own console window would sit under everything we test.
           (New-Object -ComObject Shell.Application).MinimizeAll()
           Get-Item target\release\keyleap.exe, target\release\keyleap-settings.exe | ForEach-Object { "$($_.Name): $($_.Length) bytes" } | Tee-Object evidence\size.txt
-          target\release\driver.exe evidence 200 2>&1 | Tee-Object evidence\driver.txt
+          target\release\driver.exe evidence 1000 2>&1 | Tee-Object evidence\driver.txt
           exit $LASTEXITCODE
       - uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
         if: always()

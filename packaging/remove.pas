@@ -3,7 +3,7 @@
 
 const
   ROOM = 440;
-  HIGH = 172;
+  TALL = 172;
   MARGIN = 32;
 
 { Windows remembers whether each icon next to the clock is hidden, by program. }
@@ -27,7 +27,7 @@ procedure InitializeUninstallProgressForm;
 begin
   with UninstallProgressForm do begin
     ClientWidth := ScaleX(ROOM);
-    ClientHeight := ScaleY(HIGH);
+    ClientHeight := ScaleY(TALL);
     WizardSmallBitmapImage.Visible := False;
     CancelButton.Visible := False;
     { They follow the window down to nothing. }
@@ -54,7 +54,7 @@ var
   Button: TNewButton;
   I, Left: Integer;
 begin
-  Form := CreateCustomForm(ROOM, HIGH, True, True);
+  Form := CreateCustomForm(ROOM, TALL, True, True);
   try
     Form.Caption := '{#AppName}';
     Form.Position := poScreenCenter;

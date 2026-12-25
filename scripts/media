@@ -1,0 +1,20 @@
+#!/usr/bin/env bash
+# Makes the GIF of the README and the video of the launch from the films of a run:
+#   scripts/media <folder with demo.mp4 and the others> <video.mp4>
+# The films are the artifact of the "windows" workflow. Needs ffmpeg.
+set -euo pipefail
+films=$1 video=$2
+gif=$(dirname "$0")/../docs/media/keyleap.gif
+
+ffmpeg -v error -y -ss 0.6 -i "$films/demo.mp4" -vf "crop=1200:675:160:130,fps=12,scale=960:-1:flags=lanczos,split[a][b];[a]palettegen=max_colors=160:stats_mode=diff[p];[b][p]paletteuse=dither=none:diff_mode=rectangle" "$gif"
+
+inputs=() parts='' count=0
+for film in demo search everywhere grid right-click; do
+    inputs+=(-i "$films/$film.mp4")
+    parts+="[$count:v]setsar=1,fps=30[v$count];"
+    count=$((count + 1))
+done
+joined=$(printf '[v%d]' $(seq 0 $((count - 1))))
+ffmpeg -v error -y "${inputs[@]}" -filter_complex "$parts${joined}concat=n=$count:v=1[out]" -map '[out]' -t 30 \
+    -c:v libx264 -crf 20 -pix_fmt yuv420p -movflags +faststart "$video"
+ls -l "$gif" "$video"

@@ -207,6 +207,7 @@ impl Automation {
             pages: Vec::new(),
             full_pages: 0,
         };
+        let started = std::time::Instant::now();
         // SAFETY: interfaces created and used on this thread.
         unsafe {
             // Asked for again every time: VS Code replaces its root as it starts.
@@ -215,9 +216,12 @@ impl Automation {
                 Purpose::Click => &self.subtree,
                 Purpose::Scroll => &self.panels,
             };
-            walk.visit(&root.BuildUpdatedCache(request)?);
+            let built = root.BuildUpdatedCache(request)?;
+            eprint!("READ built {:?}", started.elapsed());
+            walk.visit(&built);
             Near::fill(&mut walk.elements, &walk.spots);
         }
+        eprint!(" walked {:?}", started.elapsed());
         // Firefox does not say what scrolls.
         if walk.elements.is_empty() {
             walk.elements = walk.maybe;
@@ -252,6 +256,11 @@ impl Automation {
             let holds_others = e.kind == UIA_GroupControlTypeId && !e.writes;
             !(purpose == Purpose::Click && holds_others && is_taken(&e.area, &controls))
         });
+        eprintln!(
+            " checked {:?}, {} elements",
+            started.elapsed(),
+            walk.elements.len()
+        );
         let browser = class.starts_with("Chrome_WidgetWin") || class == "MozillaWindowClass";
         Ok(Reading {
             incomplete: walk.full_pages < walk.pages.len() || (browser && walk.pages.is_empty()),

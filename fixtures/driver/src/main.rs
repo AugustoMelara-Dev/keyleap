@@ -26,6 +26,8 @@ mod modes;
 #[cfg(windows)]
 mod outside;
 #[cfg(windows)]
+mod probe;
+#[cfg(windows)]
 mod scale;
 #[cfg(windows)]
 mod spy;

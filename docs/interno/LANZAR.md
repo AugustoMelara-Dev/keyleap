@@ -12,7 +12,7 @@ Lo que hacés vos, en orden. Nada de esto está hecho y nada se publica solo.
 
 ## Unir
 
-5. Abrí un pull request de `claude/compassionate-cerf-hb4w7p` a `main` y esperá que `verify`, `windows` y `matrix` queden en verde.
+5. El pull request a `main` ya está abierto: https://github.com/AugustoMelara-Dev/keyleap/pull/1. Esperá que `verify`, `windows` y `matrix` queden en verde.
 6. En la rama, antes de unir, borrá lo interno. Guardá una copia fuera del repo de `lanzamiento.md`, `primeras-tareas.md`, `signpath.md` y este archivo.
 ```bash
 git rm -r docs/interno

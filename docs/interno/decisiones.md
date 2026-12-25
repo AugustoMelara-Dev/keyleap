@@ -85,3 +85,8 @@
 | 2026-12-25 | Una quinta ronda de jueces, solo donde algo cambió | El encargo ponía cuatro. Augusto pidió después que todo quedara profesional |
 | 2026-12-25 | En el primer uso, el ícono de la ventana no lleva etiqueta | No es un botón para practicar, y abre un menú que confunde |
 | 2026-12-25 | La última ventana del desinstalador se pone al frente a mano, sin una prueba que haya fallado antes | Quedó detrás de otra una sola vez (package 51733091519, en una captura). Con otra ventana abierta a propósito, la prueba pasó también sin el arreglo: no se pudo repetir. La prueba queda |
+| 2026-12-25 | En la página se puede intentar engañar a la app: un aviso cae sobre «Borrar» justo después de su letra | La regla central se entiende mejor si uno la prueba |
+| 2026-12-25 | Dentro de la tabla de una página, un botón se reconoce por toda su línea y no por su celda | En Firefox, el «Archivar» de Ana pasó a ser el de Bob y el clic llegó. La prueba falló primero (matrix 51749126015) |
+| 2026-12-25 | Se siguen leyendo todos los textos de una ventana, no solo los controles | Leer menos bajó una página de 300 enlaces de 83 a 52 ms, pero se pierde el texto que distingue dos cosas con el mismo nombre: el clic llegó a otra (matrix 51748089689) |
+| 2026-12-25 | Ajustes usa un solo tipo de renglón y de interruptor | Atajos tenía interruptores, y Programas y Windows, casillas |
+| 2026-12-25 | El menú de la bandeja sigue siendo el de Windows, sin tema oscuro propio | Oscurecerlo pide funciones que Microsoft no documenta |

@@ -158,10 +158,11 @@ pub fn draw_control(state: &State, pen: &mut Pen<'_, '_>, control: &Control, tou
             // Done is behind: what is left to press weighs more.
             pen.outlined(place, c.background, c.divider, 1);
             let style = pen.style(Font::Text, 20, c.second);
-            // The word stays where it was.
-            let left = place.center().x - style.width(&control.name) / 2 - 32;
+            // The mark and the word are centred as one.
+            let left = place.center().x - (style.width(&control.name) + 32) / 2;
             pen.check_mark(Rect::sized(left, place.center().y - 11, 22, 22), c.second);
-            pen.centered(style, place, &control.name);
+            let word = Rect::new(left + 32, place.top, place.right, place.bottom);
+            pen.left(style, word, &control.name);
         }
         Id::Practice(_) => {
             pen.choice(place, false, touch);

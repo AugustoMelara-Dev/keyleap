@@ -84,6 +84,7 @@ function changed() {
   const showing = core.isShowing;
   byId("show").textContent = showing && keyboard.what === "labels" ? words.hide : words.show;
   byId("show-grid").textContent = showing && keyboard.what === "grid" ? words.grid.hide : words.grid.show;
+  document.documentElement.classList.toggle("showing-grid", showing && keyboard.what === "grid");
   offerLetters();
 }
 

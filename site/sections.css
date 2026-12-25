@@ -119,12 +119,49 @@ main > section + section {
 
   .map .water {
     stroke: color-mix(in srgb, Canvas 70%, GrayText);
+    filter: drop-shadow(0 1px GrayText) drop-shadow(0 -1px GrayText);
   }
 
   .map .street {
     stroke: GrayText;
     stroke-width: 1;
   }
+}
+
+.squares {
+  position: absolute;
+  left: calc(59% + 22px);
+  top: calc(25% + 24px);
+  pointer-events: none;
+}
+
+/* What the grid does, before it is there: a square around the café. */
+.squares::before,
+.squares::after {
+  content: "";
+  position: absolute;
+}
+
+.squares::before {
+  --line: color-mix(in srgb, var(--ink) 45%, transparent);
+  inset: -768px -1920px;
+  background:
+    repeating-linear-gradient(90deg, var(--line) 0 1px, transparent 1px 120px) 87px 0,
+    repeating-linear-gradient(var(--line) 0 1px, transparent 1px 96px) 0 48px;
+}
+
+.squares::after {
+  box-sizing: border-box;
+  width: 121px;
+  height: 97px;
+  margin: -48px -33px;
+  border: 3px solid var(--ink);
+}
+
+.showing-grid .squares,
+.hit .squares,
+.still .squares {
+  display: none;
 }
 
 .cafe {

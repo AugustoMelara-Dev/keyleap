@@ -153,8 +153,8 @@ pub fn theme(theme: Theme) -> Pair {
 }
 
 pub const AUTO_THEME: Pair = (
-    "Auto follows Windows: dark labels in light mode, light ones in dark.",
-    "Auto sigue a Windows: oscuras en modo claro, claras en modo oscuro.",
+    "Auto follows Windows: dark labels on light, light on dark.",
+    "Auto sigue a Windows: oscuras sobre claro y al revés.",
 );
 
 pub const CONTRAST_THEME: Pair = (

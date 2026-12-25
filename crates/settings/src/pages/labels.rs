@@ -90,7 +90,7 @@ pub fn draw(state: &State, pen: &mut Pen<'_, '_>) {
         } else {
             LOOKS + 78
         };
-        let place = Rect::new(LEFT, top, RIGHT, top + 20);
+        let place = Rect::new(LEFT, top, END, top + 20);
         pen.left(quiet, place, say(tongue, help));
     }
     preview(state, pen);

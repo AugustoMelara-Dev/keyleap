@@ -37,12 +37,23 @@ pub trait Platform {
     fn tell(&mut self, notice: Notice);
 }
 
+const ESCAPE: u32 = 0x1B;
+/// How often to look whether Esc is still down.
+const ESCAPE_CHECK_MS: u64 = 30;
+
+/// `Esc` cancelled before the hook was there, and is still down.
+struct EscapeTail {
+    next_look: u64,
+    limit: u64,
+}
+
 pub struct Front<P> {
     session: Session,
     capture: Capture,
     hooked: bool,
     /// When the hook has to go even if a key never came up.
     hook_ends: Option<u64>,
+    escape_tail: Option<EscapeTail>,
     /// Modifier keys pressed since labels appeared.
     modifiers: BTreeSet<(u32, u8)>,
     shortcuts: Vec<Shortcut>,
@@ -56,6 +67,7 @@ impl<P: Platform> Front<P> {
             capture: Capture::default(),
             hooked: false,
             hook_ends: None,
+            escape_tail: None,
             modifiers: BTreeSet::new(),
             shortcuts: Vec::new(),
             platform,
@@ -82,13 +94,16 @@ impl<P: Platform> Front<P> {
     /// When `Event::Tick` has to arrive, if nothing else does before.
     pub fn deadline(&self) -> Option<u64> {
         let hook_ends = self.hook_ends.filter(|_| !self.waits_with_a_modifier());
-        [self.session.deadline(), hook_ends].into_iter().flatten().min()
+        let look = self.escape_tail.as_ref().map(|tail| tail.next_look);
+        let all = [self.session.deadline(), hook_ends, look];
+        all.into_iter().flatten().min()
     }
 
     pub fn handle(&mut self, now: u64, event: Event) {
         let effects = self.session.handle(now, event);
         self.apply(now, effects);
         self.release_hook(now);
+        self.release_escape(now);
     }
 
     /// Called from the hook. True when the app below must not see the key.
@@ -156,6 +171,9 @@ impl<P: Platform> Front<P> {
     /// for the password.
     pub fn lose_track(&mut self, now: u64) {
         self.handle(now, Event::Stop);
+        if self.escape_tail.take().is_some() {
+            self.platform.watch_escape(false);
+        }
         self.modifiers.clear();
         self.capture.forget();
         self.release_hook(now);
@@ -168,6 +186,21 @@ impl<P: Platform> Front<P> {
             self.capture.forget();
             self.modifiers.clear();
             self.platform.unhook();
+        }
+    }
+
+    fn release_escape(&mut self, now: u64) {
+        let Some(tail) = &mut self.escape_tail else {
+            return;
+        };
+        if now < tail.next_look {
+            return;
+        }
+        if now < tail.limit && self.platform.held_keys().contains(&ESCAPE) {
+            tail.next_look = now + ESCAPE_CHECK_MS;
+        } else {
+            self.escape_tail = None;
+            self.platform.watch_escape(false);
         }
     }
 
@@ -197,7 +230,16 @@ impl<P: Platform> Front<P> {
                 }
                 Effect::Read { turn, scope, purpose } => self.platform.read(turn, scope, purpose),
                 Effect::Abandon => self.platform.abandon(),
-                Effect::WatchEscape(on) => self.platform.watch_escape(on),
+                Effect::WatchEscape(false) if self.platform.held_keys().contains(&ESCAPE) => {
+                    self.escape_tail = Some(EscapeTail {
+                        next_look: now + ESCAPE_CHECK_MS,
+                        limit: now + TAIL_LIMIT_MS,
+                    });
+                }
+                Effect::WatchEscape(on) => {
+                    self.escape_tail = None;
+                    self.platform.watch_escape(on);
+                }
                 Effect::Draw => self.platform.draw(&self.session.view()),
                 Effect::Clear => self.platform.clear(),
                 Effect::Click { turn, target, how } => self.platform.click(turn, target, how),

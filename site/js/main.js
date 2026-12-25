@@ -50,6 +50,7 @@ function start(what, polite = false) {
   asked ||= !polite;
   // On a phone the notes fit above the letters, and the rest does not.
   desktop.within = polite ? byId(touch.matches ? "notes" : "hero") : null;
+  desktop.below = touch.matches && !polite ? roomForLetters() : 0;
   desktop.measure();
   keyboard.started(what, polite);
   core.activate(what);
@@ -93,6 +94,18 @@ function changed() {
   byId("show").textContent = showing && keyboard.what === "labels" ? words.hide : words.show;
   byId("rest").style.visibility = showing && keyboard.what === "grid" ? "hidden" : "";
   offerLetters();
+}
+
+/** The height of the letters with all of them there: it only gets smaller. */
+function roomForLetters() {
+  const keys = 15;
+  letters.replaceChildren(...Array.from({ length: keys }, () => document.createElement("button")));
+  letters.classList.add("floating");
+  letters.hidden = false;
+  const { offsetHeight } = letters;
+  letters.replaceChildren();
+  letters.hidden = true;
+  return offsetHeight;
 }
 
 /** The letters that lead somewhere, one button for each. */
@@ -150,20 +163,42 @@ for (const query of ["(forced-colors: active)", "(prefers-color-scheme: dark)"])
 for (const button of document.querySelectorAll("[data-start]")) {
   button.addEventListener("click", () => {
     const { start: what } = button.dataset;
-    if (what === "labels" && core.isShowing && keyboard.what === what) keyboard.press("Escape");
-    else start(what);
+    const act = () => {
+      if (what === "labels" && core.isShowing && keyboard.what === what) keyboard.press("Escape");
+      else start(what);
+    };
+    // Its own label may have pressed it, and the core is busy until it is done.
+    queueMicrotask(act);
   });
+}
+
+/** Labels go when the page changes, unless the visitor is clicking one thing
+ * after another. */
+function lookAgain() {
+  desktop.measure();
+  core.screenChanged();
+  if (!core.isShowing) said.textContent = words.say.gone;
 }
 
 // A click with the mouse, or a new width, may have moved anything.
 addEventListener(
   "click",
   (event) => {
-    if (event.isTrusted && core.isShowing && !event.target.closest("#letters, [data-start]")) core.screenChanged();
+    if (event.isTrusted && core.isShowing && !event.target.closest("#letters, [data-start]")) lookAgain();
   },
   true,
 );
-addEventListener("scroll", () => core.isShowing && desktop.leftBehind() && core.screenChanged(), { passive: true });
+/** Scrolling took the labels out of sight: they came back halfway. */
+let halfway = false;
+addEventListener("scroll", () => {
+  if (!core.isShowing || !desktop.leftBehind()) return;
+  halfway = true;
+  lookAgain();
+}, { passive: true });
+addEventListener("scrollend", () => {
+  if (halfway && core.isShowing) lookAgain();
+  halfway = false;
+});
 let width = innerWidth;
 addEventListener("resize", () => {
   if (innerWidth === width) return;

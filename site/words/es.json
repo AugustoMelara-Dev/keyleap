@@ -29,7 +29,8 @@
     "middle": "Clic central en “{name}”.",
     "move": "En Windows el puntero ya estaría sobre “{name}”.",
     "next": "Ahora probá con toda la página.",
-    "off": "Se fueron las etiquetas. Eso hace Esc."
+    "off": "Se fueron las etiquetas. Eso hace Esc.",
+    "gone": "Se fueron las etiquetas. El botón las trae de vuelta."
   },
   "notes": {
     "name": "Notas",

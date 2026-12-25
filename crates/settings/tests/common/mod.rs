@@ -36,6 +36,8 @@ pub fn system(language: &str) -> System {
         starts_with_windows: false,
         keyboard: ["qwertyuiop", "asdfghjkl", "zxcvbnm"].map(str::to_owned),
         signs: |key| (key == 0xBA).then_some('Ñ'),
+        // On a Spanish keyboard AltGr + Q types @.
+        types_with_alt_gr: |key, _| key == u32::from('Q'),
     }
 }
 

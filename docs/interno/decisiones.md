@@ -49,3 +49,8 @@
 | 2026-12-25 | De los menús de Firefox se toman solo las entradas del menú | Firefox contesta por su menú con la ventana entera, y las letras caían en los enlaces de atrás |
 | 2026-12-25 | El desinstalador pregunta con «Quitar» y «Conservar», y después se llama a sí mismo en modo silencioso | Inno Setup solo sabe preguntar con Sí y No |
 | 2026-12-25 | En el teléfono la página ofrece mandar el enlace a la PC, no descargar | Un instalador de Windows no sirve ahí |
+| 2026-12-25 | Un menú recién abierto lleva letras solo si nadie tocó nada después del clic | Un menú abierto a mano hasta 2 s después perdía el teclado. Se compara la hora del último evento, que no dice cuál tecla fue |
+| 2026-12-25 | En WPF todo lo lento pasa antes del último momento para cancelar, y si pulsar falla no se prueba con el mouse | Podían salir dos clics, o uno después de cancelar |
+| 2026-12-25 | Un elemento con el mismo nombre y lugar que otro solo vale por el otro en el marco de la ventana | Un botón nuevo podía pasar por el que tenía la etiqueta |
+| 2026-12-25 | Un archivo de ajustes ilegible no es un primer uso, y se guarda una copia antes de escribir encima | Se perdía lo que la persona había elegido |
+| 2026-12-25 | La página usa las letras de la app menos la W | Ctrl con una letra es clic central, y Ctrl+W cierra la pestaña antes de que la página se entere |

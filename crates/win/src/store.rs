@@ -19,28 +19,20 @@ pub fn settings_file() -> Option<PathBuf> {
     Some(PathBuf::from(folder).join(APP_NAME).join("settings.txt"))
 }
 
-/// The defaults when there is no file or it cannot be read.
-pub fn load() -> Config {
-    let bytes = settings_file().and_then(|path| std::fs::read(path).ok());
-    bytes.map_or_else(Config::default, |bytes| Config::parse(&text_of(&bytes)))
-}
-
-/// Someone may have edited it with a program that saves in its own way.
-fn text_of(bytes: &[u8]) -> String {
-    match bytes {
-        [0xFF, 0xFE, pairs @ ..] => {
-            let units = pairs
-                .chunks_exact(2)
-                .map(|pair| u16::from_le_bytes([pair[0], pair[1]]));
-            String::from_utf16_lossy(&units.collect::<Vec<u16>>())
-        }
-        // One strange letter spoils its line, not the file.
-        _ => String::from_utf8_lossy(bytes).into_owned(),
+/// `Ok(None)` when there is no file. An error when there is one that nobody can
+/// read: that is not a first run.
+pub fn load() -> io::Result<Option<Config>> {
+    let path = settings_file().ok_or(io::ErrorKind::NotFound)?;
+    match std::fs::read(path) {
+        Ok(bytes) => Config::read(&bytes).map_or(Err(io::ErrorKind::InvalidData.into()), |c| Ok(Some(c))),
+        Err(why) if why.kind() == io::ErrorKind::NotFound => Ok(None),
+        Err(why) => Err(why),
     }
 }
 
 /// Writes next to the file and then swaps them, so that a power cut never
-/// leaves half a file. Tells the resident.
+/// leaves half a file. One that could not be read is kept beside the new one.
+/// Tells the resident.
 pub fn save(config: &Config) -> io::Result<()> {
     let path = settings_file().ok_or(io::ErrorKind::NotFound)?;
     std::fs::create_dir_all(path.parent().unwrap_or(&path))?;
@@ -50,6 +42,9 @@ pub fn save(config: &Config) -> io::Result<()> {
     // On the disk before it takes the place of the other.
     file.sync_all()?;
     drop(file);
+    if load().is_err() {
+        std::fs::rename(&path, path.with_extension("old"))?;
+    }
     std::fs::rename(&draft, &path)?;
     reload_resident();
     Ok(())

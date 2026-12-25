@@ -39,7 +39,7 @@ struct Job(Turn, Scope, Purpose);
 pub(crate) struct Shared {
     /// The only turn whose answer is still wanted. Zero is none.
     pub wanted: AtomicU32,
-    reading: AtomicBool,
+    pub reading: AtomicBool,
     pub clicking: AtomicBool,
     /// One of the threads could not start. The next request tries again.
     pub broken: AtomicBool,
@@ -49,10 +49,12 @@ pub(crate) struct Shared {
     pub last_click: Mutex<Option<Instant>>,
     /// Windows with a menu that the last click opened.
     pub opened: Mutex<Vec<isize>>,
+    /// Turns of the wheel that the hand has not got to yet.
+    pub wheel: AtomicUsize,
 }
 
 impl Shared {
-    fn wants(&self, turn: Turn) -> bool {
+    pub fn wants(&self, turn: Turn) -> bool {
         self.wanted.load(Ordering::SeqCst) == turn.0
     }
 
@@ -150,6 +152,12 @@ impl Reader {
     }
 
     pub fn scroll(&self, target: TargetId, direction: Direction, amount: Amount) {
+        /// A key kept down in a slow app would leave its panel moving on alone.
+        const WAITING: usize = 2;
+        if self.shared.wheel.load(Ordering::SeqCst) >= WAITING && amount != Amount::ToEnd {
+            return;
+        }
+        self.shared.wheel.fetch_add(1, Ordering::SeqCst);
         self.ask(hand::Job::Scroll(target, direction, amount));
     }
 
@@ -232,7 +240,7 @@ impl Worker<'_> {
         let mut windows = visible(scope, &opened);
         if windows.len() > 1 {
             // One that is busy must not keep the others waiting.
-            windows.sort_by_key(|window| !answers(window.window));
+            windows.sort_by_cached_key(|window| !answers(window.window));
         }
         self.screens = screens(100).iter().map(|screen| screen.area).collect();
         let (mut unfinished, mut failure) = (Vec::new(), None);

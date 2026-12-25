@@ -86,6 +86,8 @@ pub struct System {
     /// The letters of each row of the keyboard.
     pub keyboard: [String; 3],
     pub signs: Signs,
+    /// Whether AltGr, with or without Shift, types something with that key.
+    pub types_with_alt_gr: fn(u32, bool) -> bool,
 }
 
 pub struct State {
@@ -223,9 +225,9 @@ impl State {
     }
 
     pub fn clicked(&mut self, id: Id, by_hand: bool) -> Vec<Effect> {
-        let mut effects = self.stop_recording();
         // A second click on the same shortcut only leaves it as it was.
-        let only_stops = matches!(id, Id::Shortcut(_)) && !effects.is_empty();
+        let only_stops = matches!(id, Id::Shortcut(index) if self.recording == Some(index));
+        let mut effects = self.stop_recording();
         self.note = None;
         self.too_few = false;
         match id {
@@ -233,6 +235,7 @@ impl State {
             Id::Section(section) => {
                 self.section = section;
                 if section == Section::Programs {
+                    self.programs.clear();
                     effects.push(Effect::LookForPrograms);
                 }
             }
@@ -317,7 +320,7 @@ impl State {
         }
         let used = self.config.shortcuts.iter().position(|s| *s == Some(pressed));
         let note = match used.filter(|&other| other != index) {
-            _ if is_reserved(pressed) => Some(Note::Reserved),
+            _ if is_reserved(pressed) || self.types_a_sign(pressed) => Some(Note::Reserved),
             Some(other) => Some(Note::UsedHere(other)),
             None if Shortcut::parse(&pressed.to_string()) != Some(pressed) => Some(Note::NeedsModifier),
             None => None,
@@ -333,6 +336,11 @@ impl State {
         let mut effects = self.stop_recording();
         effects.push(Effect::Say(keys));
         effects
+    }
+
+    /// AltGr arrives as Ctrl plus Alt.
+    fn types_a_sign(&self, s: Shortcut) -> bool {
+        s.ctrl && s.alt && !s.win && (self.system.types_with_alt_gr)(s.key, s.shift)
     }
 
     fn toggle_letter(&mut self, letter: char) -> Effect {
@@ -388,14 +396,17 @@ impl State {
     }
 
     /// The programs with a window. The ones left out go first, open or not.
+    /// The ones already in the list keep their place: the click that brings
+    /// this window to the front is still on its way to one of them.
     pub fn set_programs(&mut self, open: Vec<(String, String)>) {
         self.titles.extend(open.iter().cloned());
         let left_out: BTreeSet<String> = self.config.excluded.iter().cloned().collect();
-        let new = open
-            .into_iter()
-            .map(|(file, _)| file)
-            .filter(|name| !left_out.contains(name) && !OURS.contains(&name.as_str()));
-        self.programs = left_out.iter().cloned().chain(new).collect();
+        let open = open.into_iter().map(|(file, _)| file);
+        for file in left_out.into_iter().chain(open) {
+            if !self.programs.contains(&file) && !OURS.contains(&file.as_str()) {
+                self.programs.push(file);
+            }
+        }
         self.program_page = self.program_page.min(self.program_pages() - 1);
     }
 
@@ -420,11 +431,6 @@ fn is_reserved(s: Shortcut) -> bool {
     let system = matches!(s.key, 0x09 | 0x0D | 0x1B | 0x20) && s.alt && !s.ctrl && !s.win;
     let lock = s.win && !s.ctrl && !s.alt && s.key == u32::from(b'L');
     only_ctrl && everyday || s.alt && s.key == F4 || s.key == F12 || system || lock
-}
-
-/// For the names screen readers say.
-pub fn spoken(shortcut: Option<Shortcut>, tongue: Tongue) -> String {
-    shortcut.map_or_else(|| say(tongue, copy::OFF).to_owned(), |s| s.to_string())
 }
 
 const _: () = assert!(ACTIVATIONS.len() == copy::ACTIONS.len());

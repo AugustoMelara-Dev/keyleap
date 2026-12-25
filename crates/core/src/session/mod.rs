@@ -36,6 +36,8 @@ enum State {
     Scroll {
         target: TargetId,
         area: Rect,
+        /// The key that chose it, until it comes up.
+        held: Option<Code>,
     },
     Clicking {
         until: u64,
@@ -117,11 +119,7 @@ impl Session {
             Event::ReadFailed { turn, why } if turn == self.turn => self.read_failed(why),
             Event::Clicked { turn } if turn == self.turn => self.clicked(now),
             // Nothing has happened since that click was over.
-            Event::MenuOpened { turn } if self.is_idle() && turn.0.wrapping_add(1) == self.turn.0 => {
-                let mut effects = vec![Effect::WatchEscape(true)];
-                effects.extend(self.read_again(Scope::Opened, false, now + READ_LIMIT_MS));
-                effects
-            }
+            Event::MenuOpened { turn } if turn.0.wrapping_add(1) == self.turn.0 => self.menu_opened(now),
             Event::ClickRefused { turn, why } if turn == self.turn => match self.state {
                 State::Clicking { .. } => self.close(Some(Notice::Refused(why))),
                 _ => Vec::new(),
@@ -144,10 +142,11 @@ impl Session {
                 }
                 State::Labels(labels) if labels.keep_going => {
                     let scope = labels.scope;
-                    let mut effects = self.close(None);
-                    effects.push(Effect::WatchEscape(true));
-                    effects.extend(self.read_again(scope, true, now + READ_LIMIT_MS));
-                    effects
+                    // The keys still to come were for the ones that are gone.
+                    if labels.is_half_typed() {
+                        return self.close(Some(Notice::Refused(Refusal::Moved)));
+                    }
+                    self.read_instead(scope, now)
                 }
                 State::Labels(_) | State::Grid { .. } | State::Scroll { .. } => self.close(None),
                 // A click often changes the window: that is its job.
@@ -256,6 +255,7 @@ impl Session {
                     self.state = State::Scroll {
                         target: only.id,
                         area: only.rect,
+                        held: None,
                     };
                 } else {
                     if search {
@@ -297,6 +297,31 @@ impl Session {
             Some(scope) => self.read_again(scope, true, now + READ_LIMIT_MS),
             None => self.close(None),
         }
+    }
+
+    fn menu_opened(&mut self, now: u64) -> Vec<Effect> {
+        match &self.state {
+            State::Idle => {
+                let mut effects = vec![Effect::WatchEscape(true)];
+                effects.extend(self.read_again(Scope::Opened, false, now + READ_LIMIT_MS));
+                effects
+            }
+            State::Reading { keep_going: true, .. } => {
+                self.read_again(Scope::Opened, true, now + READ_LIMIT_MS)
+            }
+            State::Labels(labels) if labels.keep_going && !labels.is_half_typed() => {
+                self.read_instead(Scope::Opened, now)
+            }
+            _ => Vec::new(),
+        }
+    }
+
+    /// Between two clicks in a row: new letters in place of the ones on screen.
+    fn read_instead(&mut self, scope: Scope, now: u64) -> Vec<Effect> {
+        let mut effects = self.close(None);
+        effects.push(Effect::WatchEscape(true));
+        effects.extend(self.read_again(scope, true, now + READ_LIMIT_MS));
+        effects
     }
 
     fn read_again(&mut self, scope: Scope, keep_going: bool, until: u64) -> Vec<Effect> {
@@ -353,12 +378,16 @@ impl Session {
             return self.close(None);
         }
         match &mut self.state {
-            State::Scroll { target, .. } => scroll_key(*target, key).into_iter().collect(),
+            State::Scroll { held, .. } if key.repeat && *held == Some(key.code) => Vec::new(),
+            State::Scroll { target, held, .. } => {
+                *held = None;
+                scroll_key(*target, key).into_iter().collect()
+            }
             _ if key.repeat && key.code != Code::Backspace => Vec::new(),
             State::Labels(labels) => match labels.key(key) {
                 Outcome::Nothing => Vec::new(),
                 Outcome::Redraw => vec![Effect::Draw],
-                Outcome::Chosen(index, how) => self.choose(now, index, how),
+                Outcome::Chosen(index, how) => self.choose(now, index, how, key.code),
             },
             State::Grid { grid, typed } => {
                 let mut point = None;
@@ -375,7 +404,7 @@ impl Session {
                     }
                     Code::Backspace if typed.pop().is_none() && !grid.back() => return Vec::new(),
                     Code::Backspace => {}
-                    Code::Space | Code::Enter => point = Some(grid.point()),
+                    Code::Space | Code::Enter => point = Some(grid.point_of(typed)),
                     _ => return Vec::new(),
                 }
                 let Some(point) = point else {
@@ -400,16 +429,25 @@ impl Session {
         }
     }
 
-    fn choose(&mut self, now: u64, index: usize, how: Click) -> Vec<Effect> {
+    fn choose(&mut self, now: u64, index: usize, how: Click, held: Code) -> Vec<Effect> {
         let State::Labels(labels) = &self.state else {
             return Vec::new();
         };
         let (target, area) = (labels.entries[index].target.id, labels.entries[index].target.rect);
         if labels.purpose == Purpose::Scroll {
-            self.state = State::Scroll { target, area };
+            self.state = State::Scroll {
+                target,
+                area,
+                held: Some(held),
+            };
             return vec![Effect::Draw];
         }
-        let again = labels.keep_going.then_some(labels.scope);
+        // The menu it came from is gone after this click.
+        let scope = match labels.scope {
+            Scope::Opened => Scope::ActiveWindow,
+            other => other,
+        };
+        let again = labels.keep_going.then_some(scope);
         self.turn.0 = self.turn.0.wrapping_add(1);
         self.state = State::Clicking {
             until: now + CLICK_LIMIT_MS,

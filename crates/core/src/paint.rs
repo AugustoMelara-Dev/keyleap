@@ -140,6 +140,9 @@ pub fn icon(canvas: &mut Canvas<'_>, size: i32, mark: Mark, palette: &Palette) {
     let radius = 2.5 * unit;
     let outer = plate(0.0, 0.0, s, s, cut, radius);
     let bold = line * 1.5;
+    // A contrast theme may paint the wall behind with our own colour.
+    let contrast = palette.line_width > 1;
+    let ink = if contrast { palette.line } else { palette.plate };
     match mark {
         Mark::On => canvas.fill(&[outer], palette.plate),
         Mark::Problem => canvas.fill(&[outer], palette.accent),
@@ -154,12 +157,12 @@ pub fn icon(canvas: &mut Canvas<'_>, size: i32, mark: Mark, palette: &Palette) {
             );
             // The other way round, so that it takes away.
             hole.reverse();
-            canvas.fill(&[outer, hole], palette.plate);
+            canvas.fill(&[outer, hole], ink);
             for x in [5.5, 9.0] {
                 let left = (x * unit).round() as i32;
                 let (top, bottom) = ((5.0 * unit).round() as i32, (12.0 * unit).round() as i32);
                 let width = (2.0 * unit).round() as i32;
-                canvas.fill_rect(Rect::new(left, top, left + width, bottom), palette.plate);
+                canvas.fill_rect(Rect::new(left, top, left + width, bottom), ink);
             }
         }
     }
@@ -168,8 +171,7 @@ pub fn icon(canvas: &mut Canvas<'_>, size: i32, mark: Mark, palette: &Palette) {
         Mark::Problem => ("!", palette.on_accent),
         Mark::Paused => return,
     };
-    if mark == Mark::On && palette.line_width > 1 {
-        // A contrast theme may paint the wall behind with our own colour.
+    if mark == Mark::On && contrast {
         let inner = plate(
             line,
             line,
@@ -311,6 +313,27 @@ mod tests {
             assert!(contrast(palette.letter, palette.plate) >= 7.0);
             assert!(contrast(palette.typed, palette.plate) >= 4.5);
             assert!(contrast(palette.on_accent, palette.accent) >= 4.5);
+        }
+    }
+
+    #[test]
+    fn every_icon_shows_on_a_contrast_theme_of_its_own_colour() {
+        let theme = Palette {
+            line: Color(0xFFFFFF),
+            plate: Color(0),
+            line_width: 2,
+            ..DARK
+        };
+        for mark in [Mark::On, Mark::Paused, Mark::Problem] {
+            let mut pixels = vec![0u32; 16 * 16];
+            let mut canvas = Canvas {
+                width: 16,
+                height: 16,
+                pixels: &mut pixels,
+            };
+            icon(&mut canvas, 16, mark, &theme);
+            let seen = pixels.iter().filter(|&&p| p & 0xFF_FFFF != 0).count();
+            assert!(seen > 40, "only {seen} pixels show");
         }
     }
 

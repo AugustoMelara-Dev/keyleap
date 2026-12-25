@@ -66,6 +66,11 @@ impl Labels {
         }
     }
 
+    /// The person is in the middle of a label or of a name.
+    pub(super) fn is_half_typed(&self) -> bool {
+        !self.typed.is_empty() || self.query.is_some()
+    }
+
     pub(super) fn search(&mut self, text: String) {
         let matches = search::matches(&text, self.entries.iter().map(|e| e.target.name.as_str()));
         self.query = Some(Query {

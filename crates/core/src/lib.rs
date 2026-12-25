@@ -14,6 +14,7 @@ pub mod layout;
 pub mod lens;
 pub mod name;
 pub mod paint;
+pub mod patience;
 pub mod raster;
 pub mod scene;
 pub mod search;

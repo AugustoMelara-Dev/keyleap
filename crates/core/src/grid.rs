@@ -44,6 +44,20 @@ impl Grid {
         self.area().center()
     }
 
+    /// The middle of the cells that these letters leave.
+    pub fn point_of(&self, typed: &str) -> Point {
+        let left = self.cells.iter().filter(|cell| cell.label.starts_with(typed));
+        let around = left.map(|cell| cell.rect).reduce(|a, b| {
+            Rect::new(
+                a.left.min(b.left),
+                a.top.min(b.top),
+                a.right.max(b.right),
+                a.bottom.max(b.bottom),
+            )
+        });
+        around.unwrap_or(self.area()).center()
+    }
+
     pub fn cells(&self) -> &[Cell] {
         &self.cells
     }

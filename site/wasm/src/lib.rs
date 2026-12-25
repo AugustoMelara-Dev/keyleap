@@ -75,7 +75,10 @@ fn settings(alphabet: &str) -> Settings {
 impl Keyleap {
     #[wasm_bindgen(constructor)]
     pub fn new(page: Page, language: &str) -> Self {
-        let config = Config::default();
+        let mut config = Config::default();
+        // Ctrl with a letter is a middle click, and Ctrl+W closes the tab
+        // before any page hears about it.
+        config.alphabet.retain(|letter| letter != 'w');
         let screen = Screen {
             area: Rect::default(),
             scale: 100,

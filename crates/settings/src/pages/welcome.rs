@@ -53,7 +53,8 @@ pub fn controls(state: &State) -> Vec<Control> {
     let (first, second) = STEPS[welcome.count()];
     let mut said = format!("{} {}", say(tongue, first), say(tongue, second));
     if !ready && let Some(shortcut) = state.config.shortcuts[0] {
-        said = format!("{said} {shortcut}. {}", say(tongue, copy::THEN_TYPE));
+        let keys = keycaps::spoken(shortcut, tongue, state.system.signs);
+        said = format!("{said} {keys}. {}", say(tongue, copy::THEN_TYPE));
     }
     let mut all = vec![Control::text(Id::Heading, Rect::new(LEFT, 44, RIGHT, 148), said)];
     let width = (RIGHT - LEFT - GAP * 2) / 3;

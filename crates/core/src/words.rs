@@ -1,6 +1,6 @@
 //! Everything the resident says, in both languages.
 
-use crate::config::Language;
+use crate::config::{Language, Shortcut};
 use crate::name::APP_NAME;
 use crate::session::{Notice, Refusal};
 
@@ -124,4 +124,42 @@ pub fn scroll_hint(tongue: Tongue) -> &'static str {
         Tongue::English => "J K to scroll, D U by half a page, Esc to stop",
         Tongue::Spanish => "J K para mover, D U media página, Esc para salir",
     }
+}
+
+const SPANISH: [(&str, &str); 15] = [
+    ("Shift", "Mayús"),
+    ("Space", "Espacio"),
+    ("PageUp", "Re Pág"),
+    ("PageDown", "Av Pág"),
+    ("End", "Fin"),
+    ("Home", "Inicio"),
+    ("Left", "Izquierda"),
+    ("Up", "Arriba"),
+    ("Right", "Derecha"),
+    ("Down", "Abajo"),
+    ("Insert", "Insert"),
+    ("Delete", "Supr"),
+    ("CapsLock", "Bloq Mayús"),
+    ("Enter", "Entrar"),
+    ("Pause", "Pausa"),
+];
+
+/// What is written on each key, modifiers first. `sign` is what Windows says
+/// for the ones that change with the layout.
+pub fn key_names(shortcut: Shortcut, tongue: Tongue, sign: impl Fn(u32) -> Option<char>) -> Vec<String> {
+    let translate = |name: &str| match name {
+        "Period" => ".".to_owned(),
+        "Comma" => ",".to_owned(),
+        "Minus" => "-".to_owned(),
+        "Plus" => "+".to_owned(),
+        _ if name.starts_with('#') => sign(shortcut.key).map_or_else(|| name.to_owned(), String::from),
+        _ => {
+            let spanish = SPANISH.iter().find(|(english, _)| *english == name);
+            match (tongue, spanish) {
+                (Tongue::Spanish, Some((_, spanish))) => (*spanish).to_owned(),
+                _ => name.to_owned(),
+            }
+        }
+    };
+    shortcut.to_string().split('+').map(translate).collect()
 }

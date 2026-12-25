@@ -64,6 +64,7 @@ export class Keyboard {
       SHORTCUTS.find(({ key, code }) => key === event.key || code === event.code);
     if (shortcut) {
       event.preventDefault();
+      this.#taken = event.code;
       if (showing && !this.polite && this.what === shortcut.what) this.press("Escape");
       else this.#on.start(shortcut.what);
       return;

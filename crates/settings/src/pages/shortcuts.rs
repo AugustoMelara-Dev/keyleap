@@ -7,7 +7,7 @@ use super::{LEFT, RIGHT};
 use crate::copy::{self, ACTIONS, say};
 use crate::keycaps;
 use crate::pen::Pen;
-use crate::state::{State, spoken};
+use crate::state::State;
 use crate::view::{Control, Id, Touch};
 
 const TOP: i32 = 66;
@@ -37,7 +37,10 @@ pub fn controls(state: &State) -> Vec<Control> {
             Some(note) => copy::note(tongue, note),
             None => help.to_owned(),
         };
-        let keys = spoken(*shortcut, tongue);
+        let keys = shortcut.map_or_else(
+            || say(tongue, copy::OFF).to_owned(),
+            |shortcut| keycaps::spoken(shortcut, tongue, state.system.signs),
+        );
         let place = Rect::sized(LEFT, r.top + (ROW - 40) / 2, KEYS, 40);
         all.push(Control::button(
             Id::Shortcut(i),

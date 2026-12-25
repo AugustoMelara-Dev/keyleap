@@ -33,6 +33,7 @@ const test = (name, body) => tests.push({ name, body });
  * the page itself fails the test that made it. */
 async function open(language, options = {}, { stop = false } = {}) {
   const context = await browser.newContext({ viewport: SIZES[1], locale: language, ...options });
+  context.setDefaultTimeout(5000);
   const page = await context.newPage();
   const strangers = [];
   page.on("request", (request) => request.url().startsWith(address) || strangers.push(request.url()));
@@ -239,7 +240,7 @@ test("the grid gets to the café, with keys and with taps", async () => {
     for (const letter of square.text) await press(letter);
     // Then a cell inside it, where the enlarged picture shows the café.
     const keys = (await page.evaluate(() => inside.labels(true))).filter((l) => l.text.length === 1);
-    assert.equal(keys.map((l) => l.text).sort().join(""), "acdefjklmpsw");
+    assert.equal(keys.map((l) => l.text).sort().join(""), "acdefgjklmps");
     const lines = (side) => [...new Set(keys.map((l) => Math.round(l[side])))].sort((a, b) => a - b);
     const part = (at, middle, size, all) => all[Math.min(Math.max(Math.floor(((at - middle) / size + 0.5) * all.length), 0), all.length - 1)];
     const [column, row] = [part(x, square.x, wide, lines("left")), part(y, square.y, high, lines("top"))];
@@ -280,6 +281,90 @@ test("on a phone the letters can be tapped", async () => {
   await page.locator("#letters button", { hasText: "Esc" }).tap();
   assert.equal(await page.locator("#letters").isVisible(), false);
   await close();
+});
+
+test("the buttons that start something work by their own label", async () => {
+  for (const what of ["grid", "search", "scroll"]) {
+    const { page, close } = await open("en");
+    const button = page.locator(`[data-start=${what}]`);
+    await button.evaluate((b) => b.scrollIntoView({ block: "center", behavior: "instant" }));
+    await shortcut(page, ".");
+    await page.keyboard.type(await letterOf(page, `[data-start=${what}]`));
+    await page.waitForTimeout(60);
+    assert.equal(await showing(page), true, what);
+    await close();
+  }
+});
+
+test("no label needs the W: with Ctrl it would close the tab", async () => {
+  const { page, close } = await open("en");
+  assert.doesNotMatch(await page.evaluate(() => inside.core.nextLetters), /w/);
+  await shortcut(page, ",");
+  assert.doesNotMatch(await page.evaluate(() => inside.core.nextLetters), /w/);
+  await close();
+});
+
+test("holding the shortcut does not close what it opened", async () => {
+  const { page, close } = await open("en");
+  await page.keyboard.press("Escape");
+  await page.keyboard.down("Alt");
+  for (let i = 0; i < 4; i++) {
+    await page.keyboard.down(".");
+    assert.equal(await showing(page), true, `after ${i} repeats`);
+  }
+  await close();
+});
+
+test("one click after another goes on after scrolling", async () => {
+  const { page, close } = await open("en");
+  await shortcut(page, ".");
+  await page.keyboard.press("Tab");
+  for (let i = 0; i < 12; i++) {
+    await page.mouse.wheel(0, 250);
+    await page.waitForTimeout(20);
+  }
+  await page.waitForTimeout(400);
+  assert.equal(await showing(page), true);
+  assert.ok((await labels(page)).length > 0, "nothing in sight has a label");
+  await close();
+});
+
+test("on a phone the letters cover nothing that has one", async () => {
+  const { page, close } = await open("en", { ...devices["iPhone 13"], defaultBrowserType: undefined });
+  await page.locator("#letters button", { hasText: "Esc" }).tap();
+  let parts = 0;
+  for (const part of [".notes", "#private .links", "#open .links", "footer"]) {
+    await page.locator(part).evaluate((e) => e.scrollIntoView({ block: "end", behavior: "instant" }));
+    await page.evaluate(() => document.querySelector("[data-start=labels]").click());
+    await page.waitForTimeout(60);
+    // All there was may be behind the letters.
+    if (!(await showing(page))) continue;
+    parts++;
+    const bar = await page.locator("#letters").boundingBox();
+    for (const { text, top, height } of await labels(page)) {
+      assert.ok(top + height <= bar.y + 1, `${text} is under the letters at ${part}`);
+    }
+    await page.locator("#letters button", { hasText: "Esc" }).tap();
+  }
+  assert.ok(parts > 1, "too little to tell");
+  await close();
+});
+
+test("a click with the mouse says where the labels went", async () => {
+  const { page, close } = await open("en");
+  await page.locator("h1").first().click();
+  assert.equal(await showing(page), false);
+  assert.match(await page.locator("#said").textContent(), /gone/);
+  await close();
+});
+
+test("without scripts there is nothing that does nothing", async () => {
+  const context = await browser.newContext({ javaScriptEnabled: false });
+  const page = await context.newPage();
+  await page.goto(address);
+  for (const demo of await page.locator("[data-start], canvas").all()) assert.equal(await demo.isVisible(), false);
+  assert.ok(await page.locator("#download").isVisible());
+  await context.close();
 });
 
 test("high contrast uses the colours of the system", async () => {

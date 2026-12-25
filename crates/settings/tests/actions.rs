@@ -83,6 +83,46 @@ fn a_bad_shortcut_says_why_and_keeps_listening() {
     assert_eq!(s.config, Config::default());
 }
 
+/// AltGr is Ctrl plus Alt: the shortcut would take that sign away everywhere.
+#[test]
+fn a_shortcut_that_types_a_sign_is_refused() {
+    let with = |code: char| Shortcut {
+        ctrl: true,
+        alt: true,
+        ..key(u32::from(code))
+    };
+    let mut s = state("es-HN");
+    s.clicked(Id::Shortcut(0), true);
+    s.key(with('Q'));
+    assert_eq!(s.note, Some((0, Note::Reserved)));
+    assert!(s.key(with('J')).contains(&Effect::Save));
+}
+
+#[test]
+fn another_shortcut_starts_waiting_with_one_click() {
+    let mut s = state("en-US");
+    s.clicked(Id::Shortcut(0), true);
+    let effects = s.clicked(Id::Shortcut(3), true);
+    assert_eq!(s.recording, Some(3));
+    let lends = effects.iter().position(|e| *e == Effect::LendShortcuts);
+    let saves = effects.iter().position(|e| *e == Effect::Save);
+    assert!(saves < lends, "saving takes the shortcuts back: {effects:?}");
+}
+
+#[test]
+fn screen_readers_hear_the_sign_of_a_key_and_not_its_code() {
+    let mut s = state("es-HN");
+    s.config.shortcuts[0] = shortcut("Alt+#BA");
+    s.config.shortcuts[1] = shortcut("Shift+Alt+Period");
+    let names: Vec<String> = pages::controls(&s).into_iter().map(|c| c.name).collect();
+    assert!(names.iter().any(|name| name.contains("Alt + Ñ")), "{names:?}");
+    // They may say nothing at all for a lone dot.
+    assert!(
+        names.iter().any(|name| name.contains("Alt + Mayús + punto")),
+        "{names:?}"
+    );
+}
+
 #[test]
 fn whatever_ends_a_recording_gives_the_shortcuts_back() {
     let ends: [fn(&mut State) -> Vec<Effect>; 6] = [
@@ -171,6 +211,23 @@ fn programs_go_by_the_name_people_know() {
     );
     s.clicked(Id::Program(0), true);
     assert_eq!(s.config.excluded, ["code.exe"]);
+}
+
+/// Clicking this window brings it to the front, and only then the click comes.
+#[test]
+fn programs_stay_in_their_place_until_the_section_opens_again() {
+    use keyleap_settings::view::Section;
+    let mut s = state("en-US");
+    s.clicked(Id::Section(Section::Programs), true);
+    s.set_programs(open(&["chrome.exe", "discord.exe"]));
+    s.set_programs(open(&["discord.exe", "new.exe", "chrome.exe"]));
+    assert_eq!(s.programs, ["chrome.exe", "discord.exe", "new.exe"]);
+    s.clicked(Id::Program(1), true);
+    s.set_programs(open(&["new.exe"]));
+    assert_eq!(s.programs, ["chrome.exe", "discord.exe", "new.exe"]);
+    s.clicked(Id::Section(Section::Programs), true);
+    s.set_programs(open(&["new.exe"]));
+    assert_eq!(s.programs, ["discord.exe", "new.exe"]);
 }
 
 #[test]

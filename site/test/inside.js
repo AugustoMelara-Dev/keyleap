@@ -35,7 +35,7 @@ window.inside = {
     const scale = Math.round(devicePixelRatio * 100);
     const { width, height } = overlay;
     const pixels = new Uint32Array(overlay.getContext("2d").getImageData(0, 0, width, height).data.buffer);
-    const letters = [..."sadfjklewcmpgh"];
+    const letters = [..."sadfjklecmpgh"];
     const texts = [...letters, ...letters.flatMap((a) => letters.map((b) => a + b))];
     const box = overlay.getBoundingClientRect();
     const found = [];

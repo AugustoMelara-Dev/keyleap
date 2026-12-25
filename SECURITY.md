@@ -8,6 +8,7 @@ Keyleap reads your keyboard, so you should not have to trust it blindly. This pa
 |---|---|---|
 | Nothing on screen | Only its own shortcuts. Windows tells it that one was pressed, and nothing about any other key | `RegisterHotKey`, through [`keyboard.rs`](crates/win/src/keyboard.rs) and [`host.rs`](crates/win/src/host.rs) |
 | Labels, search, grid or scrolling on screen | Every key, because your next letters are for it. They do not reach the program below | `Hook` in [`keyboard.rs`](crates/win/src/keyboard.rs): the hook lives exactly as long as that value |
+| `Esc` while labels are on their way | Only `Esc`, as one more shortcut, and until you let go of it | `watch_escape` in [`keyboard.rs`](crates/win/src/keyboard.rs) |
 | Just after the last letter | The end of that same key press, for a second and a half at most, so that a held key does not end up written in your document | [`capture.rs`](crates/core/src/capture.rs) |
 
 `Esc` always cancels, in any state. Locking the computer, or moving the window below, cancels too.
@@ -18,7 +19,9 @@ Keyleap reads your keyboard, so you should not have to trust it blindly. This pa
 - **It never writes what you type**, or the names of buttons in other programs, to disk or to a log. Names stay in memory while labels are on screen, inside a type that refuses to print itself: `ForeignText` in [`target.rs`](crates/core/src/target.rs).
 - **It takes no picture of your screen to disk.** While the grid is open it keeps one in memory, to enlarge the part you chose, and forgets it when the grid closes: `Surface::of_screen` in [`overlay.rs`](crates/win/src/overlay.rs).
 
-The only file it writes is `%APPDATA%\Keyleap\settings.txt`, which is text and can be read.
+- **After a click it does not listen for the next key.** To know whether a menu that shows up is yours, it asks Windows when the last key or mouse movement was. Windows gives a time, never which key: `last_input` in [`hand.rs`](crates/win/src/hand.rs).
+
+It writes one file, `%APPDATA%\Keyleap\settings.txt`, which is text and can be read. If that file is ever damaged, it is kept next to the new one as `settings.old`.
 
 ## What it cannot do
 

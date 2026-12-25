@@ -29,7 +29,8 @@
     "middle": "Middle click on “{name}”.",
     "move": "In Windows the pointer would now be on “{name}”.",
     "next": "Now try the whole page.",
-    "off": "Labels gone. That’s Esc."
+    "off": "Labels gone. That’s Esc.",
+    "gone": "Labels gone. The button brings them back."
   },
   "notes": {
     "name": "Notes",

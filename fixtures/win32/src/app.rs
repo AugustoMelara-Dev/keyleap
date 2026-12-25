@@ -20,6 +20,8 @@ const SHUFFLE: u32 = WM_APP + 3;
 /// Gives button `wparam` another name in the same place, as a list does when
 /// it uses the same row for another thing.
 const RENAME: u32 = WM_APP + 4;
+/// Puts a new button in the place of `wparam`, with the same name.
+const REPLACE: u32 = WM_APP + 5;
 
 thread_local!(static CLICKS: Cell<u32> = const { Cell::new(0) });
 
@@ -73,6 +75,7 @@ unsafe extern "system" fn on_window(window: HWND, message: u32, wparam: WPARAM, 
                 let _ = SetWindowTextW(button, w!("Delete everything"));
             }
         },
+        REPLACE => replace(window, wparam.0 as i32),
         SHUFFLE => {
             for i in 0..BUTTONS {
                 let (x, y) = place_of((i + 1) % BUTTONS);
@@ -90,6 +93,36 @@ unsafe extern "system" fn on_window(window: HWND, message: u32, wparam: WPARAM, 
         _ => return unsafe { DefWindowProcW(window, message, wparam, lparam) },
     }
     LRESULT(0)
+}
+
+fn replace(window: HWND, id: i32) {
+    let (x, y) = place_of(id - 1);
+    let text = HSTRING::from(format!("Button {id}"));
+    // SAFETY: handles of this process, and the text outlives the calls.
+    unsafe {
+        if let Ok(old) = GetDlgItem(Some(window), id) {
+            let _ = DestroyWindow(old);
+        }
+        let style = WS_CHILD | WS_VISIBLE | WS_TABSTOP;
+        let place = Some(HMENU(id as isize as _));
+        let new = CreateWindowExW(
+            WINDOW_EX_STYLE(0),
+            w!("BUTTON"),
+            &text,
+            style,
+            x,
+            y,
+            130,
+            32,
+            Some(window),
+            place,
+            None,
+            None,
+        );
+        if let Ok(new) = new {
+            let _ = SetWindowSubclass(new, Some(on_button), 1, 0);
+        }
+    }
 }
 
 pub fn run() -> Result<()> {

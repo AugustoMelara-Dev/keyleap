@@ -8,12 +8,15 @@ use std::sync::mpsc::Receiver;
 use std::time::{Duration, Instant};
 
 use keyleap_core::geometry::{Point, Rect};
+use keyleap_core::patience::Patience;
 use keyleap_core::session::{Amount, Click, Direction, Event, Refusal, Turn};
 use keyleap_core::target::TargetId;
 use windows::Win32::Foundation::HWND;
 use windows::Win32::UI::Accessibility::*;
+use windows::Win32::UI::Input::KeyboardAndMouse::{GetLastInputInfo, LASTINPUTINFO};
 use windows::Win32::UI::WindowsAndMessaging::GetForegroundWindow;
 
+use crate::kinds::toolkit_of;
 use crate::mouse;
 use crate::reader::{Answer, Shared};
 use crate::tree::{Automation, Element};
@@ -65,7 +68,10 @@ pub(crate) fn work(jobs: &Receiver<Job>, shared: &Shared, answer: &Answer) {
                 hand.claim(turn)?;
                 mouse::click(point, how).then_some(()).ok_or(Refusal::Elevated)
             }),
-            Job::Scroll(target, direction, amount) => hand.scroll(target, direction, amount),
+            Job::Scroll(target, direction, amount) => {
+                hand.scroll(target, direction, amount);
+                shared.wheel.fetch_sub(1, Ordering::SeqCst);
+            }
             Job::Forget(turn) => shared.forget(turn),
         }
         shared.clicking.store(false, Ordering::SeqCst);
@@ -89,7 +95,7 @@ impl Hand<'_> {
                 self.shared.clicking.store(false, Ordering::SeqCst);
                 answer(Event::Clicked { turn });
                 self.shared.forget(read);
-                if !matches!(how, Click::MoveOnly | Click::Middle) && self.menu_opens(&before) {
+                if !matches!(how, Click::MoveOnly | Click::Middle) && self.menu_opens(turn, &before) {
                     answer(Event::MenuOpened { turn });
                 }
             }
@@ -120,22 +126,39 @@ impl Hand<'_> {
         let (element, others) = self.find(target).ok_or(Refusal::Gone)?;
         let now = unchanged(&self.automation, &element, &others)?;
         let point = safe_point(&self.automation, &element, &others)?;
+        // Whatever may take its time comes before the last moment to cancel.
+        let way = if how == Click::Left {
+            way_to_press(&now, element.kind, element.window)
+        } else {
+            Way::Mouse
+        };
         self.claim(turn)?;
-        if how == Click::Left && press(&now, element.window) {
-            return Ok(());
-        }
-        mouse::click(point, how).then_some(()).ok_or(Refusal::Elevated)
+        let sent = match way {
+            // It may have worked even if the answer never came. Trying another
+            // way would be a second click.
+            // SAFETY: an interface of the multithreaded apartment, which is ours.
+            Way::Invoke(button) => return unsafe { button.Invoke() }.map_err(|_| Refusal::TimedOut),
+            Way::Space => mouse::space(),
+            Way::Mouse => mouse::click(point, how),
+        };
+        sent.then_some(()).ok_or(Refusal::Elevated)
     }
 
     /// Looks for windows that were not there before the click and have a menu
     /// in them, waits until it has unfolded and leaves them for the reader.
-    fn menu_opens(&self, before: &[HWND]) -> bool {
+    fn menu_opens(&self, turn: Turn, before: &[HWND]) -> bool {
         let started = Instant::now();
+        let mut patience = Patience::new(0);
+        // With one click after another, the reading that comes right after.
+        let next = Turn(turn.0.wrapping_add(1));
         let mut previous = Vec::new();
         while started.elapsed() < MENU_LIMIT {
             std::thread::sleep(MENU_PAUSE);
             // The person is already doing something else.
-            if self.shared.wanted.load(Ordering::SeqCst) != 0 {
+            let after = started.elapsed().as_millis() as u64;
+            if !self.shared.wants(Turn(0)) && !self.shared.wants(next)
+                || !patience.still_waits(after, last_input())
+            {
                 return false;
             }
             // A program or a page that opens is not a menu, and nobody asked
@@ -151,6 +174,19 @@ impl Hand<'_> {
                 previous = menus;
                 continue;
             }
+            if self.shared.wants(next) {
+                let reading = self.shared.reading.load(Ordering::SeqCst);
+                if reading || self.shared.owner() != next {
+                    continue;
+                }
+                let read = |menu: HWND| {
+                    let elements = self.shared.elements.lock();
+                    elements.is_ok_and(|all| all.values().any(|element| element.window == menu))
+                };
+                if menus.iter().any(|&(menu, _)| read(menu)) {
+                    return false;
+                }
+            }
             if let Ok(mut opened) = self.shared.opened.lock() {
                 *opened = menus.into_iter().map(|(w, _)| w.0 as isize).collect();
                 return true;
@@ -160,10 +196,19 @@ impl Hand<'_> {
     }
 
     fn scroll(&self, target: TargetId, direction: Direction, amount: Amount) {
+        let owner = self.shared.owner();
+        if !self.shared.wants(owner) {
+            return;
+        }
         let Some((panel, others)) = self.find(target) else {
             return;
         };
-        match wheel_point(&self.automation, &panel, &others) {
+        let point = wheel_point(&self.automation, &panel, &others);
+        // Looking for the place takes a while in some apps.
+        if !self.shared.wants(owner) {
+            return;
+        }
+        match point {
             Some(point) => {
                 mouse::wheel(point, direction, amount);
             }
@@ -174,33 +219,61 @@ impl Hand<'_> {
     }
 }
 
+/// When the last key or movement of the mouse was. Not which one.
+fn last_input() -> u32 {
+    let mut last = LASTINPUTINFO {
+        cbSize: size_of::<LASTINPUTINFO>() as u32,
+        dwTime: 0,
+    };
+    // SAFETY: `last` carries its size and outlives the call.
+    let _ = unsafe { GetLastInputInfo(&mut last) };
+    last.dwTime
+}
+
+enum Way {
+    Mouse,
+    Space,
+    Invoke(IUIAutomationInvokePattern),
+}
+
 /// In WPF a layer that only decorates takes the mouse and UI Automation knows
 /// nothing about it, so no check of ours can see it. There, a button gets
 /// pressed itself instead of the place where it is.
-fn press(element: &IUIAutomationElement, window: HWND) -> bool {
+fn way_to_press(element: &IUIAutomationElement, kind: UIA_CONTROLTYPE_ID, window: HWND) -> Way {
+    /// For others, like the cell of a table, it is not the same as a click.
+    const PRESSED: [UIA_CONTROLTYPE_ID; 4] = [
+        UIA_ButtonControlTypeId,
+        UIA_SplitButtonControlTypeId,
+        UIA_HyperlinkControlTypeId,
+        UIA_MenuItemControlTypeId,
+    ];
     // SAFETY: an interface of the multithreaded apartment, which is ours.
     unsafe {
-        let toolkit = element.CachedFrameworkId();
-        if toolkit.map_or(true, |id| String::from_utf16_lossy(&id) != "WPF") {
-            return false;
+        if toolkit_of(element) != "WPF" {
+            return Way::Mouse;
         }
+        let is_in_front = || window == GetForegroundWindow();
         let invoke = element.GetCurrentPatternAs::<IUIAutomationInvokePattern>(UIA_InvokePatternId);
-        if let Ok(invoke) = invoke {
+        if let Ok(invoke) = invoke
+            && PRESSED.contains(&kind)
+        {
             // A click would also bring its window to the front.
-            if window != GetForegroundWindow() {
+            if !is_in_front() {
                 let _ = element.SetFocus();
             }
-            return invoke.Invoke().is_ok();
+            return Way::Invoke(invoke);
         }
         // Its pattern ticks a box without telling the program that someone
         // did. The space bar is what a person without a mouse uses.
         let toggle = element.GetCurrentPatternAs::<IUIAutomationTogglePattern>(UIA_TogglePatternId);
         let focused = || {
-            element
-                .CurrentHasKeyboardFocus()
-                .is_ok_and(|focus| focus.as_bool())
+            let focused = element.CurrentHasKeyboardFocus();
+            is_in_front() && focused.is_ok_and(|focus| focus.as_bool())
         };
-        toggle.is_ok() && element.SetFocus().is_ok() && focused() && mouse::space()
+        if toggle.is_ok() && element.SetFocus().is_ok() && focused() {
+            return Way::Space;
+        }
+        Way::Mouse
     }
 }
 

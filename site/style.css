@@ -244,6 +244,11 @@ html:not(.ready) :is(.caption, .notes),
   visibility: hidden;
 }
 
+/* What only works with scripts. */
+:is(html:not(.ready), .still) :is([data-start], canvas) {
+  display: none;
+}
+
 .letters {
   position: sticky;
   bottom: 0;

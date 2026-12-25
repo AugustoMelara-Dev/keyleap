@@ -8,7 +8,7 @@ mod keys;
 mod surface;
 
 pub use frame::{bring_to_front, run};
-pub use keys::{key_sign, letter_rows};
+pub use keys::{key_sign, letter_rows, types_with_alt_gr};
 
 use keyleap_core::geometry::Rect;
 use keyleap_core::raster::{Canvas, Color};

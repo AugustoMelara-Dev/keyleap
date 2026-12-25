@@ -141,6 +141,11 @@ pub struct Layout {
     labels: Index,
     elements: Index,
     icons: Index,
+    /// Screens without a gap left for a label of that size. Looking again for
+    /// each of the next ones would hold back the keyboard.
+    full: Vec<(Rect, (i32, i32))>,
+    /// Spots looked at so far in search of a gap.
+    looks: usize,
 }
 
 impl Layout {
@@ -239,20 +244,37 @@ impl Layout {
     }
 
     /// Rings around the element until a spot leaves every label readable.
-    fn nearest_gap(&self, center: Point, width: i32, height: i32, screen: &Rect) -> Rect {
+    fn nearest_gap(&mut self, center: Point, width: i32, height: i32, screen: &Rect) -> Rect {
         let (step_x, step_y) = (width * 2 / 3, height * 2 / 3);
         let rings = (screen.width() / step_x.max(1)).max(screen.height() / step_y.max(1)) + 1;
         let mut least = (
             i64::MAX,
             Rect::sized(center.x, center.y, width, height).moved_inside(screen),
         );
+        let full = self
+            .full
+            .iter()
+            .any(|&(s, (w, h))| s == *screen && w <= width && h <= height);
+        // One step outside still gives a spot against the edge; two, the same.
+        let near = Rect::new(
+            screen.left - step_x,
+            screen.top - step_y,
+            screen.right + step_x,
+            screen.bottom + step_y,
+        );
         for ring in 1..=rings {
+            if ring > 1 && full {
+                return least.1;
+            }
             for row in -ring..=ring {
                 let stride = if row.abs() == ring { 1 } else { 2 * ring };
                 for column in (-ring..=ring).step_by(stride as usize) {
-                    let spot =
-                        Rect::sized(center.x + column * step_x, center.y + row * step_y, width, height)
-                            .moved_inside(screen);
+                    let (x, y) = (center.x + column * step_x, center.y + row * step_y);
+                    if !near.contains(Point { x, y }) {
+                        continue;
+                    }
+                    let spot = Rect::sized(x, y, width, height).moved_inside(screen);
+                    self.looks += 1;
                     let (_, worst) = self.labels.overlap(&spot);
                     if worst <= MAX_COVER {
                         return spot;
@@ -263,6 +285,7 @@ impl Layout {
                 }
             }
         }
+        self.full.push((*screen, (width, height)));
         least.1
     }
 }
@@ -288,6 +311,18 @@ mod tests {
     fn place(targets: &[Rect]) -> Vec<Rect> {
         let items: Vec<_> = targets.iter().map(|&t| (t, SIZE)).collect();
         Layout::default().place(&items, &[SCREEN])
+    }
+
+    /// A sheet full of cells at the largest label size. Placing runs on the
+    /// thread that hears Esc, so what counts is the work, not the clock.
+    #[test]
+    fn a_full_sheet_with_huge_labels_is_not_searched_over_and_over() {
+        let cells = (0..1350).map(|i| Rect::sized(i % 30 * 64, i / 30 * 20, 64, 20));
+        let items: Vec<_> = cells.map(|cell| (cell, (56, 40))).collect();
+        let mut layout = Layout::default();
+        let places = layout.place(&items, &[SCREEN]);
+        assert_eq!(places.len(), items.len());
+        assert!(layout.looks <= 600_000, "{} spots looked at", layout.looks);
     }
 
     #[test]

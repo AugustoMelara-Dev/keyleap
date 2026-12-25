@@ -9,10 +9,10 @@ use windows::Win32::Foundation::*;
 use windows::Win32::Storage::FileSystem::*;
 use windows::Win32::System::Registry::*;
 use windows::Win32::System::Threading::*;
-use windows::Win32::UI::WindowsAndMessaging::GetForegroundWindow;
+use windows::Win32::UI::WindowsAndMessaging::{FindWindowExW, GetForegroundWindow};
 use windows::core::{HSTRING, PCWSTR, PWSTR, w};
 
-use crate::windows_list::{process_of, visible};
+use crate::windows_list::{class_of, process_of, visible};
 
 /// A program with a window open.
 #[derive(Debug, Clone, PartialEq, Eq)]
@@ -23,7 +23,17 @@ pub struct Program {
     pub title: String,
 }
 
+/// Apps from the store live inside a window of Windows itself.
+fn guest_of(window: HWND) -> HWND {
+    if class_of(window) != "ApplicationFrameWindow" {
+        return window;
+    }
+    // SAFETY: a static name and a handle that may be gone, which only fails.
+    unsafe { FindWindowExW(Some(window), None, w!("Windows.UI.Core.CoreWindow"), None) }.unwrap_or(window)
+}
+
 fn path_of(window: HWND) -> Option<String> {
+    let window = guest_of(window);
     let mut path = [0u16; 1024];
     let mut length = path.len() as u32;
     // SAFETY: the buffer and its length outlive the call; the handle is closed.
@@ -139,27 +149,35 @@ fn is_turned_off_by_windows() -> bool {
     read.is_ok() && note[0] % 2 == 1
 }
 
-pub fn starts_with_windows() -> bool {
-    // SAFETY: strings that outlive the call; only the presence is asked.
-    unsafe {
+fn command_for(resident: &Path) -> String {
+    format!("\"{}\"", resident.display())
+}
+
+/// Whether Windows starts this copy of the app, and not another one.
+pub fn starts_with_windows(resident: &Path) -> bool {
+    let mut command = [0u16; 1024];
+    let mut size = size_of_val(&command) as u32;
+    // SAFETY: strings that outlive the call, and `command` has the size we say.
+    let found = unsafe {
         RegGetValueW(
             HKEY_CURRENT_USER,
             RUN,
             &HSTRING::from(APP_NAME),
             RRF_RT_REG_SZ,
             None,
-            None,
-            None,
+            Some(command.as_mut_ptr().cast()),
+            Some(&mut size),
         )
-    }
-    .is_ok()
-        && !is_turned_off_by_windows()
+    };
+    let command = String::from_utf16_lossy(&command);
+    let command = command.split('\0').next().unwrap_or_default().to_lowercase();
+    found.is_ok() && command == command_for(resident).to_lowercase() && !is_turned_off_by_windows()
 }
 
 /// For this person only: no administrator needed.
 pub fn set_starts_with_windows(on: bool, resident: &Path) -> bool {
     let name = HSTRING::from(APP_NAME);
-    let command: Vec<u16> = format!("\"{}\"\0", resident.display()).encode_utf16().collect();
+    let command: Vec<u16> = (command_for(resident) + "\0").encode_utf16().collect();
     // SAFETY: strings that outlive the calls, and a length in bytes.
     unsafe {
         if on {

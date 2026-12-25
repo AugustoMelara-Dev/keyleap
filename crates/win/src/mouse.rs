@@ -105,8 +105,11 @@ fn release_modifiers() -> Vec<INPUT> {
     events
 }
 
+/// With Alt still down it would open the menu of the window.
 pub(crate) fn space() -> bool {
-    send(&[key(VK_SPACE, false), key(VK_SPACE, true)])
+    let mut events = release_modifiers();
+    events.extend([key(VK_SPACE, false), key(VK_SPACE, true)]);
+    send(&events)
 }
 
 /// A key that we kept from the app below and turned out to be its own.

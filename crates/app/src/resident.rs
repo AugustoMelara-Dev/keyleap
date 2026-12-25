@@ -5,6 +5,7 @@ use keyleap_core::front::Front;
 use keyleap_core::paint::{DARK, LABEL_HEIGHT, LABEL_PADDING, LETTER_WIDTH, LIGHT, Mark};
 use keyleap_core::session::{Event, Settings, View};
 use keyleap_core::words::{self, MenuItem, Tongue};
+use keyleap_win::ui::key_sign;
 use keyleap_win::{
     Desktop, Host, Look, SHOWING, high_contrast, is_the_only_one, language, load, now, prefers_dark,
     program_in_front, quit, screen_under_foreground, screens, start_ours, taskbar_is_dark,
@@ -93,8 +94,9 @@ impl Resident {
             (_, false) => Mark::Problem,
         };
         let names = self.taken.iter().filter_map(|&i| self.config.shortcuts[i]);
-        let names: Vec<String> = names.map(|s| s.to_string()).collect();
-        let tip = words::tray(self.tongue(), self.paused, &names);
+        let tongue = self.tongue();
+        let names = names.map(|s| words::key_names(s, tongue, key_sign).join("+"));
+        let tip = words::tray(tongue, self.paused, &names.collect::<Vec<String>>());
         // The opposite of the taskbar, so that it stands out.
         let palette = high_contrast().unwrap_or(if taskbar_is_dark() { LIGHT } else { DARK });
         self.front.platform.show_in_tray(mark, palette, tip);
@@ -161,7 +163,10 @@ impl Host for Resident {
 
     fn reload(&mut self) {
         self.front.handle(now(), Event::Stop);
-        self.config = keyleap_win::load();
+        // One that cannot be read changes nothing.
+        if let Ok(saved) = load() {
+            self.config = saved.unwrap_or_default();
+        }
         self.resting = self.has_to_rest();
         self.refresh();
         self.apply_shortcuts();
@@ -220,8 +225,10 @@ pub fn run() -> Result<(), Box<dyn std::error::Error>> {
         open_settings(&[]);
         return Ok(());
     }
-    let config = load();
-    let welcomed = config.welcomed;
+    let saved = load();
+    // Whoever has a file, even a broken one, has been here before.
+    let welcomed = !matches!(&saved, Ok(saved) if !saved.as_ref().is_some_and(|c| c.welcomed));
+    let config = saved.ok().flatten().unwrap_or_default();
     let resident = Resident::new(config)?;
     if !welcomed {
         open_settings(&["--welcome"]);

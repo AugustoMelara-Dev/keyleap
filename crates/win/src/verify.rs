@@ -126,9 +126,15 @@ pub(crate) fn safe_point(
 /// do not say what is where: then any place that is not of another one will do.
 pub(crate) fn wheel_point(automation: &Automation, panel: &Element, others: &[Element]) -> Option<Point> {
     let points = click_points(&panel.area);
-    let answers = points.map(|point| under(automation, panel, others, point, false));
-    let place = |wanted| answers.iter().position(|answer| *answer == wanted);
-    place(Under::Ours).or(place(Under::Unknown)).map(|i| points[i])
+    let mut unknown = None;
+    for point in points {
+        match under(automation, panel, others, point, false) {
+            Under::Ours => return Some(point),
+            Under::Unknown => unknown = unknown.or(Some(point)),
+            Under::Another => {}
+        }
+    }
+    unknown
 }
 
 /// The top-level window a click on this point would reach.
@@ -166,8 +172,11 @@ fn under(automation: &Automation, element: &Element, others: &[Element], point: 
         };
         let place = hit.CachedBoundingRectangle().map(rect_of).unwrap_or_default();
         // The frame's own buttons come from another provider, so they are
-        // never "the same element" even when they are.
+        // never "the same element" even when they are. Inside the window that
+        // would let a new button with the same name pass for the old one.
         let twin = click
+            && !element.in_page
+            && is_in_frame(element, point)
             && hit.CachedControlType() == Ok(element.kind)
             && !element.name.as_str().is_empty()
             && name_of(&hit) == element.name
@@ -283,13 +292,22 @@ unsafe fn holders(
 /// Automation answers for the whole window there. The window itself knows.
 fn is_caption_button(element: &Element, point: Point) -> bool {
     let buttons = [HTMINBUTTON, HTMAXBUTTON, HTCLOSE];
+    element.kind == UIA_ButtonControlTypeId && frame_says(element, point, |part| buttons.contains(&part))
+}
+
+/// The title bar, its buttons and the menu bar of old programs.
+fn is_in_frame(element: &Element, point: Point) -> bool {
+    let inside = [HTCLIENT, HTNOWHERE, HTTRANSPARENT as u32];
+    frame_says(element, point, |part| !inside.contains(&part))
+}
+
+fn frame_says(element: &Element, point: Point, wanted: impl Fn(u32) -> bool) -> bool {
     // SAFETY: a handle and a plain value. It is ours: `under` checked its root.
     let inner = unsafe { WindowFromPoint(at(point)) };
     // Terminal keeps its title bar in a window of its own.
-    element.kind == UIA_ButtonControlTypeId
-        && [element.window, inner]
-            .iter()
-            .any(|&window| part_of_frame(window, point).is_some_and(|part| buttons.contains(&part)))
+    [element.window, inner]
+        .iter()
+        .any(|&window| part_of_frame(window, point).is_some_and(&wanted))
 }
 
 /// What part of its frame a window says that a point is.

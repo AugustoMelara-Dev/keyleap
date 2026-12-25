@@ -8,7 +8,7 @@ export const density = () => window.devicePixelRatio || 1;
 
 /** The part of an element that shows, in device pixels from the top left of the
  * document, so that scrolling the page does not move anything. */
-function sidesOf(element, everything) {
+function sidesOf(element, everything, below) {
   let { left, top, right, bottom } = element.getBoundingClientRect();
   const crop = (box) => {
     left = Math.max(left, box.left);
@@ -19,7 +19,7 @@ function sidesOf(element, everything) {
   for (let up = element.parentElement; up && up !== document.body; up = up.parentElement) {
     if (getComputedStyle(up).overflowY !== "visible") crop(up.getBoundingClientRect());
   }
-  if (!everything) crop({ left: 0, top: 0, right: document.documentElement.clientWidth, bottom: innerHeight });
+  if (!everything) crop({ left: 0, top: 0, right: document.documentElement.clientWidth, bottom: innerHeight - below });
   const by = density();
   const x = (value) => Math.round((value + scrollX) * by);
   const y = (value) => Math.round((value + scrollY) * by);
@@ -68,6 +68,8 @@ const CLICKS = {
 export class Desktop {
   /** Set to an element to label only what is inside it, seen or not. */
   within = null;
+  /** How much of the window is taken at the bottom, in CSS pixels. */
+  below = 0;
   #core;
   #elements = [];
   #canvas = document.createElement("canvas");
@@ -93,8 +95,8 @@ export class Desktop {
   }
 
   #area() {
-    if (this.within) return sidesOf(this.within, true);
-    const area = [scrollX, scrollY, scrollX + document.documentElement.clientWidth, scrollY + innerHeight];
+    if (this.within) return sidesOf(this.within, true, 0);
+    const area = [scrollX, scrollY, scrollX + document.documentElement.clientWidth, scrollY + innerHeight - this.below];
     return area.map((value) => Math.round(value * density()));
   }
 
@@ -114,7 +116,7 @@ export class Desktop {
       return !element.disabled && element.checkVisibility() && !element.closest("[data-unlabelled]");
     });
     const found = seen
-      .map((element) => ({ element, sides: sidesOf(element, everything) }))
+      .map((element) => ({ element, sides: sidesOf(element, everything, this.below) }))
       .filter(({ element, sides }) => everything || pointWithin(element, sides));
     if (scrolling && document.documentElement.scrollHeight > innerHeight) {
       const page = document.documentElement;
@@ -151,7 +153,7 @@ export class Desktop {
     const { element, sides } = this.#elements[target];
     const answer = (what, ...rest) => queueMicrotask(() => this.#core[what](turn, ...rest));
     if (!element.isConnected || !element.checkVisibility()) return answer("clickRefused", "gone");
-    const now = sidesOf(element, Boolean(this.within));
+    const now = sidesOf(element, Boolean(this.within), this.below);
     if (now.some((side, i) => Math.abs(side - sides[i]) > 1)) return answer("clickRefused", "moved");
     let at = pointWithin(element, sides);
     if (!at && this.within) {

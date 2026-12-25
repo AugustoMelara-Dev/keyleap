@@ -259,6 +259,27 @@ fn search(eyes: &Eyes, fixture: &Fixture, out: &Path) -> Result<String, String> 
     Ok("typing its name and Enter clicked it".into())
 }
 
+/// Only the menus that a click opens get labels on their own.
+fn menu_by_hand(eyes: &Eyes, fixture: &Fixture) -> Result<String, String> {
+    face(fixture.window);
+    let label = label_of(&open_labels(eyes)?, fixture.button_rect(5))?;
+    type_letters(&label);
+    wait(1500, || fixture.said().ends_with("left 5").then_some(())).ok_or("the first click did not land")?;
+    pause(700);
+    alt(VK_SPACE);
+    let menu = wait(1000, || windows(|w| class_of(w) == "#32768").first().copied());
+    let labels = eyes.wait(2000, |s| !s.idle);
+    tap(VK_ESCAPE);
+    pause(100);
+    tap(VK_ESCAPE);
+    idle(eyes)?;
+    menu.ok_or("the menu did not open")?;
+    if labels.is_some() {
+        return Err("it took the keyboard for a menu that nobody clicked".into());
+    }
+    Ok("no labels, and the keys are for the menu".into())
+}
+
 /// The shortcut again closes the labels.
 fn twice(eyes: &Eyes, fixture: &Fixture) -> Result<String, String> {
     let before = fixture.said();
@@ -317,6 +338,13 @@ pub fn run(eyes: Eyes) -> bool {
         }),
     );
     report.check(
+        "another one with the same name",
+        no_click(&eyes, &fixture, 25, || {
+            fixture.post(5, 25);
+            pause(50);
+        }),
+    );
+    report.check(
         "element gone",
         no_click(&eyes, &fixture, 22, || {
             fixture.post(2, 22);
@@ -339,6 +367,7 @@ pub fn run(eyes: Eyes) -> bool {
         }),
     );
     drop(covering);
+    report.check("a menu opened by hand", menu_by_hand(&eyes, &fixture));
     report.check("grid", grid(&eyes, &fixture, &out));
     report.check("search", search(&eyes, &fixture, &out));
     report.check("shortcut again", twice(&eyes, &fixture));

@@ -35,14 +35,19 @@ fn system() -> System {
         language: language(),
         dark: prefers_dark(),
         contrast: high_contrast(),
-        starts_with_windows: keyleap_win::starts_with_windows(),
+        starts_with_windows: starts_with_windows(),
         keyboard: ui::letter_rows(),
         signs: ui::key_sign,
+        types_with_alt_gr: ui::types_with_alt_gr,
     }
 }
 
 fn resident_path() -> Option<PathBuf> {
     Some(std::env::current_exe().ok()?.with_file_name(RESIDENT))
+}
+
+fn starts_with_windows() -> bool {
+    resident_path().is_some_and(|path| keyleap_win::starts_with_windows(&path))
 }
 
 impl App {
@@ -77,7 +82,7 @@ impl App {
                     if let Some(path) = resident_path() {
                         keyleap_win::set_starts_with_windows(on, &path);
                     }
-                    self.state.system.starts_with_windows = keyleap_win::starts_with_windows();
+                    self.state.system.starts_with_windows = starts_with_windows();
                 }
                 Effect::StartResident => {
                     let _ = keyleap_win::start_ours(RESIDENT, &[]);
@@ -237,7 +242,7 @@ pub fn run(first_run: bool) -> Result<(), Box<dyn std::error::Error>> {
         return Ok(());
     }
     let mut app = App {
-        state: State::new(load(), system(), first_run),
+        state: State::new(load().ok().flatten().unwrap_or_default(), system(), first_run),
         wishes: Vec::new(),
         asking: false,
     };

@@ -3,58 +3,43 @@
 use keyleap_core::config::Shortcut;
 use keyleap_core::geometry::Rect;
 use keyleap_core::raster::Font;
-use keyleap_core::words::Tongue;
+use keyleap_core::words::{self, Tongue};
 
+use crate::copy::say;
 use crate::pen::Pen;
 
 /// What Windows says is written on a key.
 pub type Signs = fn(u32) -> Option<char>;
 
-const SPANISH: [(&str, &str); 15] = [
-    ("Shift", "Mayús"),
-    ("Space", "Espacio"),
-    ("PageUp", "Re Pág"),
-    ("PageDown", "Av Pág"),
-    ("End", "Fin"),
-    ("Home", "Inicio"),
-    ("Left", "Izquierda"),
-    ("Up", "Arriba"),
-    ("Right", "Derecha"),
-    ("Down", "Abajo"),
-    ("Insert", "Insert"),
-    ("Delete", "Supr"),
-    ("CapsLock", "Bloq Mayús"),
-    ("Enter", "Entrar"),
-    ("Pause", "Pausa"),
-];
-
 /// What is written on each key, modifiers first.
 pub fn names(shortcut: Shortcut, tongue: Tongue, signs: Signs) -> Vec<String> {
-    let text = shortcut.to_string();
-    let translate = |name: &str| match name {
-        "Period" => ".".to_owned(),
-        "Comma" => ",".to_owned(),
-        "Minus" => "-".to_owned(),
-        "Plus" => "+".to_owned(),
-        _ if name.starts_with('#') => match signs(shortcut.key) {
-            // The letters we have a drawing for.
-            Some(sign) if sign.is_ascii_graphic() || sign == 'Ñ' => sign.to_string(),
-            _ => name.to_owned(),
-        },
-        _ => {
-            let spanish = SPANISH.iter().find(|(english, _)| *english == name);
-            match (tongue, spanish) {
-                (Tongue::Spanish, Some((_, spanish))) => (*spanish).to_owned(),
-                _ => name.to_owned(),
-            }
-        }
-    };
-    text.split('+').map(translate).collect()
+    // The letters we have a drawing for.
+    words::key_names(shortcut, tongue, |key| {
+        signs(key).filter(|&sign| sign.is_ascii_graphic() || sign == 'Ñ')
+    })
 }
 
 /// In a sentence.
 pub fn sentence(shortcut: Shortcut, tongue: Tongue, signs: Signs) -> String {
     names(shortcut, tongue, signs).join(" + ")
+}
+
+/// For screen readers, which may say nothing at all for a lone dot.
+pub fn spoken(shortcut: Shortcut, tongue: Tongue, signs: Signs) -> String {
+    let mut keys = words::key_names(shortcut, tongue, signs);
+    if let Some(last) = keys.last_mut() {
+        let word = match last.as_str() {
+            "." => ("period", "punto"),
+            "," => ("comma", "coma"),
+            "-" => ("minus", "guion"),
+            "+" => ("plus", "más"),
+            _ => ("", ""),
+        };
+        if !word.0.is_empty() {
+            *last = say(tongue, word).to_owned();
+        }
+    }
+    keys.join(" + ")
 }
 
 /// The keys in a row `height` tall: the size of what they say and their width.

@@ -178,6 +178,25 @@ fn holding_the_shortcut_does_not_close_what_it_opened() {
     assert!(f.platform.drawn);
 }
 
+/// Before the labels there is no hook: only the system shortcut keeps Esc, and
+/// its repeats, from the app below.
+#[test]
+fn an_esc_kept_down_while_reading_never_reaches_the_app() {
+    let mut f = front();
+    let what = Activation::Labels(Scope::ActiveWindow);
+    f.handle(0, Event::Activate { what, screen: SCREEN });
+    f.platform.held.insert(ESC);
+    f.handle(20, Event::Key(Key::of(Code::Escape)));
+    assert!(f.session.is_idle() && f.platform.escape, "its repeats go below");
+    let due = f.deadline().unwrap();
+    f.handle(due, Event::Tick);
+    assert!(f.platform.escape, "still down");
+    f.platform.held.clear();
+    let due = f.deadline().unwrap();
+    f.handle(due, Event::Tick);
+    assert!(!f.platform.escape && f.deadline().is_none());
+}
+
 #[test]
 fn a_shift_let_go_before_the_letter_does_not_count() {
     let mut f = front();
@@ -306,7 +325,9 @@ proptest! {
                 }
             }
             prop_assert_eq!(f.platform.drawn, f.session.is_showing());
-            prop_assert_eq!(f.platform.escape, !f.session.is_idle());
+            let tail = f.escape_tail.is_some();
+            prop_assert_eq!(f.platform.escape, !f.session.is_idle() || tail);
+            prop_assert!(!tail || f.deadline().is_some(), "Esc is never given back");
             prop_assert_eq!(f.platform.hooked, f.hooked);
             prop_assert!(f.hooked || !f.session.is_showing(), "labels without a keyboard");
             prop_assert!(!f.hooked || f.session.is_showing() || f.hook_ends.is_some(), "endless hook");
@@ -315,6 +336,6 @@ proptest! {
         while let Some(due) = f.deadline() {
             f.handle(due, Event::Tick);
         }
-        prop_assert!(f.is_idle() && !f.platform.hooked);
+        prop_assert!(f.is_idle() && !f.platform.hooked && !f.platform.escape);
     }
 }

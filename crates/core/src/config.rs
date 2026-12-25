@@ -203,6 +203,10 @@ const LANGUAGES: [(&str, Language); 3] = [
     ("es", Language::Spanish),
 ];
 
+fn is_shortcut(key: &str, name: &str) -> bool {
+    key.strip_prefix("shortcut.") == Some(name)
+}
+
 fn pick<T: Copy>(options: &[(&str, T)], value: &str) -> Option<T> {
     options.iter().find(|(name, _)| *name == value).map(|&(_, v)| v)
 }
@@ -217,12 +221,39 @@ fn name_of<'a, T: PartialEq>(options: &[(&'a str, T)], value: &T) -> &'a str {
 impl Config {
     pub fn parse(text: &str) -> Self {
         let mut config = Config::default();
+        let mut refused = Vec::new();
         for line in text.trim_start_matches('\u{feff}').lines() {
             if let Some((key, value)) = line.split_once('=') {
-                config.set(key.trim(), value.trim());
+                let (key, value) = (key.trim(), value.trim());
+                if !config.set(key, value) {
+                    refused.extend(ACTIVATIONS.iter().position(|(name, _)| is_shortcut(key, name)));
+                }
+            }
+        }
+        for index in refused {
+            let usual = Config::default().shortcuts[index];
+            if config.shortcuts[index].is_none() && !config.shortcuts.contains(&usual) {
+                config.shortcuts[index] = usual;
             }
         }
         config
+    }
+
+    /// From the bytes of the file. Someone may have edited it with a program
+    /// that saves in its own way. `None` when it is not text: what was in there
+    /// is not ours to throw away.
+    pub fn read(bytes: &[u8]) -> Option<Config> {
+        let units = |pairs: &[u8], unit: fn([u8; 2]) -> u16| {
+            let units = pairs.chunks_exact(2).map(|pair| unit([pair[0], pair[1]]));
+            String::from_utf16_lossy(&units.collect::<Vec<u16>>())
+        };
+        let text = match bytes {
+            [0xFF, 0xFE, pairs @ ..] => units(pairs, u16::from_le_bytes),
+            [0xFE, 0xFF, pairs @ ..] => units(pairs, u16::from_be_bytes),
+            // One strange letter spoils its line, not the file.
+            _ => String::from_utf8_lossy(bytes).into_owned(),
+        };
+        (!text.contains('\0')).then(|| Config::parse(&text))
     }
 
     /// Changes one setting. False, and nothing changes, when it makes no sense.
@@ -244,7 +275,7 @@ impl Config {
             }
             _ => ACTIVATIONS
                 .iter()
-                .position(|(name, _)| key.strip_prefix("shortcut.") == Some(name))
+                .position(|(name, _)| is_shortcut(key, name))
                 .and_then(|i| self.set_shortcut(i, value)),
         };
         done.is_some()
@@ -311,6 +342,38 @@ mod tests {
                 ..Config::default()
             }
         );
+    }
+
+    #[test]
+    fn a_file_saved_by_another_program_is_still_read() {
+        let config = Config {
+            size: 125,
+            ..Config::default()
+        };
+        let text = format!("\u{feff}{config}");
+        let both = |unit: fn(u16) -> [u8; 2]| -> Vec<u8> { text.encode_utf16().flat_map(unit).collect() };
+        for bytes in [
+            text.clone().into_bytes(),
+            both(u16::to_le_bytes),
+            both(u16::to_be_bytes),
+        ] {
+            assert_eq!(Config::read(&bytes), Some(config.clone()));
+        }
+        assert_eq!(Config::read(b""), Some(Config::default()));
+        // After a power cut some disks give back zeros.
+        assert_eq!(Config::read(&[0; 200]), None);
+    }
+
+    /// The file as the app writes it, with one mistake.
+    #[test]
+    fn a_typo_in_a_shortcut_of_a_saved_file_keeps_the_default() {
+        let text = Config::default().to_string().replace("Alt+Period", "Alt+Perid");
+        assert_eq!(Config::parse(&text), Config::default());
+        // Unless another action uses it already.
+        let text = text.replace("Alt+Comma", "Alt+Period");
+        let config = Config::parse(&text);
+        assert_eq!(config.shortcuts[0], None);
+        assert_eq!(config.shortcuts[3], Shortcut::parse("Alt+Period"));
     }
 
     #[test]

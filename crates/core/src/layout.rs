@@ -5,6 +5,8 @@ use std::collections::HashMap;
 
 use crate::geometry::{Point, Rect};
 
+mod bars;
+
 /// How much of a label the others may cover, all together, in percent.
 const MAX_COVER: i64 = 20;
 const CELL: i32 = 64;
@@ -186,7 +188,21 @@ impl Layout {
         }
         let alone = self.labels.rects.is_empty();
         let mut places = vec![None; items.len()];
-        for group in groups_of(items) {
+        // The first ones to arrive keep a line for themselves.
+        for bar in bars::bars_of(items) {
+            for (&i, place) in bar
+                .iter()
+                .zip(self.line_up(&bar, items, screens).into_iter().flatten())
+            {
+                self.labels.cover(place);
+                places[i] = Some(place);
+            }
+        }
+        for mut group in groups_of(items) {
+            group.retain(|&i| places[i].is_none());
+            if group.is_empty() {
+                continue;
+            }
             let spot = self.shared_spot(&group, items, screens, None);
             let mut columns: Vec<(i32, Vec<usize>)> = Vec::new();
             for i in group {

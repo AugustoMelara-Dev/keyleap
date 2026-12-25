@@ -79,7 +79,8 @@ Atkinson Hyperlegible Next for text (400, 600, 700) and Atkinson Hyperlegible Mo
 2. Closer to its own element than to any other.
 3. A row or a column of similar elements puts all its labels on the same side.
 4. A wide element has its label near where its words start.
-5. With no room outside, over a corner or an edge. It never leaves the screen, and the others never cover more than 40 % of it.
+5. In a crowded bar, such as a toolbar or the taskbar, all of them share one line and only slide along it.
+6. With no room outside, over a corner or an edge. It never leaves the screen, and the others never cover more than 40 % of it.
 
 ## What we avoid
 

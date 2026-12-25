@@ -201,6 +201,38 @@ fn long_labels_that_arrive_later_leave_the_short_ones_readable() {
     }
 }
 
+/// The address bar of a file manager: buttons of three heights, some inside
+/// others, and narrower than a label.
+#[test]
+fn the_labels_of_a_crowded_bar_share_one_line() {
+    let bar = [
+        (209, 48, 1063, 80),
+        (222, 56, 238, 72),
+        (247, 52, 273, 76),
+        (273, 52, 335, 76),
+        (335, 52, 359, 76),
+        (359, 52, 457, 76),
+        (457, 52, 481, 76),
+        (481, 52, 555, 76),
+    ]
+    .map(|(left, top, right, bottom)| Rect::new(left, top, right, bottom));
+    let labels = place(&bar);
+    // The first is the field that holds the others: it is behind them.
+    assert!(labels[1..].iter().all(|l| l.top == labels[1].top), "{labels:?}");
+    for (i, a) in labels.iter().enumerate().skip(1) {
+        let x = a.center().x;
+        assert!(
+            (bar[i].left - 7..bar[i].right + 7).contains(&x),
+            "{a:?} for {:?}",
+            bar[i]
+        );
+        assert!(
+            labels[i + 1..].iter().all(|b| a.intersect(b).is_empty()),
+            "{labels:?}"
+        );
+    }
+}
+
 proptest! {
     /// Property 9: on screen, and no label hidden by another.
     #[test]

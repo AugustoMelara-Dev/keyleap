@@ -291,6 +291,15 @@ fn first_run(set: &Set) -> Result<String, String> {
         let seen = set.ask(&[VK_LMENU, DOT])?;
         if i == 0 {
             set.photo("first-run-labels");
+            // The icon at the corner is no button to practise with.
+            let window = frame(window);
+            let at_the_corner = |(_, area): &&(String, Rect)| {
+                (window.left..window.left + 48).contains(&area.center().x)
+                    && (window.top..window.top + 48).contains(&area.center().y)
+            };
+            if let Some((label, area)) = seen.labels.iter().find(at_the_corner) {
+                return Err(format!("{label} is on the icon of the window, {area:?}"));
+            }
         }
         slowly(&set.named(&seen, frame(window), name)?);
         idle(set.eyes)?;

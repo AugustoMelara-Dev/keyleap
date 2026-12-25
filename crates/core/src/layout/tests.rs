@@ -274,3 +274,17 @@ fn no_label_hides_a_letter_of_the_next_one() {
         }
     }
 }
+
+/// Cut, copy, rename and delete at the end of a menu: a picture and its name
+/// under it.
+#[test]
+fn a_name_under_its_picture_can_be_read() {
+    for size in [(17, 20), (28, 20)] {
+        let buttons = (0..4).map(|i| Rect::sized(726 + i * 65, 723, 56, 48));
+        let items: Vec<_> = buttons.map(|button| (button, size)).collect();
+        for ((button, _), label) in items.iter().zip(Layout::default().place(&items, &[SCREEN])) {
+            let name = Rect::new(button.left, button.top + 30, button.right, button.bottom - 4);
+            assert_eq!(name.intersect(&label).area(), 0, "{label:?} on {button:?}");
+        }
+    }
+}

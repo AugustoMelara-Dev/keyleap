@@ -77,8 +77,8 @@
   "grid": {
     "first": "No buttons to label?",
     "second": "The grid gets you to any point.",
-    "show": "Show the grid",
-    "hide": "Hide the grid",
+    "show": "Try the grid",
+    "hide": "Close the grid",
     "text": "Games, maps and old programs don’t say what’s inside them.",
     "try": "Click the café: type the letters of its square, then Enter.",
     "try_touch": "Click the café: tap the letters of its square, then Enter.",

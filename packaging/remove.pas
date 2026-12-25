@@ -16,6 +16,13 @@ var
 function ExtractIconEx(File: String; Index: Integer; var Large, Small: LongWord; Count: Cardinal): Cardinal;
 external 'ExtractIconExW@shell32.dll stdcall';
 
+{ Windows only lets the program in front choose who comes after it. This one
+  hands over to another, which would open behind the rest. $FFFFFFFF is anyone. }
+function AllowSetForegroundWindow(Process: Cardinal): BOOL;
+external 'AllowSetForegroundWindow@user32.dll stdcall';
+function SetForegroundWindow(Window: HWND): BOOL;
+external 'SetForegroundWindow@user32.dll stdcall';
+
 { Our icon in the title bar, taken from this very program. }
 procedure ShowInTitle(Window: HWND);
 var
@@ -204,8 +211,10 @@ begin
   Result := UninstallSilent;
   if Result then
     Exit;
-  if Ask(CustomMessage('Remove'), CustomMessage('RemoveText'), CustomMessage('RemoveYes'), CustomMessage('RemoveNo')) then
+  if Ask(CustomMessage('Remove'), CustomMessage('RemoveText'), CustomMessage('RemoveYes'), CustomMessage('RemoveNo')) then begin
+    AllowSetForegroundWindow($FFFFFFFF);
     Exec(ExpandConstant('{uninstallexe}'), '/SILENT /ASKED', '', SW_SHOW, ewNoWait, Code);
+  end;
 end;
 
 procedure SayGone;
@@ -221,6 +230,8 @@ end;
 procedure CurUninstallStepChanged(Step: TUninstallStep);
 begin
   if Step = usUninstall then begin
+    if IsAsked then
+      SetForegroundWindow(UninstallProgressForm.Handle);
     if not CloseOurs then begin
       SuppressibleMsgBox(StillOpen, mbError, MB_OK, IDOK);
       Abort;

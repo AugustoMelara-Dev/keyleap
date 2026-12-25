@@ -146,8 +146,8 @@ main > section + section {
   --line: color-mix(in srgb, var(--ink) 45%, transparent);
   inset: -768px -1920px;
   background:
-    repeating-linear-gradient(90deg, var(--line) 0 1px, transparent 1px 120px) 87px 0,
-    repeating-linear-gradient(var(--line) 0 1px, transparent 1px 96px) 0 48px;
+    linear-gradient(90deg, var(--line) 1px, transparent 1px) 87px 0 / 120px 96px,
+    linear-gradient(var(--line) 1px, transparent 1px) 0 48px / 120px 96px;
 }
 
 .squares::after {

@@ -129,6 +129,11 @@ fn text_of(target: Rect, label_height: i32) -> Rect {
         let side = target.width().min(target.height()).min(label_height * 4 / 5);
         return Rect::sized(center.x - side / 2, center.y - side / 2, side, side);
     }
+    if target.height() > label_height * 2 && target.width() * 2 <= target.height() * 3 {
+        // Room for a picture with its name under it.
+        let high = target.height() * 2 / 5;
+        return Rect::sized(target.left, target.bottom - high, target.width(), high);
+    }
     let high = (target.height().min(label_height) * 3 / 5).max(1);
     Rect::sized(target.left, center.y - high / 2, target.width(), high)
 }

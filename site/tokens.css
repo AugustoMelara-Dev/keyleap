@@ -7,6 +7,7 @@
   --divider: #dee0e4;
   --border: #8a8e97;
   --field: #ffffff;
+  --water: #c6cad1;
   --text: "Next", system-ui, sans-serif;
   --page: 1200px;
 }
@@ -19,6 +20,7 @@
     --divider: #34363b;
     --border: #7b7f88;
     --field: #131416;
+    --water: #0c0d0e;
   }
 }
 
@@ -30,6 +32,7 @@
     --divider: CanvasText;
     --border: ButtonBorder;
     --field: Canvas;
+    --water: Canvas;
   }
 }
 

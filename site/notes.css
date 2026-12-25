@@ -17,6 +17,10 @@
   background: none;
 }
 
+.notes .bar button {
+  padding: 0 8px;
+}
+
 .notes button:hover {
   background: var(--divider);
 }
@@ -31,7 +35,7 @@
   grid-column: 1 / -1;
   display: flex;
   align-items: center;
-  gap: 22px;
+  gap: 30px;
   padding: 8px 16px 8px 24px;
   border-bottom: 1px solid var(--divider);
 }
@@ -106,7 +110,8 @@
 @media (forced-colors: active) {
   .list button[aria-pressed="true"] {
     background: none;
-    border: 2px solid;
+    outline: 2px solid;
+    outline-offset: -2px;
   }
 }
 
@@ -156,7 +161,27 @@
 .note [type="checkbox"] {
   width: 20px;
   height: 20px;
-  accent-color: var(--ink);
+  margin: 0;
+  border: 1px solid var(--border);
+  border-radius: 3px;
+  background: var(--field);
+  appearance: none;
+}
+
+.note :checked {
+  border-color: var(--ink);
+  background: var(--ink);
+}
+
+.note :checked::after {
+  display: block;
+  width: 6px;
+  height: 11px;
+  margin: 1px 0 0 6px;
+  border: solid var(--field);
+  border-width: 0 2.5px 2.5px 0;
+  transform: rotate(45deg);
+  content: "";
 }
 
 .note :checked + span {
@@ -191,8 +216,8 @@
 
   .notes .bar {
     flex-wrap: wrap;
-    gap: 8px 20px;
-    padding: 12px 12px 8px 20px;
+    gap: 8px 30px;
+    padding: 12px 12px 8px 32px;
   }
 
   .notes .bar strong {
@@ -205,11 +230,11 @@
   }
 
   .list li {
-    padding-left: 24px;
+    padding-left: 32px;
   }
 
   .note {
-    padding: 18px 20px 20px 44px;
+    padding: 18px 20px 20px 32px;
     border-top: 1px solid var(--divider);
     border-left: 0;
   }

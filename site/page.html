@@ -97,11 +97,10 @@
       <h2>{{grid.first}} <span>{{grid.second}}</span></h2>
       <p id="map-said" role="status">{{grid.text}}</p>
     </div>
-    <button type="button" class="quiet" data-start="grid">{{grid.show}} <span class="chord" aria-hidden="true"><kbd>Alt</kbd><kbd>,</kbd></span></button>
+    <button type="button" class="quiet" data-start="grid"><span id="show-grid">{{grid.show}}</span> <span class="chord" aria-hidden="true"><kbd>Alt</kbd><kbd>,</kbd></span></button>
   </div>
   <div class="map" id="map">
     {{map}}
-    <canvas id="rest" aria-hidden="true" hidden></canvas>
     <span class="cafe" id="cafe"><i></i>{{grid.cafe}}</span>
   </div>
 </section>
@@ -122,7 +121,7 @@
     <li><b>{{private.after}}</b><p>{{private.after_text}}</p></li>
   </ol>
   <p class="big">{{private.rest}}</p>
-  <p class="links">{{private.check}} <a href="{{repo}}/blob/main/crates/win/src/keyboard.rs">keyboard.rs</a> <a href="{{repo}}/blob/main/SECURITY.md">SECURITY.md</a></p>
+  <p class="links">{{private.check}} <span><a href="{{repo}}/blob/main/crates/win/src/keyboard.rs">keyboard.rs</a> <a href="{{repo}}/blob/main/SECURITY.md">SECURITY.md</a></span></p>
 </section>
 
 <section class="limits wide" id="limits">

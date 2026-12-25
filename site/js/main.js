@@ -14,6 +14,10 @@ const touch = matchMedia("(hover: none) and (pointer: coarse)");
 let asked = false;
 
 notes(words.notes);
+if (touch.matches) {
+  byId("map-said").textContent = words.grid.text_touch;
+  words.grid.hit = words.grid.hit_mouse = words.grid.hit_touch;
+}
 listenToMap(words.grid);
 document.documentElement.classList.add("ready");
 if (touch.matches) {
@@ -25,8 +29,9 @@ const desktop = new Desktop(byId("download"), {
   changed,
   told: (text) => (said.textContent = text),
   clicked(how, name) {
-    said.textContent = words.say[how].replace("{name}", name);
-    if (!asked) said.append(` ${words.say.next}`);
+    const text = (touch.matches && words.say[`${how}_touch`]) || words.say[how];
+    said.textContent = text.replace("{name}", name);
+    if (!asked && !touch.matches) said.append(` ${words.say.next}`);
   },
 });
 
@@ -75,37 +80,30 @@ function offerToSend() {
   }
 }
 
-/** The grid of the app waits on the map, so that its button needs no words. */
-function restGrid() {
-  const canvas = byId("rest");
-  const { clientWidth, clientHeight } = byId("map");
-  const quiet = () => {};
-  const idle = new Keyleap({ read: quiet, draw: quiet, clear: quiet, tell: quiet }, words.lang);
-  setColors(idle);
-  const by = density();
-  idle.setScreen(0, 0, Math.round(clientWidth * by), Math.round(clientHeight * by), Math.round(by * 100));
-  idle.activate("grid");
-  paint(canvas, idle.picture());
-  idle.free();
-}
-
 function changed() {
   const showing = core.isShowing;
   byId("show").textContent = showing && keyboard.what === "labels" ? words.hide : words.show;
-  byId("rest").style.visibility = showing && keyboard.what === "grid" ? "hidden" : "";
+  byId("show-grid").textContent = showing && keyboard.what === "grid" ? words.grid.hide : words.grid.show;
   offerLetters();
 }
 
 /** The height of the letters with all of them there: it only gets smaller. */
 function roomForLetters() {
-  const keys = 15;
-  letters.replaceChildren(...Array.from({ length: keys }, () => document.createElement("button")));
+  letters.replaceChildren(...Array.from({ length: 15 }, () => document.createElement("button")));
+  arrange();
   letters.classList.add("floating");
   letters.hidden = false;
   const { offsetHeight } = letters;
   letters.replaceChildren();
   letters.hidden = true;
   return offsetHeight;
+}
+
+/** Whole rows, with Esc at the end of the last one. */
+function arrange() {
+  const { length } = letters.children;
+  const columns = innerWidth > 600 ? length : Math.ceil(length / Math.ceil(length / 7));
+  letters.style.setProperty("--columns", columns);
 }
 
 /** The letters that lead somewhere, one button for each. */
@@ -127,6 +125,7 @@ function offerLetters() {
   for (const letter of next) key(letter.toUpperCase(), letter);
   if (keyboard.what === "grid") key("Enter", "Enter");
   key("Esc", "Escape", words.close);
+  arrange();
   letters.children[focused]?.focus();
 }
 
@@ -137,7 +136,6 @@ function setColors(core) {
 
 function dress() {
   setColors(core);
-  restGrid();
   for (const canvas of document.querySelectorAll("canvas[data-label]")) {
     paint(canvas, core.label(canvas.dataset.label, 0, Math.round(devicePixelRatio * 150)));
   }
@@ -164,7 +162,7 @@ for (const button of document.querySelectorAll("[data-start]")) {
   button.addEventListener("click", () => {
     const { start: what } = button.dataset;
     const act = () => {
-      if (what === "labels" && core.isShowing && keyboard.what === what) keyboard.press("Escape");
+      if (["labels", "grid"].includes(what) && core.isShowing && keyboard.what === what) keyboard.press("Escape");
       else start(what);
     };
     // Its own label may have pressed it, and the core is busy until it is done.

@@ -254,9 +254,9 @@ html:not(.ready) :is(.caption, .notes),
   bottom: 0;
   z-index: 11;
   display: grid;
-  grid-template-columns: repeat(auto-fit, minmax(40px, 1fr));
+  grid-template-columns: repeat(var(--columns), 1fr);
   gap: 6px;
-  margin-inline: calc(-1 * var(--side));
+  margin: 14px calc(-1 * var(--side)) 0;
   padding: 10px var(--side);
   border-top: 1px solid var(--divider);
   background: var(--background);
@@ -276,6 +276,15 @@ html:not(.ready) :is(.caption, .notes),
   background: var(--field);
   font-weight: 700;
   touch-action: manipulation;
+}
+
+/* It leaves: not one more letter. */
+.letters button:last-child {
+  grid-column-end: -1;
+  border-color: transparent;
+  background: none;
+  color: var(--second);
+  font-weight: 600;
 }
 
 @media (hover: none) and (pointer: coarse) {

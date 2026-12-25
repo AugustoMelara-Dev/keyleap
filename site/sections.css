@@ -98,7 +98,7 @@ main > section + section {
 }
 
 .map .water {
-  stroke: var(--field);
+  stroke: var(--water);
   stroke-width: 44;
 }
 
@@ -107,18 +107,26 @@ main > section + section {
   stroke-width: 20;
 }
 
-/* The grid of the app, waiting on the map. */
-#rest {
-  position: absolute;
-  inset: 0;
-  z-index: 1;
-  pointer-events: none;
+/* White streets would shout louder than the grid. */
+@media (forced-colors: active) {
+  .map {
+    background: var(--background);
+  }
+
+  .map svg {
+    stroke: GrayText;
+  }
+
+  .map .street {
+    stroke: GrayText;
+    stroke-width: 1;
+  }
 }
 
 .cafe {
   position: absolute;
-  left: 57%;
-  top: 34%;
+  left: 59%;
+  top: 25%;
   display: flex;
   align-items: center;
   gap: 8px;
@@ -187,7 +195,8 @@ main > section + section {
 
 .moments {
   display: grid;
-  grid-template-columns: 1fr 1.25fr 1fr;
+  /* The one that matters starts where the second column of the page does. */
+  grid-template-columns: calc((100% - 64px) * 5 / 12 + 64px) 1fr 1fr;
   margin-top: 56px;
   padding: 0;
   list-style: none;
@@ -196,10 +205,6 @@ main > section + section {
 .moments li {
   padding: 24px 40px 0 0;
   border-top: 1px solid var(--border);
-}
-
-.moments li + li {
-  padding-left: 24px;
 }
 
 .moments .now {
@@ -235,8 +240,10 @@ main > section + section {
   margin-top: 16px;
 }
 
-.private .links a:first-of-type {
+.private .links span {
+  display: inline-block;
   margin-left: 0.5rem;
+  white-space: nowrap;
 }
 
 /* What it cannot do: plain text, moved to the right. */
@@ -289,13 +296,22 @@ main > section + section {
   background: var(--field);
 }
 
-/* Twelve whole lines. */
+/* Half a line and the bar say that there is more. */
 #licence {
-  height: 20.25rem;
+  height: 19.4rem;
   padding-right: 24px;
-  overflow: auto;
+  overflow-y: scroll;
   overscroll-behavior: contain;
   white-space: pre-line;
+}
+
+#licence::-webkit-scrollbar {
+  width: 8px;
+}
+
+#licence::-webkit-scrollbar-thumb {
+  border-radius: 4px;
+  background: var(--border);
 }
 
 footer {
@@ -329,11 +345,6 @@ footer p {
     font-size: 1.125rem;
   }
 
-  /* On a map this small it would cover all of it. */
-  #rest {
-    display: none;
-  }
-
   .keys dl > div {
     grid-template-columns: minmax(0, 1fr);
     padding-block: 16px;
@@ -352,6 +363,11 @@ footer p {
   .open,
   .moments {
     grid-template-columns: minmax(0, 1fr);
+  }
+
+  .private .links span {
+    display: block;
+    margin: 4px 0 0;
   }
 
   /* The line of time runs down. */

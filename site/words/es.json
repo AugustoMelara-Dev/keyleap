@@ -24,6 +24,7 @@
     "start": "Esto ya es Keyleap funcionando. <b>Escribí cualquier letra que veas.</b>",
     "start_touch": "Una app de Windows, funcionando acá. <b>Tocá una letra.</b>",
     "left": "Hiciste clic en “{name}” sin el mouse.",
+    "left_touch": "Esa letra hizo clic en “{name}”. En tu PC, la escribís.",
     "right": "Clic derecho en “{name}”.",
     "double": "Doble clic en “{name}”.",
     "middle": "Clic central en “{name}”.",
@@ -77,15 +78,18 @@
     "first": "¿No hay botones?",
     "second": "La cuadrícula llega a cualquier punto.",
     "show": "Mostrar la cuadrícula",
+    "hide": "Ocultar la cuadrícula",
     "text": "Los juegos, los mapas y los programas viejos no dicen qué tienen adentro. Hacé clic en el café: escribí las letras de su cuadro y después Enter.",
+    "text_touch": "Los juegos, los mapas y los programas viejos no dicen qué tienen adentro. Hacé clic en el café: tocá las letras de su cuadro y después Enter.",
     "cafe": "Café",
     "hit": "Justo en el café, y sin tocar el mouse.",
+    "hit_touch": "Justo en el café.",
     "hit_mouse": "Así también se puede. Ahora sin el mouse.",
     "miss": "El punto marca dónde hiciste clic. Mostrá la cuadrícula otra vez: con una tercera letra te acercás más."
   },
   "rule": {
-    "first": "El clic cae donde estaba la letra.",
-    "second": "O no cae.",
+    "first": "Hace clic en lo que mostraba la letra.",
+    "second": "O no hace clic.",
     "text": "Si la ventana se movió, el botón ya no está o algo lo tapa, Keyleap cancela y te avisa.",
     "proof": "Lo pusimos a hacer mil clics seguidos en Windows Server 2025. Los mil cayeron en su botón.",
     "link": "Ver esa corrida"

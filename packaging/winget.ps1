@@ -10,7 +10,8 @@ $setup = "$name-$version-setup.exe"
 $hash = (Get-FileHash "target\package\out\$setup" -Algorithm SHA256).Hash
 $repo = 'https://github.com/AugustoMelara-Dev/keyleap'
 $id = "AugustoMelara.$name"
-$schema = '1.28.0'
+# Old enough for the winget that people have, and still accepted.
+$schema = '1.10.0'
 
 $files = @{
     "$id.yaml" = @"

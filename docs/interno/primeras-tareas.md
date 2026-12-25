@@ -17,10 +17,10 @@ The labels use the letters under the strong fingers on QWERTY. On Dvorak, Colema
 **Done when:** the Labels section offers a set for the layout in use, and it changes nothing until the person accepts it.
 **Help:** `DEFAULT_ALPHABET` in `crates/core/src/labels.rs`. The choice of letters is pure logic and can be tested without Windows.
 
-## 4. Half-page scrolling
-While a panel is chosen, `J` and `K` move one line and the page keys move one page. People who come from Vim expect `D` and `U` to move half a page.
-**Done when:** both work, the scroll table in both READMEs says so and there is a test in `crates/core/src/session/tests.rs`.
-**Help:** look for `Code::Letter('j')` in `crates/core/src/session/mod.rs`.
+## 4. Show the scrolling keys while a panel is chosen
+After choosing a panel, a line at the bottom names some of the keys that move it. `G` and `Shift+G` (the ends) and `H` and `L` (sideways) also work, and nobody is told.
+**Done when:** pressing `?` shows all of them and any other key takes them away, in English and Spanish, with a test in `crates/core/src/session/tests.rs`.
+**Help:** the keys are in `crates/core/src/session/scroll.rs`, and `View::Scroll` in `crates/core/src/scene.rs` draws the line.
 
 ## 5. Tell us how it does in a program you use
 Pick a program that is not in `docs/compatibility.md`, use it for ten minutes with Keyleap and write down what got no label, what got one that did nothing and what felt slow. No code needed.

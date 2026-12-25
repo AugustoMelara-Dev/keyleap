@@ -30,8 +30,16 @@ pub(super) fn demo(set: &Set) -> Result<String, String> {
     let seen = set.ask(&[VK_LMENU, DOT])?;
     slowly(&set.named(&seen, app.frame(), "New")?);
     // Its menu gets letters by itself.
-    let menu = |seen: &crate::spy::Seen| set.named(seen, WINDOW, "Folder").is_ok();
-    set.eyes.wait(4000, menu).ok_or("no labels on the menu")?;
+    let entries = [
+        "Folder",
+        "Shortcut",
+        "Text Document",
+        "Compressed (zipped) Folder",
+    ];
+    let menu = |seen: &crate::spy::Seen| entries.iter().all(|name| set.named(seen, WINDOW, name).is_ok());
+    set.eyes
+        .wait(4000, menu)
+        .ok_or("part of the menu has no letters")?;
     pause(900);
     slowly(&set.named(&set.eyes.now(), WINDOW, "Folder")?);
     idle(set.eyes)?;

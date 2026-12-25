@@ -2,6 +2,7 @@
 //! a picture of any app: only shapes, and the same labels the app draws.
 
 use keyleap_core::geometry::Rect;
+use keyleap_core::name::initial;
 use keyleap_core::paint::{DARK, LABEL_HEIGHT, LABEL_PADDING, LETTER_WIDTH, LIGHT, Palette, label};
 use keyleap_core::raster::{Canvas, Color, plate};
 
@@ -159,7 +160,7 @@ pub fn key(theme: &Theme, scale: i32) -> Picture {
     let px = |value: i32| (value * scale + 50) / 100;
     let mut picture = Picture::new(px(LETTER_WIDTH + LABEL_PADDING * 2), px(LABEL_HEIGHT));
     let place = Rect::sized(0, 0, picture.width, picture.height);
-    label(&mut picture.canvas(), place, "K", 0, scale, theme.labels);
+    label(&mut picture.canvas(), place, initial(), 0, scale, theme.labels);
     picture
 }
 

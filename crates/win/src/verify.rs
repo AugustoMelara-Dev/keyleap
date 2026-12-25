@@ -1,6 +1,8 @@
 //! The central rule: the click lands on the element that showed the label, or
 //! it does not happen.
 
+use std::time::Duration;
+
 use keyleap_core::geometry::{Point, Rect};
 use keyleap_core::session::Refusal;
 use keyleap_core::target::{ForeignText, click_points, fills, link_points};
@@ -110,21 +112,31 @@ unsafe fn texts(row: &IUIAutomationElement) -> Vec<ForeignText> {
     found
 }
 
+const ASK_AGAIN: Duration = Duration::from_millis(15);
+
 /// A point where a click reaches this element and nothing else.
 pub(crate) fn safe_point(
     automation: &Automation,
     element: &Element,
     others: &[Element],
 ) -> Result<Point, Refusal> {
-    let points = if element.in_page && element.kind == UIA_HyperlinkControlTypeId {
-        link_points(&element.area)
-    } else {
-        click_points(&element.area)
-    };
-    points
-        .into_iter()
-        .find(|&point| under(automation, element, others, point, true) == Under::Ours)
-        .ok_or(Refusal::Covered)
+    let ours = |&point: &Point| under(automation, element, others, point, true) == Under::Ours;
+    let mut points = click_points(&element.area);
+    if element.in_page && element.kind == UIA_HyperlinkControlTypeId {
+        let of_link = link_points(&element.area);
+        // Chromium answers with what it knew, and looks for the truth meanwhile.
+        // On two lines it matters: other points may be between them.
+        if of_link != points {
+            for _ in 0..3 {
+                if ours(&of_link[0]) {
+                    return Ok(of_link[0]);
+                }
+                std::thread::sleep(ASK_AGAIN);
+            }
+        }
+        points = of_link;
+    }
+    points.into_iter().find(ours).ok_or(Refusal::Covered)
 }
 
 /// A point where the wheel turns this panel and not one inside it. Some apps

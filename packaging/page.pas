@@ -99,7 +99,7 @@ end;
 { The installer already works like the app: the letter on the button presses it. }
 procedure PressLetter(Sender: TObject; var Key: Char);
 begin
-  if (WizardForm.CurPageID = wpWelcome) and ((Key = 'k') or (Key = 'K')) then begin
+  if (WizardForm.CurPageID = wpWelcome) and (UpperCase(Key) = Copy('{#AppName}', 1, 1)) then begin
     Key := #0;
     WizardForm.NextButton.OnClick(WizardForm.NextButton);
   end;

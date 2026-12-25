@@ -26,6 +26,10 @@ use crate::windows_list::{has_title_bar, is_above_us, on_screen};
 /// How long after a click a menu may take to show up.
 const MENU_LIMIT: Duration = Duration::from_millis(2000);
 const MENU_PAUSE: Duration = Duration::from_millis(25);
+/// How long its entries have to stay the same. Menus unfold little by little,
+/// and one that still hides some may just be too long for the screen.
+const MENU_STILL: Duration = Duration::from_millis(75);
+const MENU_STILL_HIDING: Duration = Duration::from_millis(300);
 
 pub(crate) enum Job {
     Click(Turn, TargetId, Click),
@@ -160,6 +164,7 @@ impl Hand<'_> {
         // With one click after another, the reading that comes right after.
         let next = Turn(turn.0.wrapping_add(1));
         let mut previous = Vec::new();
+        let mut since = Instant::now();
         while started.elapsed() < MENU_LIMIT {
             std::thread::sleep(MENU_PAUSE);
             // The person is already doing something else.
@@ -174,12 +179,17 @@ impl Hand<'_> {
             let new = on_screen()
                 .into_iter()
                 .filter(|&w| !before.contains(&w) && !has_title_bar(w));
-            let mut menus: Vec<(HWND, Vec<Rect>)> = new
+            let mut menus: Vec<(HWND, (Vec<Rect>, usize))> = new
                 .map(|w| (w, self.automation.menu_items(w).unwrap_or_default()))
                 .collect();
-            menus.retain(|(_, items)| !items.is_empty());
+            menus.retain(|(_, (items, _))| !items.is_empty());
             if menus.is_empty() || menus != previous {
                 previous = menus;
+                since = Instant::now();
+                continue;
+            }
+            let hides = menus.iter().any(|&(_, (_, hidden))| hidden > 0);
+            if since.elapsed() < if hides { MENU_STILL_HIDING } else { MENU_STILL } {
                 continue;
             }
             if self.shared.wants(next) {

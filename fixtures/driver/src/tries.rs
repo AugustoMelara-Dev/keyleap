@@ -3,7 +3,7 @@
 
 use std::path::Path;
 
-use keyleap_core::geometry::Rect;
+use keyleap_core::geometry::{Point, Rect};
 use windows::Win32::Foundation::HWND;
 use windows::Win32::UI::Input::KeyboardAndMouse::*;
 
@@ -149,7 +149,11 @@ impl Landings {
     fn count(&mut self, name: &str, landing: Landing) {
         match landing {
             Landing::Right => self.right += 1,
-            Landing::Nowhere => self.nowhere.push(format!("{name} ({:?})", message())),
+            Landing::Nowhere => {
+                let Point { x, y } = pointer();
+                self.nowhere
+                    .push(format!("{name} ({:?}, pointer at {x}, {y})", message()));
+            }
             Landing::Wrong(other) => self.wrong.push(format!("{name} reached {other:?}")),
         }
     }

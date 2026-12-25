@@ -130,18 +130,21 @@ impl Automation {
     }
 
     /// Where the entries of a menu are now. They move while it unfolds.
-    pub fn menu_items(&self, window: HWND) -> Result<Vec<Rect>> {
+    pub fn menu_items(&self, window: HWND) -> Result<(Vec<Rect>, usize)> {
         // SAFETY: interfaces used on a thread of their apartment.
         unsafe {
             let root = self.uia.ElementFromHandle(window)?;
             let items = root.FindAllBuildCache(TreeScope_Subtree, &self.menu_item, &self.single)?;
-            let seen = (0..items.Length()?).filter_map(|i| {
+            let count = items.Length()?;
+            let seen = (0..count).filter_map(|i| {
                 let item = items.GetElement(i).ok()?;
                 let hidden = item.CachedIsOffscreen().is_ok_and(|hidden| hidden.as_bool());
                 let place = item.CachedBoundingRectangle().ok()?;
                 (!hidden).then(|| rect_of(place))
             });
-            Ok(seen.collect())
+            let seen: Vec<Rect> = seen.collect();
+            let hidden = count as usize - seen.len();
+            Ok((seen, hidden))
         }
     }
 

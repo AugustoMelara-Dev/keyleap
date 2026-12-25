@@ -2,6 +2,7 @@
 //! numbers come from docs/design.md.
 
 use crate::geometry::Rect;
+use crate::name::initial;
 use crate::raster::{Canvas, Color, Font, plate};
 
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
@@ -184,7 +185,7 @@ pub fn icon(canvas: &mut Canvas<'_>, size: i32, mark: Mark, palette: &Palette) {
         }
     }
     let (sign, ink) = match mark {
-        Mark::On => ("K", palette.letter),
+        Mark::On => (initial(), palette.letter),
         Mark::Problem if contrast => ("!", palette.plate),
         Mark::Problem => ("!", DARK.plate),
         Mark::Paused => return,

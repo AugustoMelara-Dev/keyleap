@@ -3,6 +3,7 @@ import { density, Desktop, paint } from "./desktop.js";
 import { Keyboard } from "./keyboard.js";
 import { listenToMap, mapPicture } from "./map.js";
 import { notes } from "./notes.js";
+import { Trap } from "./trap.js";
 
 const byId = (id) => document.getElementById(id);
 const words = JSON.parse(byId("words").textContent);
@@ -19,6 +20,7 @@ if (touch.matches) {
   words.grid.hit = words.grid.hit_mouse = words.grid.hit_touch;
 }
 listenToMap(words.grid);
+const trap = new Trap(words.rule);
 document.documentElement.classList.add("ready");
 if (touch.matches) {
   said.innerHTML = words.say.start_touch;
@@ -27,10 +29,14 @@ if (touch.matches) {
 
 const desktop = new Desktop(byId("download"), {
   changed,
-  told: (text) => (said.textContent = text),
+  told(text) {
+    said.textContent = text;
+    if (keyboard.what === "rule") trap.refused();
+  },
   clicked(how, name) {
     const text = (touch.matches && words.say[`${how}_touch`]) || words.say[how];
     said.textContent = text.replace("{name}", name);
+    if (keyboard.what === "rule") trap.clicked(said.textContent);
     if (!asked && !touch.matches) said.append(` ${words.say.next}`);
   },
 });
@@ -52,13 +58,15 @@ const keyboard = new Keyboard(core, {
 function start(what, polite = false) {
   if (what === "grid") byId("map").scrollIntoView({ block: "center", behavior: "instant" });
   if (what === "scroll") byId("licence").scrollIntoView({ block: "nearest", behavior: "instant" });
+  if (what === "rule") byId("trap").scrollIntoView({ block: "center", behavior: "instant" });
   asked ||= !polite;
   // On a phone the notes fit above the letters, and the rest does not.
-  desktop.within = polite ? byId(touch.matches ? "notes" : "hero") : null;
+  desktop.within = polite ? byId(touch.matches ? "notes" : "hero") : what === "rule" ? byId("trap") : null;
   desktop.below = touch.matches && !polite ? roomForLetters() : 0;
   desktop.measure();
   keyboard.started(what, polite);
   core.activate(what);
+  if (what === "rule") trap.set(() => core.isShowing && keyboard.what === "rule");
   if (what === "grid") {
     const { width, height, data } = mapPicture(density());
     core.setUnder(width, height, data);

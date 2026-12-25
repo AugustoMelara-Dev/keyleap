@@ -337,18 +337,25 @@ html:not(.ready) :is(.caption, .notes),
     font-size: 1rem;
   }
 
-  /* At hand while the notes are in sight, where the letters were. */
+  /* At hand while the notes are in sight, where the letters were: a bar like
+     theirs, from side to side. */
   .caption button {
     position: sticky;
-    bottom: 12px;
+    bottom: 0;
     z-index: 3;
     order: 1;
     justify-content: center;
-    margin-top: 16px;
+    min-height: 64px;
+    margin: 14px calc(-1 * var(--side)) 0;
+    border-width: 1px 0;
+    border-color: var(--divider);
+    border-radius: 0;
+    background: var(--background);
   }
 
-  /* While there are letters, Esc is among them. */
-  .hero:has(.letters:not([hidden])) .caption button {
+  /* While there are letters, Esc is among them. The floating ones cover it: if
+     it went away, the page would move under its labels. */
+  .hero:has(.letters:not([hidden], .floating)) .caption button {
     display: none;
   }
 

@@ -39,6 +39,7 @@
     "new": "New note",
     "pin": "Pin",
     "unpin": "Unpin",
+    "pinned": "Pinned",
     "delete": "Delete",
     "rename": "Rename",
     "done": "{done} of {all} done",
@@ -93,7 +94,18 @@
     "second": "Or it clicks nothing.",
     "text": "If the window moved, the button is gone or something covers it, TagLeap cancels and tells you.",
     "proof": "We made it click a thousand times in a row on Windows Server 2025. Every click landed on its button.",
-    "link": "See that run"
+    "link": "See that run",
+    "try": "Try to fool it",
+    "photos": "A program asking a question",
+    "question": "Delete 3 photos?",
+    "warning": "They will not go to the bin.",
+    "delete": "Delete",
+    "keep": "Keep them",
+    "update": "An update is ready",
+    "restart": "Restart now",
+    "ready": "Type the letter next to “Delete”.",
+    "late": "A notice landed on “Delete”. Type its letter anyway.",
+    "saved": "Nothing was clicked. A blind click would have hit “Restart now”."
   },
   "private": {
     "first": "It reads your keys only",

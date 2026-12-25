@@ -8,7 +8,7 @@ function make(tag, attributes = {}, ...children) {
     else if (value === true) element.setAttribute(name, "");
     else if (value !== false && value !== undefined) element.setAttribute(name, value);
   }
-  element.append(...children);
+  element.append(...children.filter(Boolean));
   return element;
 }
 
@@ -65,9 +65,8 @@ export function notes(words) {
         oncontextmenu: (event) => showMenu(event, note),
       },
       make("b", {}, note.title),
-      make("small", {}, count(note)),
+      make("small", {}, note.pinned && make("span", { class: "pinned" }, words.pinned), count(note)),
     );
-    if (note.pinned) button.append(make("i", { title: words.pin, class: "pinned" }));
     return make("li", {}, button);
   }
 

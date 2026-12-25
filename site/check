@@ -195,6 +195,32 @@ test("a button that moved, left or got covered is not clicked", async () => {
   }
 });
 
+test("a notice that lands on the button takes no click", async () => {
+  for (const options of [{}, { ...devices["iPhone 13"], defaultBrowserType: undefined }]) {
+    const { page, close } = await open("en", options);
+    await page.evaluate(() => {
+      window.pressed = [];
+      document.querySelector("#trap").addEventListener("click", (e) => window.pressed.push(e.target.textContent));
+    });
+    await page.locator("[data-start=rule]").click();
+    const letter = await letterOf(page, "#trap button:first-child");
+    await page.locator("#trap-cover").waitFor();
+    // It is right where the other button is.
+    const over = await page.evaluate(() => {
+      const box = document.querySelector("#trap button").getBoundingClientRect();
+      return document.elementFromPoint(box.x + box.width / 2, box.y + box.height / 2).textContent;
+    });
+    assert.equal(over, "Restart now");
+    if (options.isMobile) await page.locator("#letters button", { hasText: new RegExp(`^${letter}$`, "i") }).tap();
+    else await page.keyboard.type(letter);
+    await page.waitForFunction(() => /^Nothing was clicked/.test(document.querySelector("#trap-said").textContent));
+    assert.deepEqual(await page.evaluate(() => window.pressed), []);
+    // Covered, and nothing else: showing the letters must not move the page.
+    assert.match(await page.locator("#said").textContent(), /^Something covers it/);
+    await close();
+  }
+});
+
 test("Tab brings the labels back after each click", async () => {
   const { page, close } = await open("en");
   await shortcut(page, ".");
@@ -290,7 +316,7 @@ test("on a phone the letters can be tapped", async () => {
 });
 
 test("the buttons that start something work by their own label", async () => {
-  for (const what of ["grid", "search", "scroll"]) {
+  for (const what of ["grid", "search", "scroll", "rule"]) {
     const { page, close } = await open("en");
     const button = page.locator(`[data-start=${what}]`);
     await button.evaluate((b) => b.scrollIntoView({ block: "center", behavior: "instant" }));

@@ -19,6 +19,8 @@ env:
 
 jobs:
   verify:
+    # A branch of this repository already ran when it was pushed.
+    if: github.event_name != 'pull_request' || github.event.pull_request.head.repo.full_name != github.repository
     runs-on: ubuntu-latest
     timeout-minutes: 25
     steps:
@@ -39,6 +41,8 @@ jobs:
         run: scripts/verify
 
   page:
+    # A branch of this repository already ran when it was pushed.
+    if: github.event_name != 'pull_request' || github.event.pull_request.head.repo.full_name != github.repository
     runs-on: ubuntu-latest
     timeout-minutes: 15
     steps:

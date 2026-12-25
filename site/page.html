@@ -109,8 +109,20 @@
 <section class="rule" id="rule">
   <div class="wide">
     <h2>{{rule.first}} <span>{{rule.second}}</span></h2>
-    <p>{{rule.text}}</p>
-    <p>{{rule.proof}} <a href="{{repo}}/actions/runs/51202234021">{{rule.link}}</a></p>
+    <div class="tried">
+      <div>
+        <p>{{rule.text}}</p>
+        <p>{{rule.proof}} <a href="{{repo}}/actions/runs/51202234021">{{rule.link}}</a></p>
+        <button type="button" class="quiet" data-start="rule">{{rule.try}}</button>
+        <p id="trap-said" role="status"></p>
+      </div>
+      <div class="trap" id="trap" role="group" aria-label="{{rule.photos}}">
+        <b>{{rule.question}}</b>
+        <p>{{rule.warning}}</p>
+        <div><button type="button">{{rule.delete}}</button><button type="button">{{rule.keep}}</button></div>
+        <div class="cover" id="trap-cover" hidden><b>{{rule.update}}</b><button type="button">{{rule.restart}}</button></div>
+      </div>
+    </div>
   </div>
 </section>
 

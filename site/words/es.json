@@ -39,6 +39,7 @@
     "new": "Nota nueva",
     "pin": "Fijar",
     "unpin": "Soltar",
+    "pinned": "Fijada",
     "delete": "Borrar",
     "rename": "Cambiar el nombre",
     "done": "{done} de {all} hechas",
@@ -93,7 +94,18 @@
     "second": "O no hace clic.",
     "text": "Si la ventana se movió, el botón ya no está o algo lo tapa, TagLeap cancela y te avisa.",
     "proof": "Lo pusimos a hacer mil clics seguidos en Windows Server 2025. Los mil cayeron en su botón.",
-    "link": "Ver esa corrida"
+    "link": "Ver esa corrida",
+    "try": "Intentá engañarla",
+    "photos": "Un programa que hace una pregunta",
+    "question": "¿Borrar 3 fotos?",
+    "warning": "No van a la papelera.",
+    "delete": "Borrar",
+    "keep": "Dejarlas",
+    "update": "Hay una actualización",
+    "restart": "Reiniciar",
+    "ready": "Escribí la letra que está al lado de “Borrar”.",
+    "late": "Un aviso cayó encima de “Borrar”. Escribí la letra igual.",
+    "saved": "No se hizo ningún clic. Uno a ciegas habría caído en “Reiniciar”."
   },
   "private": {
     "first": "Lee tus teclas solo",

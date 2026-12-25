@@ -42,6 +42,9 @@ pub const LABEL_HEIGHT: i32 = 20;
 pub const LABEL_PADDING: i32 = 4;
 pub const LETTER_WIDTH: i32 = 9;
 
+/// Something needs the person. Not the accent, which means the next key.
+const WARNING: Color = Color(0xFFB224);
+
 const CUT: f32 = 7.0;
 const RADIUS: f32 = 3.5;
 const LETTER_SIZE: f32 = 15.0;
@@ -65,6 +68,19 @@ pub fn key(
     scale: i32,
     palette: &Palette,
 ) {
+    // With a contrast theme every button is a white line on black, or the other
+    // way round. A label is the opposite: solid, with the letters cut out.
+    let solid = Palette {
+        line: palette.plate,
+        plate: palette.letter,
+        letter: palette.plate,
+        ..*palette
+    };
+    let palette = if palette.line_width > 1 && typed == 0 {
+        &solid
+    } else {
+        palette
+    };
     let s = scale as f32 / 100.0;
     let px = |value: f32| (value * s).round().max(1.0);
     let line = px(palette.line_width as f32);
@@ -83,7 +99,7 @@ pub fn key(
     let advance = (LETTER_WIDTH as f32 * s).round();
     let padding = (LABEL_PADDING as f32 * s).round();
     if remaining == 1 && typed > 0 {
-        let from = left + padding + advance * typed as f32 - px(1.0);
+        let from = left + padding + advance * typed as f32;
         let block = plate(from, top + line, right - line, bottom - line, 0.0, inner_radius);
         // Square on the inside, round where the label is.
         let half = from + inner_radius;
@@ -139,13 +155,14 @@ pub fn icon(canvas: &mut Canvas<'_>, size: i32, mark: Mark, palette: &Palette) {
     let (cut, line) = ((6.5 * unit).round(), unit.round().max(1.0));
     let radius = 2.5 * unit;
     let outer = plate(0.0, 0.0, s, s, cut, radius);
-    let bold = line * 1.5;
+    // Whole pixels, or the inside of the line turns grey.
+    let bold = (line * 1.5).round();
     // A contrast theme may paint the wall behind with our own colour.
     let contrast = palette.line_width > 1;
     let ink = if contrast { palette.line } else { palette.plate };
     match mark {
         Mark::On => canvas.fill(&[outer], palette.plate),
-        Mark::Problem => canvas.fill(&[outer], palette.accent),
+        Mark::Problem => canvas.fill(&[outer], if contrast { palette.line } else { WARNING }),
         Mark::Paused => {
             let mut hole = plate(
                 bold,
@@ -168,7 +185,8 @@ pub fn icon(canvas: &mut Canvas<'_>, size: i32, mark: Mark, palette: &Palette) {
     }
     let (sign, ink) = match mark {
         Mark::On => ("K", palette.letter),
-        Mark::Problem => ("!", palette.on_accent),
+        Mark::Problem if contrast => ("!", palette.plate),
+        Mark::Problem => ("!", DARK.plate),
         Mark::Paused => return,
     };
     if mark == Mark::On && contrast {
@@ -209,9 +227,41 @@ pub fn frame(canvas: &mut Canvas<'_>, rect: Rect, chosen: bool, scale: i32, pale
     if chosen {
         sides(canvas, rect, line * 3, palette.accent);
         sides(canvas, inner(line * 3), line, palette.plate);
-    } else {
-        sides(canvas, rect, line, palette.line);
-        sides(canvas, inner(line), line * 2, palette.plate);
+        return;
+    }
+    // Only its corners: a page full of matches is still a page.
+    let long = (9 * scale / 100)
+        .min(rect.width() / 3)
+        .min(rect.height() / 2)
+        .max(1);
+    let thick = (2 * scale / 100).max(1) + line * 2;
+    for (x, y) in [(0, 0), (1, 0), (0, 1), (1, 1)] {
+        let corner = |by: i32| {
+            let (long, thick) = (long + line - by, thick - by * 2);
+            let left = |size: i32| {
+                if x == 0 {
+                    rect.left + by
+                } else {
+                    rect.right - by - size
+                }
+            };
+            let top = |size: i32| {
+                if y == 0 {
+                    rect.top + by
+                } else {
+                    rect.bottom - by - size
+                }
+            };
+            let across = Rect::sized(left(long - by), top(thick), long - by, thick);
+            let down = Rect::sized(left(thick), top(long - by), thick, long - by);
+            [across, down]
+        };
+        for part in corner(0) {
+            canvas.fill_rect(part, palette.plate);
+        }
+        for part in corner(line) {
+            canvas.fill_rect(part, palette.line);
+        }
     }
 }
 
@@ -219,7 +269,10 @@ pub fn frame(canvas: &mut Canvas<'_>, rect: Rect, chosen: bool, scale: i32, pale
 /// of them shows on any background. Neighbours draw the other half. `part` in
 /// percent: the lines guide, and what is below matters more.
 pub fn rule(canvas: &mut Canvas<'_>, r: Rect, part: i32, palette: &Palette) {
-    let (light, dark) = (palette.letter, palette.plate);
+    // In a contrast theme the borders of every button are like its letters.
+    let contrast = palette.line_width > 1;
+    let light = if contrast { palette.accent } else { palette.letter };
+    let dark = palette.plate;
     canvas.tint(Rect::new(r.left, r.top, r.right, r.top + 1), light, part);
     canvas.tint(Rect::new(r.left, r.bottom - 1, r.right, r.bottom), dark, part);
     canvas.tint(Rect::new(r.left, r.top, r.left + 1, r.bottom), light, part);
@@ -227,25 +280,36 @@ pub fn rule(canvas: &mut Canvas<'_>, r: Rect, part: i32, palette: &Palette) {
 }
 
 /// One line of text in a box: the search line and the notices.
-pub struct Bar<'a> {
-    pub text: &'a str,
+#[derive(Default)]
+pub struct Bar {
+    pub text: String,
     /// Quieter, on the right.
-    pub aside: &'a str,
+    pub aside: String,
+    /// The key that acts now, drawn as one, at the end.
+    pub key: &'static str,
     pub cursor: bool,
 }
 
 const BAR_TEXT: f32 = 16.0;
+const KEY_TEXT: f32 = 14.0;
 
-impl Bar<'_> {
+impl Bar {
     pub fn size(&self, scale: i32) -> (i32, i32) {
         let s = scale as f32 / 100.0;
-        let mut width = 28.0 * s + Font::Text.width(self.text, BAR_TEXT * s);
+        let mut width = 28.0 * s + Font::Text.width(&self.text, BAR_TEXT * s);
         if !self.aside.is_empty() {
-            width += 24.0 * s + Font::Text.width(self.aside, BAR_TEXT * s);
+            width += 24.0 * s + Font::Text.width(&self.aside, BAR_TEXT * s);
+        }
+        if !self.key.is_empty() {
+            width += 10.0 * s + self.key_width(s);
         }
         // A place to write keeps its size: it does not dance with each letter.
         let least = if self.cursor { 280.0 * s } else { 0.0 };
         (width.max(least).ceil() as i32, (40 * scale + 50) / 100)
+    }
+
+    fn key_width(&self, s: f32) -> f32 {
+        (16.0 * s + Font::Text.width(self.key, KEY_TEXT * s)).round()
     }
 
     pub fn draw(&self, canvas: &mut Canvas<'_>, place: Rect, scale: i32, palette: &Palette) {
@@ -270,7 +334,7 @@ impl Bar<'_> {
             Font::Text,
             size,
             (l + 14.0 * s, baseline),
-            self.text,
+            &self.text,
             palette.letter,
         );
         if self.cursor {
@@ -279,9 +343,30 @@ impl Bar<'_> {
             let top = place.top + (place.height() - height) / 2;
             canvas.fill_rect(Rect::sized(x, top, width, height), palette.accent);
         }
+        // A contrast theme has no quieter colour: it has a colour for each use.
+        let quiet = if palette.line_width > 1 {
+            palette.letter
+        } else {
+            palette.typed
+        };
+        let mut end = r - 14.0 * s;
+        if !self.key.is_empty() {
+            end = r - 9.0 * s;
+            let left = (end - self.key_width(s)).round();
+            let (top, bottom) = (t + (9.0 * s).round(), b - (9.0 * s).round());
+            let (cut, radius) = ((6.0 * s).round(), 3.0 * s);
+            canvas.fill(&[plate(left, top, end, bottom, cut, radius)], quiet);
+            let (top, bottom) = (top + line, bottom - line);
+            let cut = cut - line * 0.586;
+            let inside = plate(left + line, top, end - line, bottom, cut, radius - line);
+            canvas.fill(&[inside], palette.plate);
+            let at = (left + 8.0 * s, baseline - s.round());
+            canvas.text(Font::Text, KEY_TEXT * s, at, self.key, palette.letter);
+            end = left - 10.0 * s;
+        }
         if !self.aside.is_empty() {
-            let x = r - 14.0 * s - Font::Text.width(self.aside, size);
-            canvas.text(Font::Text, size, (x, baseline), self.aside, palette.typed);
+            let x = end - Font::Text.width(&self.aside, size);
+            canvas.text(Font::Text, size, (x, baseline), &self.aside, quiet);
         }
     }
 }

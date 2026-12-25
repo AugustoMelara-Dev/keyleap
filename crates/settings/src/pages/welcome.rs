@@ -12,11 +12,11 @@ use crate::view::{Control, Id, PRACTICES, Touch};
 
 const LEFT: i32 = 64;
 const RIGHT: i32 = SIZE.0 - 64;
-const KEYS: i32 = 184;
+const KEYS: i32 = 168;
 const KEYS_HEIGHT: i32 = 56;
 const KEYS_ROOM: i32 = 280;
-const BUTTONS: i32 = 276;
-const BOTTOM: i32 = 404;
+const BUTTONS: i32 = 254;
+const BOTTOM: i32 = 380;
 /// Labels go to the left of what they name: this is their room.
 const GAP: i32 = 56;
 
@@ -56,7 +56,7 @@ pub fn controls(state: &State) -> Vec<Control> {
         let keys = keycaps::spoken(shortcut, tongue, state.system.signs);
         said = format!("{said} {keys}. {}", say(tongue, copy::THEN_TYPE));
     }
-    let mut all = vec![Control::text(Id::Heading, Rect::new(LEFT, 44, RIGHT, 148), said)];
+    let mut all = vec![Control::text(Id::Heading, Rect::new(LEFT, 40, RIGHT, 144), said)];
     let width = (RIGHT - LEFT - GAP * 2) / 3;
     for (i, name) in PRACTICE.into_iter().enumerate() {
         let place = Rect::sized(LEFT + i as i32 * (width + GAP), BUTTONS, width, 72);
@@ -108,7 +108,17 @@ pub fn draw(state: &State, pen: &mut Pen<'_, '_>) {
     let trouble = state.trouble();
     if matches!(trouble, None | Some(Trouble::Taken)) {
         let room = Rect::sized(LEFT, KEYS, KEYS_ROOM, KEYS_HEIGHT);
-        keycaps::draw(pen, room, &keys(state), true, false);
+        // Already pressed: what matters now is a letter.
+        let mut colors = *pen.colors;
+        if state.showing && !ready {
+            (colors.ink, colors.border) = (colors.second, colors.divider);
+        }
+        let mut pen = Pen {
+            canvas: &mut *pen.canvas,
+            colors: &colors,
+            ..*pen
+        };
+        keycaps::draw(&mut pen, room, &keys(state), !state.showing || ready, false);
     }
     if let Some((left, text)) = problem(state) {
         pen.warning(row(left), &text);
@@ -120,10 +130,15 @@ pub fn draw(state: &State, pen: &mut Pen<'_, '_>) {
             (false, true) => copy::NOW_TYPE,
             (false, false) => copy::THEN_TYPE,
         };
-        pen.left(quiet, row(after_keys(state)), say(tongue, help));
+        let style = if state.showing && !ready {
+            pen.plain()
+        } else {
+            quiet
+        };
+        pen.left(style, row(after_keys(state)), say(tongue, help));
     }
     if welcome.by_hand {
-        let place = Rect::new(LEFT, BUTTONS + 84, RIGHT, BUTTONS + 104);
+        let place = Rect::new(LEFT, BUTTONS + 86, RIGHT, BUTTONS + 106);
         pen.warning(place, say(tongue, copy::BY_HAND));
     }
 }

@@ -91,6 +91,16 @@ impl Canvas<'_> {
         }
     }
 
+    /// Darkens what the canvas is over. Before anything else: it replaces.
+    pub fn shade(&mut self, rect: Rect, part: i32) {
+        let inside = rect.intersect(&Rect::new(0, 0, self.width, self.height));
+        for y in inside.top..inside.bottom {
+            let row = (y * self.width) as usize;
+            let span = row + inside.left as usize..row + inside.right as usize;
+            self.pixels[span].fill(((part * 255 / 100) as u32) << 24);
+        }
+    }
+
     /// Lets some of what is below show. `part` in percent.
     pub fn tint(&mut self, rect: Rect, color: Color, part: i32) {
         let inside = rect.intersect(&Rect::new(0, 0, self.width, self.height));

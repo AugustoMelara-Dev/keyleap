@@ -40,7 +40,8 @@ window.inside = {
     const box = overlay.getBoundingClientRect();
     const found = [];
     // The edge of a letter may round differently from one place to another.
-    const same = (a, b) => a === b || [0, 8, 16, 24].every((s) => Math.abs(((a >>> s) & 255) - ((b >>> s) & 255)) < 4);
+    const near = (a, b, s) => Math.abs(((a >>> s) & 255) - ((b >>> s) & 255)) < 4;
+    const same = (a, b) => a === b || (near(a, b, 24) && near(a, b, 0) && near(a, b, 8) && near(a, b, 16));
     for (const text of texts) {
       const picture = inside.core.label(text, 0, scale);
       const [w, h] = [picture.width, picture.height];
@@ -49,6 +50,8 @@ window.inside = {
       const solid = [];
       const tip = (i) => anyTip && (i % w) + Math.floor(i / w) < h / 2;
       for (let i = 0; i < wanted.length; i++) if (wanted[i] >>> 24 === 255 && !tip(i)) solid.push(i);
+      // From all over the label: a stretch of one colour looks like its edge.
+      solid.sort((a, b) => ((a * 7919) % 1009) - ((b * 7919) % 1009));
       search: for (let y = 0; y + h <= height; y++) {
         next: for (let x = 0; x + w <= width; x++) {
           for (const i of solid) {

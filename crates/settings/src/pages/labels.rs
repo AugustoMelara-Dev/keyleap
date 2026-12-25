@@ -15,9 +15,9 @@ use crate::view::{Control, Id, SIZE_CHOICES, THEMES, Touch};
 /// Ten keys of 32 with room for their rings.
 const PITCH: i32 = 40;
 const END: i32 = LEFT + PITCH * 10 - 8;
-const LETTERS: i32 = 80;
-const SIZES: i32 = 252;
-const LOOKS: i32 = 360;
+const LETTERS: i32 = 84;
+const SIZES: i32 = 256;
+const LOOKS: i32 = 364;
 const PREVIEW: i32 = END + 24;
 
 /// The size and the theme share the width of the keyboard.

@@ -198,7 +198,24 @@ impl State {
             let same = self.titles.values().filter(|other| other == title).count();
             same == 1 && !title.is_empty() && Font::Text.can_write(title)
         });
-        title.map_or_else(|| file.to_owned(), Clone::clone)
+        if let Some(title) = title {
+            return title.clone();
+        }
+        // Not open now: its file says enough, if nobody else is called that.
+        let name = file.trim_end_matches(".exe");
+        let mut letters = name.chars();
+        let name: String = letters
+            .next()
+            .map(|c| c.to_ascii_uppercase())
+            .into_iter()
+            .chain(letters)
+            .collect();
+        let known = self.titles.contains_key(file) || self.titles.values().any(|title| *title == name);
+        if known || name.is_empty() {
+            file.to_owned()
+        } else {
+            name
+        }
     }
 
     pub fn trouble(&self) -> Option<Trouble> {

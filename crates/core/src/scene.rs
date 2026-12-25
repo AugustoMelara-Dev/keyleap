@@ -3,7 +3,7 @@
 
 use crate::geometry::{Rect, Screen};
 use crate::grid::{Cell, Grid};
-use crate::lens::{Lens, Picture};
+use crate::lens::{Lens, Picture, SHADE};
 use crate::paint::{Bar, LABEL_HEIGHT, LABEL_PADDING, LETTER_WIDTH, Palette, frame, key, rule};
 use crate::raster::Canvas;
 use crate::session::{Entry, GridView, View};
@@ -21,14 +21,14 @@ enum Piece {
         rect: Rect,
         chosen: bool,
     },
+    /// Over the whole screen, behind what matters now.
+    Shade(Rect),
     /// The lines around a cell of the grid.
     Rule(Rect),
     Lens(Lens),
     Bar {
         place: Rect,
-        text: String,
-        aside: String,
-        cursor: bool,
+        bar: Bar,
     },
 }
 
@@ -65,7 +65,7 @@ impl Scene {
     pub fn message(text: &str, screen: Screen) -> Scene {
         Scene {
             screen,
-            pieces: vec![bar(screen, text.to_owned(), String::new(), false)],
+            pieces: vec![bar(screen, notice(text))],
         }
     }
 
@@ -73,7 +73,7 @@ impl Scene {
     pub fn bounds(&self) -> Rect {
         let rects = self.pieces.iter().map(|piece| match piece {
             Piece::Label { place, .. } | Piece::Bar { place, .. } => *place,
-            Piece::Frame { rect, .. } | Piece::Rule(rect) => *rect,
+            Piece::Frame { rect, .. } | Piece::Rule(rect) | Piece::Shade(rect) => *rect,
             Piece::Lens(lens) => lens.place,
         });
         rects
@@ -116,18 +116,9 @@ impl Scene {
                 } => key(canvas, shift(place), text, *typed, *clicks, scale, palette),
                 Piece::Lens(lens) => lens.draw(canvas, origin, palette, scale, under),
                 Piece::Frame { rect, chosen } => frame(canvas, shift(rect), *chosen, scale, palette),
-                Piece::Rule(rect) => rule(canvas, shift(rect), 60, palette),
-                Piece::Bar {
-                    place,
-                    text,
-                    aside,
-                    cursor,
-                } => Bar {
-                    text,
-                    aside,
-                    cursor: *cursor,
-                }
-                .draw(canvas, shift(place), scale, palette),
+                Piece::Shade(rect) => canvas.shade(shift(rect), SHADE),
+                Piece::Rule(rect) => rule(canvas, shift(rect), 45, palette),
+                Piece::Bar { place, bar } => bar.draw(canvas, shift(place), scale, palette),
             }
         }
     }
@@ -142,13 +133,16 @@ fn label_room(letters: i32, scale: i32) -> (i32, i32) {
     )
 }
 
-fn bar(screen: Screen, text: String, aside: String, cursor: bool) -> Piece {
-    let (width, height) = Bar {
-        text: &text,
-        aside: &aside,
-        cursor,
+/// Only words.
+fn notice(text: &str) -> Bar {
+    Bar {
+        text: text.to_owned(),
+        ..Default::default()
     }
-    .size(screen.scale);
+}
+
+fn bar(screen: Screen, bar: Bar) -> Piece {
+    let (width, height) = bar.size(screen.scale);
     let place = Rect::sized(
         screen.area.center().x - width / 2,
         screen.area.bottom - height - BAR_MARGIN * screen.scale / 100,
@@ -157,9 +151,7 @@ fn bar(screen: Screen, text: String, aside: String, cursor: bool) -> Piece {
     );
     Piece::Bar {
         place: place.moved_inside(&screen.area),
-        text,
-        aside,
-        cursor,
+        bar,
     }
 }
 
@@ -176,15 +168,35 @@ fn grid_pieces(grid: &GridView<'_>, screen: Screen) -> Vec<Piece> {
         clicks,
     };
     if letters == 1 {
-        let cells = grid.cells.iter().map(|cell| cell.rect);
-        let lens = Lens::new(grid.area, cells, size, screen.area, screen.scale);
+        let cells: Vec<Rect> = grid.cells.iter().map(|cell| cell.rect).collect();
+        let lens = Lens::new(grid.block, grid.area, &cells, size, clicks, screen);
         let places: Vec<Rect> = lens.keys(size).collect();
         let keys = places
             .into_iter()
             .zip(grid.cells)
             .map(|(place, cell)| key(place, cell));
-        let mut pieces: Vec<Piece> = keys.collect();
-        pieces.insert(0, Piece::Lens(lens));
+        let keys: Vec<Piece> = keys.collect();
+        // Which part of the screen this is: above it, or below at the top.
+        let (wide, high) = label_room(grid.path.len() as i32, screen.scale);
+        let gap = 4 * screen.scale / 100;
+        let above = lens.place.top - gap - high;
+        let top = if above < screen.area.top {
+            lens.place.bottom + gap
+        } else {
+            above
+        };
+        let path = Piece::Label {
+            place: Rect::sized(lens.place.left, top, wide, high),
+            text: grid.path.to_owned(),
+            typed: grid.path.len(),
+            clicks: false,
+        };
+        let mut pieces = vec![Piece::Shade(screen.area), Piece::Lens(lens)];
+        // On a small screen it may take all there is.
+        if top + high <= screen.area.bottom {
+            pieces.push(path);
+        }
+        pieces.extend(keys);
         return pieces;
     }
     let mut pieces = Vec::new();
@@ -193,8 +205,10 @@ fn grid_pieces(grid: &GridView<'_>, screen: Screen) -> Vec<Piece> {
         pieces.push(Piece::Rule(cell.rect));
     }
     for cell in grid.cells.iter().filter(left) {
-        let c = cell.rect.center();
-        let place = Rect::sized(c.x - size.0 / 2, c.y - size.1 / 2, size.0, size.1);
+        // In the corner: the middle is what the cell is about.
+        let room = (cell.rect.width() - size.0).min(cell.rect.height() - size.1);
+        let by = (3 * screen.scale / 100).min(room / 2).max(0);
+        let place = Rect::sized(cell.rect.left + by, cell.rect.top + by, size.0, size.1);
         pieces.push(key(place, cell));
     }
     pieces
@@ -230,12 +244,7 @@ fn pieces(view: &View<'_>, screen: Screen, screens: &[Screen], tongue: Tongue) -
             });
             let mut pieces: Vec<Piece> = labels.collect();
             if *keep_going {
-                pieces.push(bar(
-                    screen,
-                    words::keep_going(tongue).into(),
-                    String::new(),
-                    false,
-                ));
+                pieces.push(bar(screen, notice(words::keep_going(tongue))));
             }
             pieces
         }
@@ -252,17 +261,26 @@ fn pieces(view: &View<'_>, screen: Screen, screens: &[Screen], tongue: Tongue) -
                     });
                 }
             }
-            let (text, aside) = if query.is_blank() {
-                (String::new(), words::search_hint(tongue).to_owned())
+            let line = if query.is_blank() {
+                Bar {
+                    aside: words::search_hint(tongue).to_owned(),
+                    cursor: true,
+                    ..Default::default()
+                }
             } else {
                 let count = query.matches.len();
-                let aside = match count {
-                    0 => words::no_match(tongue).to_owned(),
-                    _ => format!("{} / {count}   Enter", query.selected + 1),
+                let (aside, key) = match count {
+                    0 => (words::no_match(tongue).to_owned(), ""),
+                    _ => (format!("{} / {count}", query.selected + 1), "Enter"),
                 };
-                (query.text.clone(), aside)
+                Bar {
+                    text: query.text.clone(),
+                    aside,
+                    key,
+                    cursor: true,
+                }
             };
-            pieces.push(bar(screen, text, aside, true));
+            pieces.push(bar(screen, line));
             pieces
         }
         View::Grid(grid) if here(&grid.area) => grid_pieces(grid, screen),
@@ -272,7 +290,7 @@ fn pieces(view: &View<'_>, screen: Screen, screens: &[Screen], tongue: Tongue) -
                 rect: area.intersect(&screen.area),
                 chosen: true,
             },
-            bar(screen, words::scroll_hint(tongue).into(), String::new(), false),
+            bar(screen, notice(words::scroll_hint(tongue))),
         ],
         View::Scroll { .. } => Vec::new(),
     }
@@ -356,12 +374,14 @@ mod tests {
                     let cells = grid.cells().to_vec();
                     let view = View::Grid(crate::session::GridView {
                         area: grid.area(),
+                        block: grid.block(),
+                        path: grid.letters(),
                         cells: &cells,
                         typed: "",
                     });
                     let scenes = Scene::of(&view, &[screen], Tongue::English);
                     let places = scenes[0].pieces.iter().filter_map(|p| match p {
-                        Piece::Label { place, .. } => Some(*place),
+                        Piece::Label { place, typed: 0, .. } => Some(*place),
                         _ => None,
                     });
                     let places: Vec<Rect> = places.collect();

@@ -8,9 +8,9 @@ use crate::pen::Pen;
 use crate::state::State;
 use crate::view::{Control, Id, LANGUAGES, Touch};
 
-const START: i32 = 76;
-const LANGUAGE: i32 = 174;
-const PRIVACY: i32 = 304;
+const START: i32 = 80;
+const LANGUAGE: i32 = 160;
+const PRIVACY: i32 = 290;
 
 pub fn controls(state: &State) -> Vec<Control> {
     let tongue = state.tongue();
@@ -32,8 +32,6 @@ pub fn controls(state: &State) -> Vec<Control> {
 pub fn draw(state: &State, pen: &mut Pen<'_, '_>) {
     let tongue = state.tongue();
     let quiet = pen.quiet();
-    let help = Rect::new(LEFT + 34, START + 32, RIGHT, START + 52);
-    pen.left(quiet, help, say(tongue, copy::START_UP_HELP));
     group(state, pen, LANGUAGE, RIGHT, copy::LANGUAGE, "");
     group(state, pen, PRIVACY, RIGHT, copy::PRIVACY, "");
     let help = Rect::new(LEFT, PRIVACY + 26, RIGHT, PRIVACY + 46);

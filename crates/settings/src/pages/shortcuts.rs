@@ -12,9 +12,10 @@ use crate::view::{Control, Id, Touch};
 
 const TOP: i32 = 66;
 const ROW: i32 = 76;
+/// The most that the keys take.
 const KEYS: i32 = 256;
-const WORDS: i32 = LEFT + KEYS + 20;
-const SWITCH: i32 = 88;
+const HEIGHT: i32 = 40;
+const SWITCH: i32 = 44;
 
 fn row(index: usize) -> Rect {
     Rect::new(
@@ -25,11 +26,28 @@ fn row(index: usize) -> Rect {
     )
 }
 
+/// The keys end where the switch starts, as wide as what they say.
+fn keys_place(state: &State, index: usize) -> Rect {
+    let tongue = state.tongue();
+    let width = if state.recording == Some(index) {
+        200
+    } else {
+        match state.config.shortcuts[index] {
+            Some(shortcut) => {
+                let names = keycaps::names(shortcut, tongue, state.system.signs);
+                keycaps::width(&names, HEIGHT, KEYS)
+            }
+            None => Font::Text.width(say(tongue, copy::OFF), 16.0).ceil() as i32 + 24,
+        }
+    };
+    let top = row(index).top + (ROW - HEIGHT) / 2;
+    Rect::sized(RIGHT - SWITCH - 24 - width, top, width, HEIGHT)
+}
+
 pub fn controls(state: &State) -> Vec<Control> {
     let tongue = state.tongue();
     let mut all = Vec::new();
     for (i, shortcut) in state.config.shortcuts.iter().enumerate() {
-        let r = row(i);
         let (name, help) = ACTIONS[i];
         let (name, help) = (say(tongue, name), say(tongue, help));
         let said = match state.note_of(i) {
@@ -41,10 +59,9 @@ pub fn controls(state: &State) -> Vec<Control> {
             || say(tongue, copy::OFF).to_owned(),
             |shortcut| keycaps::spoken(shortcut, tongue, state.system.signs),
         );
-        let place = Rect::sized(LEFT, r.top + (ROW - 40) / 2, KEYS, 40);
         all.push(Control::button(
             Id::Shortcut(i),
-            place,
+            keys_place(state, i),
             format!("{name}: {keys}. {said}"),
         ));
         let act = if shortcut.is_some() {
@@ -53,9 +70,7 @@ pub fn controls(state: &State) -> Vec<Control> {
             copy::TURN_ON
         };
         let act = say(tongue, act);
-        // The word ends where the page does; the box around it, a bit later.
-        let width = Font::Text.width(act, 14.0).ceil() as i32 + 24;
-        let place = Rect::sized(RIGHT + 12 - width, r.top + (ROW - 32) / 2, width, 32);
+        let place = Rect::sized(RIGHT - SWITCH, row(i).top + (ROW - 32) / 2, SWITCH, 32);
         all.push(Control::button(Id::Switch(i), place, format!("{act}: {name}")));
     }
     all
@@ -69,10 +84,13 @@ pub fn draw(state: &State, pen: &mut Pen<'_, '_>) {
             let divider = pen.colors.divider;
             pen.rule(Rect::sized(LEFT, r.top, r.width(), 0), divider);
         }
-        let right = RIGHT - SWITCH - 12;
-        let above = Rect::new(WORDS, r.top + 14, right, r.top + 36);
-        let below = Rect::new(WORDS, r.top + 40, right, r.top + 60);
-        let style = pen.plain();
+        let right = RIGHT - SWITCH - 24 - KEYS - 12;
+        let above = Rect::new(LEFT, r.top + 14, right, r.top + 36);
+        let below = Rect::new(LEFT, r.top + 40, right, r.top + 60);
+        let mut style = pen.plain();
+        if state.config.shortcuts[i].is_none() && state.recording != Some(i) {
+            style.color = pen.colors.second;
+        }
         pen.left(style, above, say(tongue, name));
         let quiet = pen.quiet();
         match state.note_of(i) {
@@ -112,17 +130,13 @@ pub fn draw_control(state: &State, pen: &mut Pen<'_, '_>, control: &Control, tou
                     };
                     if touch.hover {
                         pen.outlined(place, c.field, c.ink, 1);
-                        pen.centered(style, place, say(tongue, copy::OFF));
-                    } else {
-                        pen.left(style, place, say(tongue, copy::OFF));
                     }
+                    pen.centered(style, place, say(tongue, copy::OFF));
                 }
             }
         }
         Id::Switch(i) => {
-            let on = state.config.shortcuts[i].is_some();
-            let act = if on { copy::TURN_OFF } else { copy::TURN_ON };
-            pen.link(place, say(tongue, act), touch);
+            pen.switch(place, state.config.shortcuts[i].is_some(), touch);
         }
         _ => {}
     }

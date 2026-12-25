@@ -43,8 +43,8 @@ pub fn heading(section: Section) -> (Pair, Pair) {
         Section::Programs => (
             ("Programs.", "Programas."),
             (
-                "Tick the ones where shortcuts stay off.",
-                "Marcá los que quedan sin atajos.",
+                "Untick the ones where shortcuts stay off.",
+                "Destildá los que quedan sin atajos.",
             ),
         ),
         Section::Windows => (
@@ -146,8 +146,8 @@ pub fn theme(theme: Theme) -> Pair {
 }
 
 pub const AUTO_THEME: Pair = (
-    "Auto is the opposite of your apps, so they stand out.",
-    "Auto es lo contrario de tus apps, para que resalten.",
+    "Auto: dark labels on light apps, light labels on dark ones.",
+    "Auto: oscuras sobre apps claras, claras sobre oscuras.",
 );
 
 pub const CONTRAST_THEME: Pair = (
@@ -159,7 +159,10 @@ pub const NO_PROGRAMS: Pair = (
     "Nothing is open. Open a program and come back.",
     "No hay nada abierto. Abrí un programa y volvé.",
 );
-pub const STAYS_OFF: Pair = ("stays off", "apagada acá");
+pub const ONLY_OPEN: Pair = (
+    "Missing one? Open it and it will show up here.",
+    "¿Falta uno? Abrilo y aparece acá.",
+);
 
 pub fn more_programs(tongue: Tongue, page: usize, pages: usize) -> String {
     match tongue {
@@ -169,7 +172,6 @@ pub fn more_programs(tongue: Tongue, page: usize, pages: usize) -> String {
 }
 
 pub const START_UP: Pair = ("Start with Windows", "Iniciar con Windows");
-pub const START_UP_HELP: Pair = ("It starts when you sign in.", "Arranca cuando iniciás sesión.");
 pub const LANGUAGE: Pair = ("Language", "Idioma");
 pub const PRIVACY: Pair = ("Privacy", "Privacidad");
 pub const PRIVACY_HELP: Pair = (
@@ -195,22 +197,22 @@ pub const STEPS: [(Pair, Pair); 4] = [
         ),
     ),
     (
-        ("That's one.", "Va uno."),
+        ("That’s one.", "Va uno."),
         ("Same keys, another button.", "Mismas teclas, otro botón."),
     ),
     (
-        ("That's two.", "Van dos."),
-        ("One more and you've got it.", "Uno más y ya está."),
+        ("That’s two.", "Van dos."),
+        ("One more and you’ve got it.", "Uno más y ya está."),
     ),
     (
         ("You know how it works.", "Ya sabés usarla."),
-        ("It's the same in your other apps.", "En tus otras apps es igual."),
+        ("It’s the same in your other apps.", "En tus otras apps es igual."),
     ),
 ];
 
 pub const THEN_TYPE: Pair = (
-    "Press this. Then type the letters on a button.",
-    "Presioná esto. Después escribí las letras de un botón.",
+    "Press this. A letter appears next to each button.",
+    "Presioná esto. Aparece una letra al lado de cada botón.",
 );
 pub const BY_HAND: Pair = (
     "That was by hand. Press the shortcut, then type the letters.",
@@ -227,7 +229,7 @@ pub const REMEMBER: Pair = (
 );
 pub const TAKEN: Pair = ("Another program has it.", "Otro programa lo usa.");
 pub const SKIP: Pair = ("Skip", "Saltar");
-pub const FINISH: Pair = ("Start using it", "Empezar a usarla");
+pub const FINISH: Pair = ("Done", "Listo");
 pub const START_IT: Pair = ("Start it", "Encenderla");
 pub const STARTING: Pair = ("One second…", "Un segundo…");
 

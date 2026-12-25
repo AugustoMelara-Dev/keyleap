@@ -105,6 +105,8 @@ impl Session {
             },
             State::Grid { grid, typed } => View::Grid(GridView {
                 area: grid.area(),
+                block: grid.block(),
+                path: grid.letters(),
                 cells: grid.cells(),
                 typed,
             }),

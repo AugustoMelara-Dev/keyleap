@@ -98,7 +98,7 @@ pub fn draw_control(
         Id::Section(_) => nav(pen, control, touch),
         Id::Shortcut(_) | Id::Switch(_) => shortcuts::draw_control(state, pen, control, touch),
         Id::Letter(_) | Id::Size(_) | Id::Theme(_) => labels::draw_control(state, pen, control, touch),
-        Id::Program(_) | Id::MorePrograms => programs::draw_control(state, pen, control, touch),
+        Id::Program(_) | Id::MorePrograms => programs::draw_control(pen, control, touch),
         _ => system::draw_control(state, pen, control, touch),
     }
 }
@@ -175,19 +175,21 @@ fn nav(pen: &mut Pen<'_, '_>, control: &Control, touch: Touch) {
     let place = control.place;
     let c = *pen.colors;
     pen.ring(place, touch);
+    // A fill, because a line around it is what the focus looks like.
+    let solid = c.second == c.ink;
     if control.checked {
-        pen.outlined(place, c.field, c.ink, c.selected_line);
+        pen.solid(place, if solid { c.ink } else { c.pressed });
     } else if touch.hover {
         pen.outlined(place, c.field, c.border, 1);
     }
-    let color = if control.checked || touch.hover {
-        c.ink
-    } else {
-        c.second
+    let color = match control.checked {
+        true if solid => c.background,
+        false if !touch.hover => c.second,
+        _ => c.ink,
     };
     let style = pen.style(Font::Text, 16, color);
     let words = Rect {
-        left: place.left + 14,
+        left: place.left + 12,
         ..place
     };
     let name = control.name.replace('&', "");

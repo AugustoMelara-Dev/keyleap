@@ -19,6 +19,8 @@ pub struct Grid {
     room: (i32, i32),
     /// The areas chosen so far, whole screen first.
     path: Vec<Rect>,
+    /// The letters of each of them.
+    chosen: String,
     cells: Vec<Cell>,
 }
 
@@ -30,6 +32,7 @@ impl Grid {
             alphabet: alphabet.to_owned(),
             room: (room.0.max(4), room.1.max(4)),
             path: vec![screen],
+            chosen: String::new(),
             cells: Vec::new(),
         };
         grid.split();
@@ -38,6 +41,15 @@ impl Grid {
 
     pub fn area(&self) -> Rect {
         self.path[self.path.len() - 1]
+    }
+
+    /// The first part chosen, or the whole screen.
+    pub fn block(&self) -> Rect {
+        self.path[1.min(self.path.len() - 1)]
+    }
+
+    pub fn letters(&self) -> &str {
+        &self.chosen
     }
 
     pub fn point(&self) -> Point {
@@ -73,6 +85,7 @@ impl Grid {
     pub fn choose(&mut self, label: &str) -> Option<Point> {
         let cell = self.cells.iter().find(|cell| cell.label == label)?.rect;
         self.path.push(cell);
+        self.chosen.push_str(label);
         if Self::is_the_last_step(&self.cells) {
             self.cells.clear();
         } else {
@@ -87,6 +100,9 @@ impl Grid {
             return false;
         }
         self.path.pop();
+        // Two letters for the first one, one for each of the rest.
+        let left = if self.path.len() == 1 { 0 } else { self.path.len() };
+        self.chosen.truncate(left);
         self.split();
         true
     }
@@ -204,8 +220,16 @@ mod tests {
         let first = grid.cells().to_vec();
         grid.choose(&first[40].label);
         assert!(grid.back());
-        assert_eq!(grid.cells(), first);
+        assert_eq!((grid.cells(), grid.letters()), (&first[..], ""));
         assert!(!grid.back());
+        grid.choose(&first[40].label);
+        let inside = grid.clone();
+        let label = grid.cells()[2].label.clone();
+        grid.choose(&label);
+        assert_eq!(grid.letters(), first[40].label.clone() + &label);
+        assert_eq!(grid.block(), first[40].rect);
+        assert!(grid.back());
+        assert_eq!((grid.cells(), grid.letters()), (inside.cells(), inside.letters()));
     }
 
     proptest! {

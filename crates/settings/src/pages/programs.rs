@@ -1,4 +1,4 @@
-//! The programs where the shortcuts stay off.
+//! In which programs the shortcuts work: a tick says that they do.
 
 use keyleap_core::geometry::Rect;
 use keyleap_core::raster::Font;
@@ -9,15 +9,15 @@ use crate::pen::Pen;
 use crate::state::State;
 use crate::view::{Control, Id, PROGRAM_ROWS, Touch};
 
-const TOP: i32 = 76;
+const TOP: i32 = 80;
 const ROW: i32 = 38;
 
 pub fn controls(state: &State) -> Vec<Control> {
     let mut all: Vec<Control> = Vec::new();
     for (row, (index, file)) in state.programs_shown().enumerate() {
         let place = Rect::sized(LEFT, TOP + row as i32 * ROW, RIGHT - LEFT, ROW - 8);
-        let off = state.config.excluded.contains(file);
-        all.push(Control::check(Id::Program(index), place, state.title_of(file), off).in_group(row));
+        let works = !state.config.excluded.contains(file);
+        all.push(Control::check(Id::Program(index), place, state.title_of(file), works).in_group(row));
     }
     let pages = state.program_pages();
     if pages > 1 {
@@ -30,33 +30,35 @@ pub fn controls(state: &State) -> Vec<Control> {
 }
 
 pub fn draw(state: &State, pen: &mut Pen<'_, '_>) {
-    if state.programs.is_empty() {
-        let quiet = pen.quiet();
-        let place = Rect::new(LEFT, TOP, RIGHT, TOP + 24);
-        pen.left(quiet, place, say(state.tongue(), copy::NO_PROGRAMS));
-    }
+    let (top, said) = match state.programs.len() {
+        0 => (TOP, copy::NO_PROGRAMS),
+        1..=PROGRAM_ROWS => (TOP + state.programs.len() as i32 * ROW + 12, copy::ONLY_OPEN),
+        _ => return,
+    };
+    let quiet = pen.quiet();
+    pen.left(
+        quiet,
+        Rect::new(LEFT, top, RIGHT, top + 24),
+        say(state.tongue(), said),
+    );
 }
 
-pub fn draw_control(state: &State, pen: &mut Pen<'_, '_>, control: &Control, touch: Touch) {
+pub fn draw_control(pen: &mut Pen<'_, '_>, control: &Control, touch: Touch) {
     if control.id == Id::MorePrograms {
         return pen.button(control.place, &control.name, touch);
     }
-    let quiet = pen.quiet();
-    let aside = say(state.tongue(), copy::STAYS_OFF);
-    let mut words = control.place;
-    if control.checked {
-        let left = words.right - quiet.width(aside) - 4;
-        pen.ring(control.place, touch);
-        pen.left(quiet, Rect { left, ..words }, aside);
-        words.right = left - 12;
-    }
     // A name can be as long as its author likes.
-    let name = shorten(pen, &control.name, words.width() - 40);
-    let checked = Touch {
-        focus: touch.focus && !control.checked,
-        ..touch
+    let name = shorten(pen, &control.name, control.place.width() - 40);
+    let mut colors = *pen.colors;
+    if !control.checked {
+        colors.ink = colors.second;
+    }
+    let mut pen = Pen {
+        canvas: &mut *pen.canvas,
+        colors: &colors,
+        ..*pen
     };
-    pen.check_box(words, control.checked, &name, checked);
+    pen.check_box(control.place, control.checked, &name, touch);
 }
 
 fn shorten(pen: &Pen<'_, '_>, name: &str, room: i32) -> String {

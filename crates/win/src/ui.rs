@@ -73,6 +73,8 @@ pub struct TitleBar {
     pub dark: bool,
     /// `None` leaves it to Windows, as contrast themes want.
     pub color: Option<Color>,
+    /// Only the button that closes: no icon and nothing else to press.
+    pub bare: bool,
 }
 
 /// What the app behind the window does. Everything arrives on one thread.

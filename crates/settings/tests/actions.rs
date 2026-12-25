@@ -213,6 +213,16 @@ fn programs_go_by_the_name_people_know() {
     assert_eq!(s.config.excluded, ["code.exe"]);
 }
 
+#[test]
+fn a_program_that_is_not_open_goes_by_its_file_if_that_says_who_it_is() {
+    let mut s = state("en-US");
+    s.config.excluded = vec!["blender.exe".into(), "tool.exe".into(), ".exe".into()];
+    s.set_programs(vec![("a.exe".into(), "Tool".into())]);
+    assert_eq!(s.title_of("blender.exe"), "Blender");
+    assert_eq!(s.title_of("tool.exe"), "tool.exe", "another one is called that");
+    assert_eq!(s.title_of(".exe"), ".exe");
+}
+
 /// Clicking this window brings it to the front, and only then the click comes.
 #[test]
 fn programs_stay_in_their_place_until_the_section_opens_again() {

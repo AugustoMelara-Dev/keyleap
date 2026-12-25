@@ -211,6 +211,10 @@ pub enum View<'a> {
 #[derive(Debug, Clone, PartialEq, Eq)]
 pub struct GridView<'a> {
     pub area: Rect,
+    /// The first part chosen: later ones are inside it.
+    pub block: Rect,
+    /// The letters that led here.
+    pub path: &'a str,
     pub cells: &'a [crate::grid::Cell],
     pub typed: &'a str,
 }

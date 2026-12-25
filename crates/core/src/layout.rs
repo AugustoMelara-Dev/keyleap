@@ -71,24 +71,35 @@ impl Index {
     }
 }
 
-const SPOTS: usize = 10;
+const SPOTS: usize = 11;
 /// What choosing each spot costs by itself, in parts of the label's area out
 /// of 24. The two that straddle a corner could belong to either neighbour.
-const EFFORT: [i64; SPOTS] = [0, 1, 3, 4, 5, 5, 6, 16, 16, 9];
+const EFFORT: [i64; SPOTS] = [0, 1, 3, 4, 5, 5, 6, 7, 16, 16, 9];
 
 /// Where a label may go, best first: beside its element, then hanging from it,
 /// and over it only when nothing else is left.
 fn spots(target: Rect, (width, height): (i32, i32), screen: &Rect) -> [Rect; SPOTS] {
     let middle = target.top + (target.height() - height) / 2;
-    let tuck = height / 4;
-    let center = target.center().x - width / 2;
+    let gap = (height * 3 / 20).max(1);
+    let side = height / 4;
+    // As far into the element as it goes without reaching its words.
+    let tuck = text_of(target, height).top - target.top;
+    let tuck = tuck.clamp(height / 10, height * 2 / 5);
+    // A wide one starts with its words, and its middle is far from them.
+    let center = if target.width() * 2 > width * 9 {
+        target.left + side
+    } else {
+        target.center().x - width / 2
+    };
+    let (over, under) = (target.top - height + tuck, target.bottom - tuck);
     [
-        (target.left - width, middle),
-        (center, target.bottom - tuck),
-        (target.left - tuck, target.bottom - tuck),
-        (center, target.top - height + tuck),
-        (target.left - tuck, target.top - height + tuck),
-        (target.right, middle),
+        (target.left - width - gap, middle),
+        (center, under),
+        (target.left - side, under),
+        (center, over),
+        (target.left - side, over),
+        (target.right + gap, middle),
+        (target.left - side, target.bottom - height + side),
         (target.left, target.bottom - height),
         (target.right - width / 2, target.bottom - height / 2),
         (target.right - width / 2, target.top - height / 2),
@@ -97,13 +108,21 @@ fn spots(target: Rect, (width, height): (i32, i32), screen: &Rect) -> [Rect; SPO
     .map(|(x, y)| Rect::sized(x, y, width, height).moved_inside(screen))
 }
 
-/// The icon in the middle of a small button: what tells it from the next one.
-/// Wider elements have text, and nobody says where it starts.
-fn icon_of(target: Rect, label_height: i32) -> Option<Rect> {
-    let side = target.width().min(target.height()).min(label_height * 4 / 5);
+/// Narrow ones have an icon in the middle; wider ones have words.
+fn is_icon(target: Rect, label_height: i32) -> bool {
+    target.width() <= label_height * 5 / 2 && target.width() <= target.height() * 2
+}
+
+/// What tells an element from the next one: its icon, or the line where its
+/// words are. Nobody says where they start or end.
+fn text_of(target: Rect, label_height: i32) -> Rect {
     let center = target.center();
-    (target.width() <= label_height * 5 / 2)
-        .then(|| Rect::sized(center.x - side / 2, center.y - side / 2, side, side))
+    if is_icon(target, label_height) {
+        let side = target.width().min(target.height()).min(label_height * 4 / 5);
+        return Rect::sized(center.x - side / 2, center.y - side / 2, side, side);
+    }
+    let high = (target.height().min(label_height) * 3 / 5).max(1);
+    Rect::sized(target.left, center.y - high / 2, target.width(), high)
 }
 
 /// Splits items into groups, largest first: the ones of the same size that
@@ -140,7 +159,7 @@ fn groups_of(items: &[(Rect, (i32, i32))]) -> Vec<Vec<usize>> {
 pub struct Layout {
     labels: Index,
     elements: Index,
-    icons: Index,
+    texts: Index,
     /// Screens without a gap left for a label of that size. Looking again for
     /// each of the next ones would hold back the keyboard.
     full: Vec<(Rect, (i32, i32))>,
@@ -156,24 +175,41 @@ impl Layout {
             // Tall elements are background: covering a bit of them is free.
             if rect.height() <= height * 4 {
                 self.elements.add(rect);
-                if let Some(icon) = icon_of(rect, height) {
-                    self.icons.add(icon);
-                }
+                self.texts.add(text_of(rect, height));
             }
         }
         let mut places = vec![None; items.len()];
         for group in groups_of(items) {
-            let spot = self.shared_spot(&group, items, screens);
+            let spot = self.shared_spot(&group, items, screens, None);
+            let mut columns: Vec<(i32, Vec<usize>)> = Vec::new();
             for i in group {
-                let (rect, size) = items[i];
-                places[i] = Some(self.place_one(rect, size, screens, spot));
+                let left = items[i].0.left;
+                match columns.iter_mut().find(|(at, _)| *at == left) {
+                    Some((_, column)) => column.push(i),
+                    None => columns.push((left, vec![i])),
+                }
+            }
+            for (_, column) in columns {
+                // The one against the edge may need another side, all of it.
+                let spot = self.shared_spot(&column, items, screens, spot).or(spot);
+                for i in column {
+                    let (rect, size) = items[i];
+                    places[i] = Some(self.place_one(rect, size, screens, spot));
+                }
             }
         }
         places.into_iter().flatten().collect()
     }
 
-    /// The side that suits a whole group best.
-    fn shared_spot(&self, group: &[usize], items: &[(Rect, (i32, i32))], screens: &[Rect]) -> Option<usize> {
+    /// The side that suits a whole group best, which is part of another one
+    /// that already has its own.
+    fn shared_spot(
+        &self,
+        group: &[usize],
+        items: &[(Rect, (i32, i32))],
+        screens: &[Rect],
+        around: Option<usize>,
+    ) -> Option<usize> {
         if group.len() < 2 {
             return None;
         }
@@ -187,6 +223,9 @@ impl Layout {
                 // One that cannot go there breaks the group: count it dearly.
                 total +=
                     self.cost(rect, spot, order, area).unwrap_or(area * 12) + placed.overlap(&spot).0 * 12;
+                if around.is_some_and(|around| around != order) {
+                    total += area / 2;
+                }
                 placed.add(spot);
             }
             total
@@ -202,27 +241,39 @@ impl Layout {
         })
     }
 
+    /// Whether a label beside its element is as close to the next one.
+    fn is_halfway(&self, target: &Rect, spot: &Rect) -> bool {
+        let gap = (target.left - spot.right).max(spot.left - target.right);
+        let around = Rect::new(spot.left - gap * 2, spot.top, spot.right + gap * 2, spot.bottom);
+        gap > 0
+            && self.elements.shared(&around).any(|(i, _)| {
+                let other = self.elements.rects[i].0;
+                other != *target && !other.encloses(target)
+            })
+    }
+
     /// Lower is better; `None` when it would hide another label.
     fn cost(&self, target: Rect, spot: Rect, order: usize, label_area: i64) -> Option<i64> {
         let (over_labels, worst) = self.labels.overlap(&spot);
         if worst > MAX_COVER {
             return None;
         }
-        let (mut over_elements, _) = self.elements.overlap(&spot);
-        // A tall button has room around its icon. Better there than on the
-        // button next to it, where nobody could tell whose label it is.
-        // A short one is a line of text: covering that hides what it says.
-        let own = target.intersect(&spot).area();
-        if target.height() * 2 >= spot.height() * 3 {
-            over_elements -= own * 3 / 4;
-        } else {
-            over_elements += own * 6;
+        let (over_elements, _) = self.elements.overlap(&spot);
+        let own = target.intersect(&spot).area().min(over_elements);
+        let foreign = over_elements - own;
+        let mut cost = own / 4 + foreign;
+        // Between two of them, it is the one it touches the most.
+        if foreign > 0 && foreign * 3 >= own * 2 {
+            cost += label_area / 2;
         }
         if self.misleads(&target, &spot) {
-            over_elements += label_area;
+            cost += label_area;
         }
-        let (over_icons, _) = self.icons.overlap(&spot);
-        Some(over_labels * 12 + over_icons * 8 + over_elements + label_area * EFFORT[order] / 24)
+        if self.is_halfway(&target, &spot) {
+            cost += label_area / 2;
+        }
+        let (over_texts, _) = self.texts.overlap(&spot);
+        Some(over_labels * 12 + over_texts * 12 + cost + label_area * EFFORT[order] / 24)
     }
 
     fn place_one(&mut self, target: Rect, size: (i32, i32), screens: &[Rect], shared: Option<usize>) -> Rect {
@@ -301,178 +352,4 @@ pub fn screen_of(point: Point, screens: &[Rect]) -> Rect {
 }
 
 #[cfg(test)]
-mod tests {
-    use super::*;
-    use proptest::prelude::*;
-
-    const SCREEN: Rect = Rect::new(0, 0, 1920, 1080);
-    const SIZE: (i32, i32) = (28, 20);
-
-    fn place(targets: &[Rect]) -> Vec<Rect> {
-        let items: Vec<_> = targets.iter().map(|&t| (t, SIZE)).collect();
-        Layout::default().place(&items, &[SCREEN])
-    }
-
-    /// A sheet full of cells at the largest label size. Placing runs on the
-    /// thread that hears Esc, so what counts is the work, not the clock.
-    #[test]
-    fn a_full_sheet_with_huge_labels_is_not_searched_over_and_over() {
-        let cells = (0..1350).map(|i| Rect::sized(i % 30 * 64, i / 30 * 20, 64, 20));
-        let items: Vec<_> = cells.map(|cell| (cell, (56, 40))).collect();
-        let mut layout = Layout::default();
-        let places = layout.place(&items, &[SCREEN]);
-        assert_eq!(places.len(), items.len());
-        assert!(layout.looks <= 600_000, "{} spots looked at", layout.looks);
-    }
-
-    #[test]
-    fn a_lone_link_keeps_its_text_visible() {
-        let link = Rect::sized(200, 200, 120, 18);
-        let label = place(&[link])[0];
-        assert_eq!(label.intersect(&link).area(), 0);
-        assert_eq!(label.right, link.left);
-    }
-
-    #[test]
-    fn an_element_against_the_edge_keeps_its_label_on_screen() {
-        let label = place(&[Rect::sized(0, 0, 16, 16)])[0];
-        assert!(SCREEN.encloses(&label));
-    }
-
-    #[test]
-    fn toolbar_icons_do_not_cover_each_other() {
-        let icons: Vec<Rect> = (0..12).map(|i| Rect::sized(300 + i * 34, 60, 32, 32)).collect();
-        let labels = place(&icons);
-        for (i, a) in labels.iter().enumerate() {
-            for b in &labels[i + 1..] {
-                assert_eq!(a.intersect(b).area(), 0, "{a:?} {b:?}");
-            }
-        }
-    }
-
-    #[test]
-    fn a_label_in_a_packed_toolbar_stays_on_its_own_button() {
-        let mut targets: Vec<Rect> = (0..8).map(|i| Rect::sized(110 + i * 48, 90, 47, 46)).collect();
-        targets.push(Rect::sized(110, 136, 380, 26));
-        targets.push(Rect::sized(110, 64, 380, 26));
-        let labels = place(&targets);
-        for (label, button) in labels.iter().zip(&targets).take(8) {
-            assert!(
-                label.intersect(button).area() * 2 > label.area(),
-                "{label:?} {button:?}"
-            );
-        }
-    }
-
-    #[test]
-    fn a_list_beside_icons_keeps_its_labels_in_one_column() {
-        let mut targets: Vec<Rect> = (0..5).map(|i| Rect::sized(12, 40 + i * 44, 38, 38)).collect();
-        targets.extend((0..18).map(|i| Rect::sized(62, 70 + i * 22, 290, 22)));
-        let labels = place(&targets);
-        let column: Vec<i32> = labels[5..].iter().map(|l| l.left).collect();
-        assert!(column.iter().all(|&left| left == column[0]), "{column:?}");
-    }
-
-    #[test]
-    fn a_grid_of_equal_buttons_puts_every_label_on_the_same_side() {
-        // The gap is narrower than a label, and the first column has more room.
-        let buttons: Vec<Rect> = (0..60)
-            .map(|i| Rect::sized(31 + i % 6 * 150, 105 + i / 6 * 44, 130, 32))
-            .collect();
-        let labels = place(&buttons);
-        let side = |i: usize| (labels[i].left - buttons[i].left, labels[i].top - buttons[i].top);
-        assert!((0..60).all(|i| side(i) == side(0)));
-    }
-
-    #[test]
-    fn the_buttons_of_a_window_keep_their_icons_in_sight() {
-        // Against the top of the screen, with a toolbar just below.
-        let mut buttons: Vec<Rect> = (0..3).map(|i| Rect::sized(1295 + i * 45, 1, 45, 33)).collect();
-        buttons.extend([1300, 1319, 1340, 1375, 1397].map(|x| Rect::sized(x, 41, 22, 22)));
-        for (button, label) in buttons.iter().zip(place(&buttons)) {
-            let icon = Rect::sized(button.center().x - 5, button.center().y - 5, 10, 10);
-            assert_eq!(label.intersect(&icon).area(), 0, "{button:?} {label:?}");
-        }
-    }
-
-    #[test]
-    fn a_link_against_the_edge_can_still_be_read() {
-        let links: Vec<Rect> = (0..40)
-            .map(|i| Rect::sized(16 + i % 4 * 116, 96 + i / 4 * 20, 40, 17))
-            .collect();
-        for (link, label) in links.iter().zip(place(&links)) {
-            assert_eq!(label.intersect(link).area(), 0, "{link:?} {label:?}");
-        }
-    }
-
-    #[test]
-    fn a_dense_screen_gets_the_same_layout() {
-        // A sidebar, wide rows next to it and a toolbar.
-        let mut items: Vec<Rect> = (0..20).map(|i| Rect::sized(0, 100 + i * 28, 200, 28)).collect();
-        items.extend((0..20).map(|i| Rect::sized(204, 100 + i * 28, 560, 28)));
-        items.extend((0..12).map(|i| Rect::sized(204 + i * 44, 40, 40, 48)));
-        let place = |by: i32| {
-            let big = |r: &Rect| Rect::new(r.left * by, r.top * by, r.right * by, r.bottom * by);
-            let sized: Vec<_> = items.iter().map(|r| (big(r), (28 * by, 20 * by))).collect();
-            Layout::default().place(&sized, &[big(&SCREEN)])
-        };
-        let normal = place(1);
-        for (small, large) in normal.iter().zip(place(2)) {
-            assert_eq!((small.left * 2, small.top * 2), (large.left, large.top));
-        }
-    }
-
-    /// Pixels of a label that no later one covers, in percent.
-    fn visible(labels: &[Rect], i: usize) -> i64 {
-        let a = labels[i];
-        let later: Vec<Rect> = labels[i + 1..]
-            .iter()
-            .map(|b| a.intersect(b))
-            .filter(|b| !b.is_empty())
-            .collect();
-        let points = (a.top..a.bottom).flat_map(|y| (a.left..a.right).map(move |x| Point { x, y }));
-        let free = points.filter(|&p| !later.iter().any(|b| b.contains(p))).count();
-        free as i64 * 100 / a.area()
-    }
-
-    #[test]
-    fn long_labels_that_arrive_later_leave_the_short_ones_readable() {
-        let icons: Vec<Rect> = (0..500)
-            .map(|i| Rect::sized(200 + i % 25 * 22, 100 + i / 25 * 18, 22, 18))
-            .collect();
-        let sized = |icons: &[Rect], size| icons.iter().map(|&r| (r, size)).collect::<Vec<_>>();
-        let mut layout = Layout::default();
-        let mut labels = layout.place(&sized(&icons[..60], (17, 20)), &[SCREEN]);
-        labels.extend(layout.place(&sized(&icons[60..], (44, 20)), &[SCREEN]));
-        for i in 0..labels.len() {
-            assert!(visible(&labels, i) >= 60, "label {i}: {} %", visible(&labels, i));
-        }
-    }
-
-    proptest! {
-        /// Property 9: on screen, and no label hidden by another.
-        #[test]
-        fn labels_stay_on_screen_and_readable(
-            targets in prop::collection::vec((-1920i32..1900, 0i32..1070, 3i32..300, 3i32..60), 1..400),
-            stacked in 0usize..60,
-            batches in 1usize..4,
-        ) {
-            let screens = [SCREEN, Rect::new(-1920, 0, 0, 1080)];
-            let mut items: Vec<(Rect, (i32, i32))> =
-                targets.iter().map(|&(x, y, w, h)| (Rect::sized(x, y, w, h), SIZE)).collect();
-            items.extend(std::iter::repeat_n(items[0], stacked));
-            let mut layout = Layout::default();
-            let mut labels = Vec::new();
-            for (i, batch) in items.chunks_mut(targets.len().div_ceil(batches)).enumerate() {
-                // Each batch gets longer labels than the one before.
-                batch.iter_mut().for_each(|(_, size)| size.0 = 17 + i.min(3) as i32 * 9);
-                labels.extend(layout.place(batch, &screens));
-            }
-            prop_assert_eq!(labels.len(), items.len());
-            for (i, a) in labels.iter().enumerate() {
-                prop_assert!(screens.iter().any(|s| s.encloses(a)), "off screen: {:?}", a);
-                prop_assert!(visible(&labels, i) >= 100 - MAX_COVER, "{:?} is hidden", a);
-            }
-        }
-    }
-}
+mod tests;

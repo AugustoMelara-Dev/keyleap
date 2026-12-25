@@ -122,6 +122,16 @@ fn color_title_bar(window: HWND) {
     });
 }
 
+/// What the title bar has besides the button that closes.
+fn styles() -> (WINDOW_STYLE, WINDOW_EX_STYLE) {
+    let mut bare = false;
+    with(|app, _| bare = app.title_bar().bare);
+    match bare {
+        true => (STYLE & !WS_MINIMIZEBOX, WS_EX_DLGMODALFRAME),
+        false => (STYLE, WINDOW_EX_STYLE(0)),
+    }
+}
+
 /// Takes the size the monitor asks for, or the largest that fits: nothing ever
 /// ends up below the edge of the screen. `corner` keeps the window there;
 /// without it, it goes to the middle.
@@ -137,7 +147,8 @@ fn resize(window: HWND, corner: Option<(i32, i32)>) {
     unsafe {
         let _ = GetMonitorInfoW(MonitorFromWindow(window, MONITOR_DEFAULTTONEAREST), &mut monitor);
         let dpi = GetDpiForWindow(window).max(96);
-        let _ = AdjustWindowRectExForDpi(&mut frame, STYLE, false, WINDOW_EX_STYLE(0), dpi);
+        let (style, more) = styles();
+        let _ = AdjustWindowRectExForDpi(&mut frame, style, false, more, dpi);
         let (extra_w, extra_h) = (frame.right - frame.left, frame.bottom - frame.top);
         let work = monitor.rcWork;
         let (room_w, room_h) = (work.right - work.left, work.bottom - work.top);
@@ -150,7 +161,10 @@ fn resize(window: HWND, corner: Option<(i32, i32)>) {
         let middle = (work.left + (room_w - width) / 2, work.top + (room_h - height) / 2);
         let (x, y) = corner.unwrap_or(middle);
         let _ = SetWindowPos(window, None, x, y, width, height, SWP_NOZORDER | SWP_NOACTIVATE);
-        for (icon, metric) in [(ICON_SMALL, SM_CXSMICON), (ICON_BIG, SM_CXICON)] {
+        // The large one is what the taskbar shows.
+        let icons = [(ICON_BIG, SM_CXICON), (ICON_SMALL, SM_CXSMICON)];
+        let icons = &icons[..if more.0 == 0 { 2 } else { 1 }];
+        for &(icon, metric) in icons {
             if let Some(image) = tray::image(GetSystemMetricsForDpi(metric, dpi).max(16), Mark::On, &DARK) {
                 let (which, image) = (WPARAM(icon as usize), LPARAM(image.0 as isize));
                 let old = SendMessageW(window, WM_SETICON, Some(which), Some(image));
@@ -197,11 +211,13 @@ pub fn run(app: Box<dyn Window>) -> Result<()> {
         // On the monitor where the person is.
         let mut mouse = POINT::default();
         let _ = GetCursorPos(&mut mouse);
+        APP.set(Some(app));
+        let (style, more) = styles();
         let window = CreateWindowExW(
-            WINDOW_EX_STYLE(0),
+            more,
             CLASS,
             PCWSTR::null(),
-            STYLE,
+            style,
             mouse.x,
             mouse.y,
             1,
@@ -212,7 +228,6 @@ pub fn run(app: Box<dyn Window>) -> Result<()> {
             None,
         )?;
         WINDOW.set(window);
-        APP.set(Some(app));
         resize(window, None);
         color_title_bar(window);
         tell(|_| {});

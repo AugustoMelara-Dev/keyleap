@@ -175,6 +175,23 @@ impl Pen<'_, '_> {
         self.centered(style, place, text);
     }
 
+    /// On is full and to the right; off is empty and to the left.
+    pub fn switch(&mut self, place: Rect, on: bool, touch: Touch) {
+        self.ring(place, touch);
+        let c = *self.colors;
+        let top = place.top + (place.height() - 24) / 2;
+        let track = Rect::sized(place.right - 44, top, 44, 24);
+        let knob = |left: i32| Rect::sized(left, top + 5, 14, 14);
+        if on {
+            self.solid(track, if touch.pressed { c.second } else { c.ink });
+            self.solid(knob(track.right - 19), c.background);
+        } else {
+            let fill = if touch.pressed { c.pressed } else { c.field };
+            self.outlined(track, fill, if touch.hover { c.ink } else { c.border }, 1);
+            self.solid(knob(track.left + 5), c.border);
+        }
+    }
+
     pub fn check_mark(&mut self, place: Rect, color: Color) {
         let r = self.place(place);
         let (w, h) = (r.width() as f32, r.height() as f32);

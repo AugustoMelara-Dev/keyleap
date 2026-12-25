@@ -1,13 +1,14 @@
 //! One short video of each thing the app does, at the pace of a person. Each
 //! one is also a check: if what it shows did not happen, it fails.
 
+mod tray;
+
 use std::io::Write;
 use std::path::{Path, PathBuf};
 use std::process::{Child, Command, Stdio};
 
 use keyleap_core::config::Config;
 use keyleap_core::geometry::Rect;
-use keyleap_core::name::APP_NAME;
 use windows::Win32::Foundation::*;
 use windows::Win32::UI::Input::KeyboardAndMouse::*;
 use windows::Win32::UI::WindowsAndMessaging::*;
@@ -17,6 +18,7 @@ use crate::checks::{DOT, Report, idle, label_of};
 use crate::hands::*;
 use crate::look::Look;
 use crate::spy::{Eyes, Seen};
+use tray::{tray, tray_menu};
 
 const SETTINGS: &str = "KeyleapSettings";
 
@@ -140,49 +142,6 @@ fn right_click(set: &Set) -> Result<String, String> {
     pause(300);
     tap(VK_ESCAPE);
     Ok(format!("{} labels on its menu", seen.labels.len()))
-}
-
-/// Everywhere, so also the taskbar, and a right click on our own icon.
-fn tray(set: &Set) -> Result<String, String> {
-    let _camera = set.film("tray")?;
-    let everything = [VK_LMENU, VK_LSHIFT, DOT];
-    let screen = Rect::new(0, 0, i32::MAX, i32::MAX);
-    let find = |seen: &Seen| {
-        let mut all = seen.labels.iter().zip(&seen.names);
-        let ours = all.find(|(_, name)| name.as_str().starts_with(APP_NAME));
-        ours.map(|((label, _), _)| label.clone())
-    };
-    let mut seen = set.ask(&everything)?;
-    if find(&seen).is_none() {
-        // Windows keeps new icons behind an arrow.
-        slowly(
-            &set.named(&seen, screen, "Show Hidden Icons")
-                .or_else(|_| set.named(&seen, screen, "Show hidden icons"))?,
-        );
-        idle(set.eyes)?;
-        pause(900);
-        seen = set.ask(&everything)?;
-    }
-    let label = find(&seen).ok_or("no label on our icon")?;
-    set.photo("tray");
-    let (first, last) = label.split_at(label.len() - 1);
-    slowly(first);
-    down(VK_LSHIFT);
-    slowly(last);
-    up(VK_LSHIFT);
-    pause(300);
-    let seen = set.read().map_err(|_| "no labels on the menu")?;
-    set.photo("tray-menu");
-    slowly(&set.named(&seen, screen, "Pause")?);
-    idle(set.eyes)?;
-    pause(900);
-    alt(DOT);
-    let paused = set.eyes.wait(1500, |s| s.showing).is_none();
-    set.photo("tray-paused");
-    if !paused {
-        return Err("it did not pause".into());
-    }
-    Ok("paused from its icon".into())
 }
 
 fn search(set: &Set) -> Result<String, String> {
@@ -337,7 +296,7 @@ fn first_run(set: &Set) -> Result<String, String> {
         set.photo(&format!("first-run-{}", i + 1));
     }
     let seen = set.ask(&[VK_LMENU, DOT])?;
-    slowly(&set.named(&seen, frame(window), "Start using it")?);
+    slowly(&set.named(&seen, frame(window), "Done")?);
     let gone = || windows(|w| class_of(w) == SETTINGS).is_empty().then_some(());
     wait(3000, gone).ok_or("the window is still there")?;
     Ok("three clicks by keyboard and it closed".into())
@@ -417,8 +376,28 @@ fn looks(set: &Set, fixture: &Fixture) -> Result<String, String> {
         idle(set.eyes)?;
         alt(VK_OEM_COMMA);
         pause(500);
-        set.photo(&format!("look-{name}-grid"));
+        let goal = fixture.button_rect(27).center();
+        for step in 0..3 {
+            set.photo(&format!("look-{name}-grid-{step}"));
+            let seen = set.eyes.now();
+            let mut cells = seen.labels.iter();
+            let cell = cells.find(|(_, r)| r.contains(goal)).ok_or("no cell there")?;
+            if step < 2 {
+                type_letters(&cell.0);
+                pause(500);
+            }
+        }
         tap(VK_ESCAPE);
+        idle(set.eyes)?;
+        // Not what this scene is about: without the icon there is no picture.
+        let picture = format!("look-{name}-tray");
+        if let Err(why) = tray_menu(set, [&picture, &format!("{picture}-menu")]) {
+            println!("no picture of the menu: {why}");
+        }
+        for _ in 0..3 {
+            tap(VK_ESCAPE);
+            pause(200);
+        }
         idle(set.eyes)
     };
     for look in [Look::Light, Look::Dark, Look::Contrast] {

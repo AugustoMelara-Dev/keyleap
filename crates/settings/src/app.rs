@@ -129,6 +129,8 @@ impl Window for App {
                 .contrast
                 .is_none()
                 .then_some(self.state.colors().background),
+            // While someone learns, the letters are on what they practise with.
+            bare: self.state.welcome.is_some(),
         }
     }
 

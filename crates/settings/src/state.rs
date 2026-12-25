@@ -4,7 +4,7 @@ use std::collections::{BTreeMap, BTreeSet};
 
 use tagleap_core::config::{ACTIVATIONS, Config, Shortcut, Theme};
 use tagleap_core::paint::{self, Palette};
-use tagleap_core::raster::Font;
+use tagleap_core::raster::{Font, Icon};
 use tagleap_core::words::Tongue;
 
 use crate::colors::{self, Colors};
@@ -112,6 +112,8 @@ pub struct State {
     pub programs: Vec<String>,
     /// What each file calls itself, for the ones that are open.
     titles: BTreeMap<String, String>,
+    /// The icon of each file, for the ones that are open and have one.
+    pub icons: BTreeMap<String, Icon>,
     pub program_page: usize,
     pub welcome: Option<Welcome>,
 }
@@ -132,6 +134,7 @@ impl State {
             unsaved: false,
             programs: Vec::new(),
             titles: BTreeMap::new(),
+            icons: BTreeMap::new(),
             program_page: 0,
             welcome: first_run.then(Welcome::default),
         };

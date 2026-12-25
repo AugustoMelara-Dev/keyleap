@@ -16,6 +16,7 @@ use windows::core::{BOOL, BSTR, HSTRING, PCWSTR, Result, w};
 
 use super::{Pressed, Role, Window, Wish, controls, surface};
 use crate::tray;
+use crate::windows_list::LESSON;
 
 thread_local! {
     static APP: RefCell<Option<Box<dyn Window>>> = const { RefCell::new(None) };
@@ -228,6 +229,10 @@ pub fn run(app: Box<dyn Window>) -> Result<()> {
             None,
         )?;
         WINDOW.set(window);
+        if more.0 != 0 {
+            // The resident draws its labels larger over this one.
+            let _ = SetPropW(window, LESSON, Some(HANDLE(1 as _)));
+        }
         resize(window, None);
         color_title_bar(window);
         tell(|_| {});

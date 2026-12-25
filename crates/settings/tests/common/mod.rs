@@ -4,7 +4,7 @@
 use tagleap_core::config::{Config, Language, Shortcut, Theme};
 use tagleap_core::geometry::Rect;
 use tagleap_core::paint::Palette;
-use tagleap_core::raster::{Canvas, Color};
+use tagleap_core::raster::{Canvas, Color, Icon};
 use tagleap_settings::colors::Colors;
 use tagleap_settings::pages;
 use tagleap_settings::state::{Note, Resident, State, System};
@@ -146,6 +146,19 @@ pub fn all(language: &str) -> Vec<(&'static str, State)> {
                     open.map(|(file, title)| (file.to_owned(), title.to_owned()))
                         .to_vec(),
                 );
+                // Any drawing does: a disc, clear around it.
+                for (i, (file, _)) in open.into_iter().enumerate() {
+                    let color = [0x2F6FD0, 0x1E9E8A, 0, 0x7A3FA0, 0x2E9E4F][i];
+                    let solid = |at: i32| (at / 48 - 24).pow(2) + (at % 48 - 24).pow(2) < 22 * 22;
+                    let pixels = (0..48 * 48).map(|at| if solid(at) { 0xFF00_0000 | color } else { 0 });
+                    if color != 0 {
+                        let icon = Icon {
+                            side: 48,
+                            pixels: pixels.collect(),
+                        };
+                        s.icons.insert(file.to_owned(), icon);
+                    }
+                }
             }),
         ),
         ("programs-empty", on(language, Programs, |_| {})),

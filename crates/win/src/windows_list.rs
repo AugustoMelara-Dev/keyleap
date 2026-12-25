@@ -9,7 +9,7 @@ use windows::Win32::Security::*;
 use windows::Win32::System::Threading::*;
 use windows::Win32::UI::HiDpi::*;
 use windows::Win32::UI::WindowsAndMessaging::*;
-use windows::core::BOOL;
+use windows::core::{BOOL, PCWSTR, w};
 
 pub(crate) fn rect_of(r: RECT) -> Rect {
     Rect::new(r.left, r.top, r.right, r.bottom)
@@ -20,6 +20,15 @@ pub(crate) struct Visible {
     pub window: HWND,
     pub area: Rect,
     pub in_front: Vec<Rect>,
+}
+
+/// Marks the window of the first run.
+pub(crate) const LESSON: PCWSTR = w!("TagLeapLesson");
+
+/// Whether the person is learning right now, in our own first run.
+pub fn is_lesson_in_front() -> bool {
+    // SAFETY: a static name and a handle that may be gone, which only fails.
+    unsafe { !GetPropW(GetForegroundWindow(), LESSON).is_invalid() }
 }
 
 /// Every monitor with its scale, times what the person chose.

@@ -80,7 +80,12 @@ impl App {
                     borrow_shortcuts();
                 }
                 Effect::LookForPrograms => {
-                    let open = tagleap_win::programs_with_windows().into_iter();
+                    let mut open = tagleap_win::programs_with_windows();
+                    let icons = open
+                        .iter_mut()
+                        .filter_map(|p| Some((p.file.clone(), p.icon.take()?)));
+                    self.state.icons.extend(icons);
+                    let open = open.into_iter();
                     self.state.set_programs(open.map(|p| (p.file, p.title)).collect());
                 }
                 Effect::StartWithWindows(on) => {

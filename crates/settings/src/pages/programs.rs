@@ -11,6 +11,10 @@ use crate::view::{Control, Id, PROGRAM_ROWS, Touch};
 
 const TOP: i32 = 80;
 const ROW: i32 = 38;
+const ICON: i32 = 24;
+/// Where the icon starts, after the box.
+const ICON_LEFT: i32 = 36;
+const NAME_LEFT: i32 = ICON_LEFT + ICON + 12;
 
 pub fn controls(state: &State) -> Vec<Control> {
     let mut all: Vec<Control> = Vec::new();
@@ -45,12 +49,16 @@ pub fn draw(state: &State, pen: &mut Pen<'_, '_>) {
     );
 }
 
-pub fn draw_control(pen: &mut Pen<'_, '_>, control: &Control, touch: Touch) {
+pub fn draw_control(state: &State, pen: &mut Pen<'_, '_>, control: &Control, touch: Touch) {
     if control.id == Id::MorePrograms {
         return pen.button(control.place, &control.name, touch);
     }
     // A name can be as long as its author likes.
-    let name = shorten(pen, &control.name.replace("&&", "&"), control.place.width() - 40);
+    let name = shorten(
+        pen,
+        &control.name.replace("&&", "&"),
+        control.place.width() - NAME_LEFT,
+    );
     let mut colors = *pen.colors;
     if !control.checked {
         colors.ink = colors.second;
@@ -60,7 +68,33 @@ pub fn draw_control(pen: &mut Pen<'_, '_>, control: &Control, touch: Touch) {
         colors: &colors,
         ..*pen
     };
-    pen.check_box(control.place, control.checked, &name, touch);
+    let place = control.place;
+    pen.check_box(place, control.checked, "", touch);
+    let icon = Rect::sized(
+        place.left + ICON_LEFT,
+        place.top + (place.height() - ICON) / 2,
+        ICON,
+        ICON,
+    );
+    let file = match control.id {
+        Id::Program(index) => state.programs.get(index),
+        _ => None,
+    };
+    match file.and_then(|file| state.icons.get(file)) {
+        Some(found) => pen.icon(icon, found),
+        // Not open, or without one: its first letter keeps the column.
+        None => {
+            let first: String = name.chars().take(1).collect();
+            pen.outlined(icon, colors.background, colors.divider, 1);
+            pen.centered(
+                pen.style(Font::Text, 14, colors.second),
+                icon,
+                &first.to_uppercase(),
+            );
+        }
+    }
+    let words = Rect::new(place.left + NAME_LEFT, place.top, place.right, place.bottom);
+    pen.left(pen.plain(), words, &name);
 }
 
 fn shorten(pen: &Pen<'_, '_>, name: &str, room: i32) -> String {

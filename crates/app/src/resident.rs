@@ -7,8 +7,8 @@ use tagleap_core::session::{Event, Settings, View};
 use tagleap_core::words::{self, MenuItem, Tongue};
 use tagleap_win::ui::key_sign;
 use tagleap_win::{
-    Desktop, Host, Look, SHOWING, high_contrast, is_the_only_one, language, load, now, prefers_dark,
-    program_in_front, quit, screen_under_foreground, screens, start_ours, taskbar_is_dark,
+    Desktop, Host, Look, SHOWING, high_contrast, is_lesson_in_front, is_the_only_one, language, load, now,
+    prefers_dark, program_in_front, quit, screen_under_foreground, screens, start_ours, taskbar_is_dark,
 };
 
 pub struct Resident {
@@ -18,6 +18,8 @@ pub struct Resident {
     paused: bool,
     /// An excluded program is in front.
     resting: bool,
+    /// The window in front is our first run.
+    learning: bool,
     /// Shortcuts another program keeps, by their place in the list.
     taken: Vec<usize>,
 }
@@ -31,7 +33,10 @@ fn settings(config: &Config) -> Settings {
     }
 }
 
-fn look(config: &Config) -> Look {
+/// Labels are what the first run teaches: they have to be the first thing seen.
+const LESSON_SIZE: i32 = 160;
+
+fn look(config: &Config, learning: bool) -> Look {
     let dark_labels = match config.theme {
         Theme::Dark => true,
         Theme::Light => false,
@@ -39,7 +44,11 @@ fn look(config: &Config) -> Look {
         Theme::Auto => !prefers_dark(),
     };
     Look {
-        screens: screens(config.size),
+        screens: screens(if learning {
+            config.size.max(LESSON_SIZE)
+        } else {
+            config.size
+        }),
         palette: high_contrast().unwrap_or(if dark_labels { DARK } else { LIGHT }),
         tongue: Tongue::choose(config.language, &language()),
     }
@@ -47,7 +56,7 @@ fn look(config: &Config) -> Look {
 
 impl Resident {
     pub fn new(config: Config) -> Result<Self, Box<dyn std::error::Error>> {
-        let desktop = Desktop::new(look(&config))?;
+        let desktop = Desktop::new(look(&config, is_lesson_in_front()))?;
         let screens = desktop.screens().to_vec();
         let front = Front::new(settings(&config), screens, desktop);
         let mut resident = Resident {
@@ -55,6 +64,7 @@ impl Resident {
             front,
             paused: false,
             resting: false,
+            learning: is_lesson_in_front(),
             taken: Vec::new(),
         };
         resident.resting = resident.has_to_rest();
@@ -68,7 +78,7 @@ impl Resident {
 
     /// Follows a change in the settings, the theme or the monitors.
     fn refresh(&mut self) {
-        let look = look(&self.config);
+        let look = look(&self.config, self.learning);
         self.front.configure(settings(&self.config), look.screens.clone());
         self.front.platform.set_look(look);
         self.show_state();
@@ -140,6 +150,11 @@ impl Host for Resident {
     fn foreground_changed(&mut self) {
         let resting = self.has_to_rest();
         self.front.foreground_changed(now(), resting);
+        let learning = is_lesson_in_front();
+        if learning != self.learning {
+            self.learning = learning;
+            self.refresh();
+        }
         if resting != self.resting {
             self.resting = resting;
             self.apply_shortcuts();

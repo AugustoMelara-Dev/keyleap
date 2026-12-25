@@ -98,7 +98,7 @@ pub fn draw_control(
         Id::Section(_) => nav(pen, control, touch),
         Id::Shortcut(_) | Id::Switch(_) => shortcuts::draw_control(state, pen, control, touch),
         Id::Letter(_) | Id::Size(_) | Id::Theme(_) => labels::draw_control(state, pen, control, touch),
-        Id::Program(_) | Id::MorePrograms => programs::draw_control(pen, control, touch),
+        Id::Program(_) | Id::MorePrograms => programs::draw_control(state, pen, control, touch),
         _ => system::draw_control(state, pen, control, touch),
     }
 }

@@ -25,4 +25,4 @@ pub use overlay::Look;
 pub use programs::*;
 pub use store::{Resident as ResidentStatus, borrow_shortcuts, load, resident_status, save, settings_file};
 pub use system::{high_contrast, language, prefers_dark, taskbar_is_dark};
-pub use windows_list::{screen_under_foreground, screens};
+pub use windows_list::{is_lesson_in_front, screen_under_foreground, screens};

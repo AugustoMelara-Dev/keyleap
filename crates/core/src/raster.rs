@@ -51,6 +51,13 @@ impl Font {
     }
 }
 
+/// A square of premultiplied `0xAARRGGBB`, the icon of a program.
+#[derive(Debug, Clone, PartialEq, Eq)]
+pub struct Icon {
+    pub side: i32,
+    pub pixels: Vec<u32>,
+}
+
 /// Rows of premultiplied `0xAARRGGBB`, top to bottom, no padding.
 pub struct Canvas<'a> {
     pub width: i32,
@@ -115,6 +122,43 @@ impl Canvas<'_> {
     pub fn set(&mut self, x: i32, y: i32, color: u32) {
         if (0..self.width).contains(&x) && (0..self.height).contains(&y) {
             self.pixels[(y * self.width + x) as usize] = 0xFF00_0000 | color;
+        }
+    }
+
+    /// Draws an icon at the size of `place`, which may be another one:
+    /// each pixel is the mean of what it covers.
+    pub fn icon(&mut self, place: Rect, icon: &Icon) {
+        let inside = place.intersect(&Rect::new(0, 0, self.width, self.height));
+        let side = icon.side as usize;
+        if inside.is_empty() || side == 0 || icon.pixels.len() < side * side {
+            return;
+        }
+        let part = |at: i32, size: i32| {
+            let from = (at * icon.side / size) as usize;
+            let to = (((at + 1) * icon.side + size - 1) / size) as usize;
+            from..to.clamp(from + 1, side)
+        };
+        for y in inside.top..inside.bottom {
+            for x in inside.left..inside.right {
+                let rows = part(y - place.top, place.height());
+                let columns = part(x - place.left, place.width());
+                let count = (rows.len() * columns.len()) as u32;
+                let mut sums = [0u32; 4];
+                for row in rows {
+                    for &pixel in &icon.pixels[row * side + columns.start..row * side + columns.end] {
+                        for (sum, byte) in sums.iter_mut().zip(pixel.to_le_bytes()) {
+                            *sum += u32::from(byte);
+                        }
+                    }
+                }
+                let clear = 255 - sums[3] / count;
+                let pixel = &mut self.pixels[(y * self.width + x) as usize];
+                let mut below = pixel.to_le_bytes();
+                for (byte, sum) in below.iter_mut().zip(sums) {
+                    *byte = (sum / count + u32::from(*byte) * clear / 255).min(255) as u8;
+                }
+                *pixel = u32::from_le_bytes(below);
+            }
         }
     }
 
@@ -245,6 +289,20 @@ mod tests {
             Color(0xFFFFFF),
         );
         assert_eq!(pixels, [0x8080_8080, 0xFFFF_FFFF, 0]);
+    }
+
+    #[test]
+    fn an_icon_shrinks_to_the_mean_and_lets_the_page_show() {
+        let mut pixels = vec![0xFFFF_FFFF; 4];
+        let icon = Icon {
+            side: 4,
+            // Black on the left; on the right, one row in two is clear.
+            pixels: [[0xFF00_0000u32; 2], [0xFF00_0000; 2], [0xFF00_0000; 2], [0; 2]]
+                .concat()
+                .repeat(2),
+        };
+        canvas(2, 2, &mut pixels).icon(Rect::new(0, 0, 2, 2), &icon);
+        assert_eq!(pixels, [0xFF00_0000, 0xFF80_8080, 0xFF00_0000, 0xFF80_8080]);
     }
 
     #[test]

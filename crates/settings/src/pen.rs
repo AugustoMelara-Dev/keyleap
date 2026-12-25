@@ -2,7 +2,7 @@
 //! and whatever the scale is.
 
 use tagleap_core::geometry::Rect;
-use tagleap_core::raster::{Canvas, Color, Font, plate};
+use tagleap_core::raster::{Canvas, Color, Font, Icon, plate};
 
 use crate::colors::Colors;
 use crate::view::Touch;
@@ -106,6 +106,11 @@ impl Pen<'_, '_> {
         };
         self.canvas.fill(&[shape(0.0)], line);
         self.canvas.fill(&[shape(line_px)], fill);
+    }
+
+    pub fn icon(&mut self, place: Rect, icon: &Icon) {
+        let place = self.place(place);
+        self.canvas.icon(place, icon);
     }
 
     pub fn solid(&mut self, place: Rect, color: Color) {

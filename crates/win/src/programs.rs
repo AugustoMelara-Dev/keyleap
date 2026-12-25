@@ -4,14 +4,19 @@ use std::os::windows::process::CommandExt;
 use std::path::Path;
 
 use tagleap_core::name::APP_NAME;
+use tagleap_core::raster::Icon;
 use tagleap_core::session::Scope;
 use windows::Win32::Foundation::*;
 use windows::Win32::Storage::FileSystem::*;
 use windows::Win32::System::Registry::*;
 use windows::Win32::System::Threading::*;
-use windows::Win32::UI::WindowsAndMessaging::{FindWindowExW, GetForegroundWindow};
+use windows::Win32::UI::Shell::SHDefExtractIconW;
+use windows::Win32::UI::WindowsAndMessaging::{
+    DI_NORMAL, DestroyIcon, DrawIconEx, FindWindowExW, GetForegroundWindow, HICON,
+};
 use windows::core::{HSTRING, PCWSTR, PWSTR, w};
 
+use crate::overlay::Surface;
 use crate::windows_list::{class_of, process_of, visible};
 
 /// A program with a window open.
@@ -21,6 +26,7 @@ pub struct Program {
     pub file: String,
     /// What its author calls it, if the file says so.
     pub title: String,
+    pub icon: Option<Icon>,
 }
 
 /// Apps from the store live inside a window of Windows itself.
@@ -82,6 +88,33 @@ fn title_of(path: &str) -> Option<String> {
     }
 }
 
+/// The first icon of a file.
+fn icon_of(path: &str) -> Option<Icon> {
+    const SIDE: i32 = 48;
+    let mut icon = HICON::default();
+    let mut surface = Surface::new(SIDE, SIDE).ok()?;
+    // SAFETY: the path and `icon` outlive the call, and what it creates is
+    // destroyed here. Drawing ends before the pixels are read.
+    let drawn = unsafe {
+        let found = SHDefExtractIconW(&HSTRING::from(path), 0, 0, Some(&mut icon), None, SIDE as u32);
+        if found.is_err() || icon.is_invalid() {
+            return None;
+        }
+        let drawn = DrawIconEx(surface.memory, 0, 0, icon, SIDE, SIDE, 0, None, DI_NORMAL);
+        let _ = DestroyIcon(icon);
+        drawn
+    };
+    drawn.ok()?;
+    let mut pixels = surface.pixels().to_vec();
+    // Old icons say nothing about how solid they are.
+    if pixels.iter().all(|pixel| pixel >> 24 == 0) {
+        for pixel in pixels.iter_mut().filter(|pixel| **pixel != 0) {
+            *pixel |= 0xFF00_0000;
+        }
+    }
+    Some(Icon { side: SIDE, pixels })
+}
+
 /// File name in lower case, like `code.exe`: what the settings keep.
 pub fn program_in_front() -> Option<String> {
     // SAFETY: no arguments.
@@ -98,7 +131,8 @@ pub fn programs_with_windows() -> Vec<Program> {
         };
         if programs.iter().all(|known| known.file != file) {
             let title = title_of(&path).unwrap_or_default();
-            programs.push(Program { file, title });
+            let icon = icon_of(&path);
+            programs.push(Program { file, title, icon });
         }
     }
     programs

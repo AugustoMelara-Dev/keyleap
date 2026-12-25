@@ -121,8 +121,8 @@ unsafe extern "system" fn window_proc(window: HWND, message: u32, wparam: WPARAM
 }
 
 /// Pixels of ours that GDI can also read and write. Zeroed at first.
-struct Surface {
-    memory: HDC,
+pub(crate) struct Surface {
+    pub(crate) memory: HDC,
     bitmap: HBITMAP,
     old: HGDIOBJ,
     bits: *mut u32,
@@ -130,7 +130,7 @@ struct Surface {
 }
 
 impl Surface {
-    fn new(width: i32, height: i32) -> Result<Self> {
+    pub(crate) fn new(width: i32, height: i32) -> Result<Self> {
         let info = BITMAPINFO {
             bmiHeader: BITMAPINFOHEADER {
                 biSize: size_of::<BITMAPINFOHEADER>() as u32,
@@ -191,7 +191,7 @@ impl Surface {
         Some(surface)
     }
 
-    fn pixels(&mut self) -> &mut [u32] {
+    pub(crate) fn pixels(&mut self) -> &mut [u32] {
         let length = self.size.cx as usize * self.size.cy as usize;
         // SAFETY: `bits` points to that many pixels, alive as long as the
         // bitmap. `GdiFlush` ends what GDI was still writing on them.

@@ -158,10 +158,15 @@ unsafe fn climb(
             let rect = current.CachedBoundingRectangle().map(rect_of).unwrap_or_default();
             let kind = current.CachedControlType().unwrap_or_default();
             let pressed = click && is_pressed_on_its_own(kind);
-            // A list box is made of buttons that do what it does. The ones of a
-            // page may hold others, like the one that removes a choice.
+            // A list box is made of a field and buttons that do what it does.
+            // But a button with a label of its own is for something else, and
+            // so may be any in a page, like the one that removes a choice.
             let halves = element.kind == UIA_SplitButtonControlTypeId;
-            let part = element.is_made_of_parts() && !element.in_page && (known.is_none() || halves);
+            let own = if element.is_made_of_parts() {
+                pressed && (element.in_page || (known.is_some() && !halves))
+            } else {
+                pressed || known.is_some()
+            };
             let expected = || {
                 let name = name_of(current);
                 let as_it_was = known.is_some_and(|known| known.name == name);
@@ -174,7 +179,7 @@ unsafe fn climb(
             Layer {
                 ours,
                 wraps_ours: wraps_ours && (element.writes || known.is_some()),
-                control: !ours && !wraps_ours && !part && (pressed || known.is_some()),
+                control: !ours && !wraps_ours && own,
                 fills: fills(&rect, &element.area),
                 expected: !click || expected(),
             }

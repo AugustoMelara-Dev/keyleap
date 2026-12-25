@@ -1,0 +1,15 @@
+name: An idea
+description: Something you wish it did
+labels: [idea]
+body:
+  - type: textarea
+    id: problem
+    attributes:
+      label: What are you trying to do?
+      description: The situation matters more than the solution. The roadmap says what is already planned, and what is not.
+    validations:
+      required: true
+  - type: textarea
+    id: idea
+    attributes:
+      label: How would you like it to work?

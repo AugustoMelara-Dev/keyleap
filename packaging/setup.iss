@@ -73,6 +73,8 @@ Name: "es"; MessagesFile: "compiler:Languages\Spanish.isl"
 [Messages]
 en.SetupWindowTitle=%1
 es.SetupWindowTitle=%1
+en.UninstallAppTitle={#AppName}
+es.UninstallAppTitle={#AppName}
 en.UninstallAppFullTitle=%1
 es.UninstallAppFullTitle=%1
 en.WizardUninstalling=Removing {#AppName}

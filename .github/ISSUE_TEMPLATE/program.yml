@@ -1,0 +1,43 @@
+name: It does not work in a program
+description: Missing labels, labels in the wrong place, slow labels or a click that did nothing
+labels: [compatibility]
+body:
+  - type: input
+    id: program
+    attributes:
+      label: Which program, and its version
+      placeholder: Paint 11.2404
+    validations:
+      required: true
+  - type: dropdown
+    id: what
+    attributes:
+      label: What happens
+      options:
+        - No labels at all
+        - Some things have no label
+        - A label where there is nothing to click
+        - The click did nothing
+        - The click landed somewhere else
+        - Labels take long to appear
+    validations:
+      required: true
+  - type: textarea
+    id: steps
+    attributes:
+      label: How to see it
+      description: What you had open, what you pressed and what you expected. A picture helps, but check that nothing private shows in it.
+    validations:
+      required: true
+  - type: input
+    id: versions
+    attributes:
+      label: Version of Keyleap and of Windows
+      placeholder: 0.1.0, Windows 11 24H2
+    validations:
+      required: true
+  - type: input
+    id: screens
+    attributes:
+      label: Monitors and their scale
+      placeholder: Two, at 100 % and 150 %

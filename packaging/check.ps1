@@ -156,8 +156,11 @@ function Test-NothingLeft {
 Start-Process "$app\unins000.exe"
 $question = Find-Window $name 'Remove'
 Test-That 'it asks once' $question
-Save-Picture $question "$Evidence\uninstall-1.png"
-Send-Key $question '{ENTER}'
+if (-not $question) { Save-Picture ([Windows.Automation.AutomationElement]::RootElement) "$Evidence\uninstall-0.png" }
+if ($question) {
+    Save-Picture $question "$Evidence\uninstall-1.png"
+    Send-Key $question '{ENTER}'
+}
 $window = Find-Window $name "Removing $name" 5
 if ($window) { Save-Picture $window "$Evidence\uninstall-2.png" }
 $window = Find-Window $name 'Nothing was left behind.' 30

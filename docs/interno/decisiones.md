@@ -41,3 +41,11 @@
 | 2026-12-24 | Un panel que ya muestra el 97 % de lo suyo no se ofrece para desplazar | VS Code dice que toda su ventana se desplaza, por el borde |
 | 2026-12-24 | Un menú se espera hasta 2 s después del clic | En un runner lento tardó 1 s, y la espera era de 0.9 s. Si pedís etiquetas antes, la espera termina |
 | 2026-12-24 | Los programas se muestran con el nombre que traen, y con el del archivo si se repite o no se puede escribir | Nadie conoce `code.exe` por ese nombre |
+| 2026-12-24 | Si cambia la ventana en uso mientras se lee, se lee de nuevo la que quedó adelante | Las etiquetas aparecían sobre la ventana anterior |
+| 2026-12-24 | Botones iguales llevan la etiqueta en el mismo lugar, y la etiqueta toca a su elemento | Con 2 px de separación, en una lista apretada no se sabía de cuál era. La prueba de la página lo exige |
+| 2026-12-24 | No se etiqueta lo que el navegador informa sobre la página y no está ahí | Salían etiquetas sobre botones que no se ven |
+| 2026-12-25 | La cuadrícula amplía en su lugar la parte elegida, con una copia de la pantalla | En el tercer paso las letras tapaban el punto. La copia vive solo en memoria mientras la cuadrícula está abierta |
+| 2026-12-25 | Una ventana con barra de título que se abre después de un clic no es un menú | Aparecían etiquetas sin pedirlas sobre cualquier programa recién abierto. Lo mostró la película `settings` |
+| 2026-12-25 | De los menús de Firefox se toman solo las entradas del menú | Firefox contesta por su menú con la ventana entera, y las letras caían en los enlaces de atrás |
+| 2026-12-25 | El desinstalador pregunta con «Quitar» y «Conservar», y después se llama a sí mismo en modo silencioso | Inno Setup solo sabe preguntar con Sí y No |
+| 2026-12-25 | En el teléfono la página ofrece mandar el enlace a la PC, no descargar | Un instalador de Windows no sirve ahí |

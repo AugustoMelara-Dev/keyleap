@@ -63,12 +63,12 @@ Atkinson Hyperlegible Next for text (400, 600, 700) and Atkinson Hyperlegible Mo
 
 ## Other surfaces
 
-- **Search:** one line at the bottom centre, 40 px high, with the number of matches. Matches get an outline; the one that Enter clicks gets the pink frame.
-- **Grid:** each line is one light and one dark pixel, so it shows on any background. Cells carry normal labels. When a cell gets too small for its letters, they move to a keypad beside the area, in the same order as the cells.
+- **Search:** one line at the bottom centre, 40 px high, with the number of matches. It also shows Enter. Matches get an outline; the one that Enter clicks gets the pink frame.
+- **Grid:** each line is one light and one dark pixel, so it shows on any background. Cells carry normal labels. The first letter names a block of twelve and the second a cell in it, always in the same order. From the second step on, the chosen part is shown enlarged in place, with its letters in the corners and a dot where each click would land.
 - **Menus:** a menu that a click opens gets its labels by itself, and only the menu does, so they have one letter.
 - **Tray:** on is a solid key with a K and its pink corner. Paused is an outline with two bars. Problem is a solid pink key with "!". They differ in shape and fill, not only in colour.
 - **Settings:** one window, one left edge for every control, letters shown as separate cells, and a preview that shows labels both when they appear and after the first letter.
-- **Web page:** the main button carries a large real label. The product works on the page itself.
+- **Web page:** the main button carries a large real label. The product works on the page itself, and its grid waits on the map.
 
 ## What we avoid
 

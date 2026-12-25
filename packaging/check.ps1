@@ -145,7 +145,7 @@ function Test-NothingLeft {
     $files = @(Get-Traces | Where-Object { $_ -notin $filesBefore })
     Test-That 'no file of ours' ($files.Count -eq 0) ($files -join "`n        ")
     # Notes that Windows takes about any program that ever ran.
-    $windows = 'MuiCache|AppCompatFlags|FeatureUsage|UserAssist|\\Search\\|RecentDocs|SessionInfo|UFH\\SHC'
+    $windows = 'MuiCache|AppCompatFlags|FeatureUsage|UserAssist|\\Search\\|RecentDocs|SessionInfo|UFH\\SHC|Start\\TileProperties'
     $left = @(Get-RegistryTraces | Where-Object { $_ -notin $registryBefore })
     $ours = @($left | Where-Object { $_ -notmatch $windows })
     Test-That 'nothing of ours in the registry' ($ours.Count -eq 0) ($ours -join "`n        ")

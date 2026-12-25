@@ -9,6 +9,8 @@ public struct HighContrast { public int Size; public int Flags; public string Sc
 public static extern bool Contrast(int action, int size, ref HighContrast value, int update);
 [DllImport("user32.dll")]
 public static extern bool SetForegroundWindow(IntPtr window);
+[DllImport("user32.dll")]
+public static extern IntPtr GetForegroundWindow();
 [DllImport("user32.dll", CharSet = CharSet.Unicode)]
 public static extern IntPtr FindWindowW(string className, string title);
 '@
@@ -38,8 +40,13 @@ function Find-Window([string]$Title, [string]$Inside, [int]$Seconds = 15) {
 }
 
 function Send-Key($Window, [string]$Keys) {
-    [Native.User]::SetForegroundWindow([IntPtr]$Window.Current.NativeWindowHandle) | Out-Null
-    Start-Sleep -Milliseconds 200
+    $handle = [IntPtr]$Window.Current.NativeWindowHandle
+    # Another program may hold the front, or take it right after.
+    Wait-Until -Seconds 8 {
+        [Native.User]::SetForegroundWindow($handle) | Out-Null
+        Start-Sleep -Milliseconds 200
+        [Native.User]::GetForegroundWindow() -eq $handle
+    } | Out-Null
     [Windows.Forms.SendKeys]::SendWait($Keys)
 }
 

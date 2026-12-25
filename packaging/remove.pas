@@ -96,6 +96,8 @@ begin
         Form.ActiveControl := Button;
       Left := Left + 140;
     end;
+    { Windows shows the dotted lines of the focus once somebody uses Tab. }
+    PostMessage(Form.Handle, WM_CHANGEUISTATE, UIS_SET or (UISF_HIDEFOCUS shl 16), 0);
     Result := Form.ShowModal = mrOk;
   finally
     Form.Free;

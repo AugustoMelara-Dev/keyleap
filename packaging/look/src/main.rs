@@ -6,8 +6,11 @@ use std::path::PathBuf;
 use std::{env, fs, io};
 
 use packaging::picture::{Picture, SCALES, THEMES, key, window};
-use packaging::{VERSION, icon};
+use packaging::{VERSION, icon, png};
 use tagleap_core::name::APP_NAME;
+
+/// The icon in the uninstaller: 40 pixels at 200 %.
+const MARK: u32 = 80;
 
 fn main() -> io::Result<()> {
     let Some(folder) = env::args_os().nth(1).map(PathBuf::from) else {
@@ -35,9 +38,19 @@ fn facts() -> String {
             ("Background", theme.background),
             ("Ink", theme.ink),
             ("Second", theme.second),
+            ("Divider", theme.divider),
         ] {
             let _ = writeln!(out, "#define {name}_{} \"#{:06x}\"", theme.name, color.0);
         }
     }
+    // The uninstaller carries no files, so its picture travels as text.
+    let picture = png::encode(MARK, MARK, &icon::draw(MARK as i32));
+    let digits: String = picture.iter().map(|byte| format!("{byte:02x}")).collect();
+    out.push_str("#define Mark \"");
+    for (i, part) in digits.as_bytes().chunks(200).enumerate() {
+        let part = String::from_utf8_lossy(part);
+        let _ = write!(out, "{}'{part}'", if i > 0 { " + " } else { "" });
+    }
+    out.push_str("\"\n");
     out
 }

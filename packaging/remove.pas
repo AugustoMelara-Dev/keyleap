@@ -2,9 +2,63 @@
   is nothing. Sizes are the ones at 100 %. }
 
 const
-  ROOM = 440;
+  ROOM = 480;
   TALL = 172;
   MARGIN = 32;
+  { Where the words start, after the icon. }
+  BESIDE = 88;
+  ICON = 40;
+  WM_SETICON = $0080;
+
+var
+  SmallIcon: LongWord;
+
+function ExtractIconEx(File: String; Index: Integer; var Large, Small: LongWord; Count: Cardinal): Cardinal;
+external 'ExtractIconExW@shell32.dll stdcall';
+
+{ Our icon in the title bar, taken from this very program. }
+procedure ShowInTitle(Window: HWND);
+var
+  Large: LongWord;
+begin
+  if SmallIcon = 0 then
+    ExtractIconEx(ParamStr(0), 0, Large, SmallIcon, 1);
+  if SmallIcon <> 0 then
+    PostMessage(Window, WM_SETICON, 0, SmallIcon);
+end;
+
+{ And large beside the words. This program carries no files, only text. }
+procedure ShowMark(Form: TForm);
+var
+  Digits, Path: String;
+  Bytes: AnsiString;
+  Image: TBitmapImage;
+  Stream: TFileStream;
+  I: Integer;
+begin
+  Digits := {#Mark};
+  SetLength(Bytes, Length(Digits) div 2);
+  for I := 1 to Length(Bytes) do
+    Bytes[I] := Chr(StrToInt('$' + Copy(Digits, I * 2 - 1, 2)));
+  Path := ExpandConstant('{tmp}\mark.png');
+  Stream := TFileStream.Create(Path, fmCreate);
+  try
+    Stream.WriteBuffer(Bytes, Length(Bytes));
+  finally
+    Stream.Free;
+  end;
+  Image := TBitmapImage.Create(Form);
+  Image.Parent := Form;
+  Image.BackColor := clNone;
+  Image.Stretch := True;
+  Image.SetBounds(ScaleX(MARGIN), ScaleY(32), ScaleX(ICON), ScaleY(ICON));
+  Stream := TFileStream.Create(Path, fmOpenRead);
+  try
+    Image.PngImage.LoadFromStream(Stream);
+  finally
+    Stream.Free;
+  end;
+end;
 
 { Windows remembers whether each icon next to the clock is hidden, by program. }
 procedure ForgetTrayIcon;
@@ -21,7 +75,7 @@ begin
         RegDeleteKeyIncludingSubkeys(HKCU, Key + '\' + Names[I]);
 end;
 
-{ A title, a line and the bar: the window Inno brings is mostly empty. The three
+{ A title and a line: the window Inno brings is mostly empty. The three
   windows have the same size and the same margin. }
 procedure InitializeUninstallProgressForm;
 begin
@@ -32,17 +86,17 @@ begin
     CancelButton.Visible := False;
     { They follow the window down to nothing. }
     OuterNotebook.SetBounds(0, 0, ClientWidth, ClientHeight);
-    InnerNotebook.SetBounds(0, ScaleY(104), ClientWidth, ScaleY(40));
-    ProgressBar.SetBounds(ScaleX(MARGIN), 0, ClientWidth - 2 * ScaleX(MARGIN), ScaleY(6));
-    { Files go in an instant: a bar that fills would look empty and then gone. }
-    ProgressBar.Style := npbstMarquee;
-    PageNameLabel.SetBounds(ScaleX(MARGIN), ScaleY(28), ClientWidth - 2 * ScaleX(MARGIN), ScaleY(32));
+    { Files go in an instant: a bar would look empty and then gone. }
+    InnerNotebook.Visible := False;
+    PageNameLabel.SetBounds(ScaleX(BESIDE), ScaleY(28), ClientWidth - ScaleX(BESIDE + MARGIN), ScaleY(32));
     PageNameLabel.Font.Name := 'Segoe UI Semibold';
     PageNameLabel.Font.Height := -ScaleY(20);
-    PageDescriptionLabel.SetBounds(ScaleX(MARGIN), ScaleY(64), ClientWidth - 2 * ScaleX(MARGIN), ScaleY(24));
+    PageDescriptionLabel.SetBounds(ScaleX(BESIDE), ScaleY(64), ClientWidth - ScaleX(BESIDE + MARGIN), ScaleY(24));
     PageDescriptionLabel.Font.Name := 'Segoe UI';
     PageDescriptionLabel.Font.Height := -ScaleY(15);
   end;
+  ShowInTitle(UninstallProgressForm.Handle);
+  ShowMark(UninstallProgressForm);
 end;
 
 { A question with our words, or only something to say when No is empty. The
@@ -58,12 +112,24 @@ begin
   try
     Form.Caption := '{#AppName}';
     Form.Position := poScreenCenter;
+    ShowInTitle(Form.Handle);
+    { Once it is gone there is a tick where the icon was. }
+    if No <> '' then
+      ShowMark(Form)
+    else begin
+      Line := TNewStaticText.Create(Form);
+      Line.Parent := Form;
+      Line.SetBounds(ScaleX(MARGIN), ScaleY(28), ScaleX(ICON), ScaleY(ICON));
+      Line.Font.Name := 'Segoe UI Symbol';
+      Line.Font.Height := -ScaleY(32);
+      Line.Caption := #$2713;
+    end;
     for I := 0 to 1 do begin
       Line := TNewStaticText.Create(Form);
       Line.Parent := Form;
       Line.AutoSize := False;
       Line.WordWrap := True;
-      Line.SetBounds(ScaleX(MARGIN), ScaleY(28 + 36 * I), ScaleX(ROOM - 2 * MARGIN), ScaleY(32));
+      Line.SetBounds(ScaleX(BESIDE), ScaleY(28 + 36 * I), ScaleX(ROOM - BESIDE - MARGIN), ScaleY(36 + 8 * I));
       if I = 0 then begin
         Line.Font.Name := 'Segoe UI Semibold';
         Line.Font.Height := -ScaleY(20);
@@ -74,7 +140,7 @@ begin
         Line.Caption := Words;
       end;
     end;
-    Left := MARGIN;
+    Left := BESIDE;
     for I := 0 to 1 do begin
       if (I = 0) and (No = '') then
         Continue;

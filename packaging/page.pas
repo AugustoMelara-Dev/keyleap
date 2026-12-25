@@ -11,7 +11,7 @@ var
   Heading, How, OrPress, JustYou, Installing: TNewStaticText;
   StartMenu: TNewCheckBox;
   Picture, KeyImage: TBitmapImage;
-  KeyPanel: TPanel;
+  KeyPanel, Track, Bar: TPanel;
 
 { 5 is the inside of a window. }
 function GetSysColor(Index: Integer): Cardinal;
@@ -96,6 +96,28 @@ begin
   Result.AdjustHeight;
 end;
 
+function Strip(Width: Integer; Light, Dark, Contrast: TColor): TPanel;
+begin
+  Result := TPanel.Create(WizardForm);
+  Result.Parent := WizardForm;
+  Result.BevelOuter := bvNone;
+  Result.ParentBackground := False;
+  Result.StyleElements := [];
+  Result.SetBounds(Px(40), Px(284), Px(Width), Px(6));
+  Result.Color := Light;
+  if HighContrastActive then
+    Result.Color := Contrast
+  else if IsDarkInstallMode then
+    Result.Color := Dark;
+  Result.Visible := False;
+end;
+
+procedure CurInstallProgressChanged(CurProgress, MaxProgress: Integer);
+begin
+  if MaxProgress > 0 then
+    Bar.Width := MulDiv(Track.Width, CurProgress, MaxProgress);
+end;
+
 { The installer already works like the app: the letter on the button presses it. }
 procedure PressLetter(Sender: TObject; var Key: Char);
 begin
@@ -173,9 +195,9 @@ begin
   end;
   Installing := Text(CustomMessage('Installing'), 256, 14, True);
   Installing.Visible := False;
-  WizardForm.ProgressGauge.Parent := WizardForm;
-  WizardForm.ProgressGauge.SetBounds(Px(40), Px(284), Px(264), Px(6));
-  WizardForm.ProgressGauge.Visible := False;
+  { The one of Windows is green, a colour that means nothing here. }
+  Track := Strip(264, StrToColor('{#Divider_light}'), StrToColor('{#Divider_dark}'), clBtnShadow);
+  Bar := Strip(0, StrToColor('{#Ink_light}'), StrToColor('{#Ink_dark}'), clHighlight);
   WizardForm.OuterNotebook.Visible := False;
 end;
 
@@ -202,7 +224,9 @@ begin
   StartMenu.Visible := Asking and not IsUpdate;
   JustYou.Visible := Asking and not IsUpdate;
   Installing.Visible := not Asking;
-  WizardForm.ProgressGauge.Visible := not Asking;
+  Track.Visible := not Asking;
+  Bar.Visible := not Asking;
+  Bar.BringToFront;
 end;
 
 function NextButtonClick(Page: Integer): Boolean;

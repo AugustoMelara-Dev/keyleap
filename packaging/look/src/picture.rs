@@ -146,12 +146,12 @@ pub fn window(theme: &Theme, scale: i32) -> Picture {
         s.shape((60, y + 8, width, 8), 4, theme.divider);
         s.label(12, y - 8, text);
     }
-    s.outlined((40, 224, 88, 36), 6, theme.border, theme.field);
-    s.shape((64, 238, 40, 8), 4, theme.divider);
-    s.label(28, 216, "SJ");
-    s.shape((156, 224, 92, 36), 6, theme.ink);
-    s.shape((180, 238, 44, 8), 4, theme.field);
-    s.label(144, 216, "KA");
+    s.outlined((24, 224, 104, 36), 6, theme.border, theme.field);
+    s.shape((56, 238, 40, 8), 4, theme.divider);
+    s.label(12, 216, "SJ");
+    s.shape((144, 224, 104, 36), 6, theme.ink);
+    s.shape((174, 238, 44, 8), 4, theme.field);
+    s.label(132, 216, "KA");
     picture
 }
 

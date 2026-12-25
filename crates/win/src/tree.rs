@@ -209,10 +209,17 @@ impl Automation {
             walk.pages.clear();
             walk.full_pages = 0;
         }
-        walk.elements.retain(|element| {
-            let over_page = !element.in_page && walk.pages.iter().any(|p| p.contains(element.area.center()));
-            !is_missing_icon(element) && (!over_page || self.is_there(element))
-        });
+        let missing: Vec<bool> = walk
+            .elements
+            .iter()
+            .map(|element| {
+                let center = element.area.center();
+                let over_page = !element.in_page && walk.pages.iter().any(|p| p.contains(center));
+                is_missing_icon(element, &walk.elements) || (over_page && !self.is_there(element))
+            })
+            .collect();
+        let mut missing = missing.into_iter();
+        walk.elements.retain(|_| !missing.next().unwrap_or(false));
         let pressed = |e: &&Element| is_pressed_on_its_own(e.kind);
         let controls: Vec<Rect> = walk.elements.iter().filter(pressed).map(|e| e.area).collect();
         walk.elements.retain(|e| {

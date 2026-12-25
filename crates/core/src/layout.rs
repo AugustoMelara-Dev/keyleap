@@ -6,7 +6,7 @@ use std::collections::HashMap;
 use crate::geometry::{Point, Rect};
 
 /// How much of a label the others may cover, all together, in percent.
-const MAX_COVER: i64 = 40;
+const MAX_COVER: i64 = 20;
 const CELL: i32 = 64;
 
 /// Labels already placed, or elements, indexed by coarse cells.

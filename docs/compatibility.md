@@ -38,6 +38,8 @@ No click in this table landed on another element. The two that are missing were 
 - **Explorer, WinForms and WPF take longer than 100 ms** on these machines. They answer slowly when asked for their buttons.
 - **A button hidden under something else in the same window can get a label.** Programs do not say it is hidden. Typing the label clicks nothing and says "Something covers it".
 - **In WPF, that hidden button is pressed.** A picture laid over it does not show up in anything Windows can tell us. It is still the element that showed the label, but you could not see it.
+- **A web page that freezes and then changes** can get a click meant for what it had. While it does not answer, the browser answers for it with what it last knew. A mouse has the same problem.
+- **A picture laid over a code editor** in the same page may take the click: editors say very little about where their text is.
 - **The three window buttons of VS Code** have no label. Like other programs that draw their own title bar, it does not report them. `Alt+Space` opens the window menu with the same actions.
 - **The small arrows that open a branch** in the side panel of Explorer have no label. The branch itself does, and the arrow keys open it.
 - **Programs that run as administrator** cannot be clicked. Keyleap says so.

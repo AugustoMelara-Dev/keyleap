@@ -45,7 +45,7 @@ The tests that click for real live in `fixtures/driver`. They take over the mous
 | Folder | What is there |
 |---|---|
 | `crates/core` | The logic: labels, states, search, grid and drawing. No Windows. Also runs on the web page |
-| `crates/win` | Everything that talks to Windows. The only place with `unsafe`, each with a `SAFETY:` comment |
+| `crates/win` | Everything that talks to Windows. The only crate of the app with `unsafe`, each with a `SAFETY:` comment |
 | `crates/app` | The resident program |
 | `crates/settings` | The settings window and the first run |
 | `fixtures` | Programs with known buttons, and the driver that uses them |

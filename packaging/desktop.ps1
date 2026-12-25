@@ -39,14 +39,23 @@ function Find-Window([string]$Title, [string]$Inside, [int]$Seconds = 15) {
     }
 }
 
-function Send-Key($Window, [string]$Keys) {
+# Another program may hold the front, or take it right after. A new account
+# opens the Start menu by itself, and only Esc takes it away.
+function Set-Front($Window) {
     $handle = [IntPtr]$Window.Current.NativeWindowHandle
-    # Another program may hold the front, or take it right after.
-    Wait-Until -Seconds 8 {
-        [Native.User]::SetForegroundWindow($handle) | Out-Null
-        Start-Sleep -Milliseconds 200
-        [Native.User]::GetForegroundWindow() -eq $handle
-    } | Out-Null
+    foreach ($try in 1..4) {
+        $front = Wait-Until -Seconds 2 {
+            [Native.User]::SetForegroundWindow($handle) | Out-Null
+            Start-Sleep -Milliseconds 200
+            [Native.User]::GetForegroundWindow() -eq $handle
+        }
+        if ($front) { return }
+        [Windows.Forms.SendKeys]::SendWait('{ESC}')
+    }
+}
+
+function Send-Key($Window, [string]$Keys) {
+    Set-Front $Window
     [Windows.Forms.SendKeys]::SendWait($Keys)
 }
 

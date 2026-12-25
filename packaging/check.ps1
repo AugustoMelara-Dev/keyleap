@@ -71,6 +71,7 @@ foreach ($look in 'light', 'dark', 'contrast') {
         $window = Find-Window $name $words[$language].Install
         Test-That "the page opens, $look, $language" $window
         if (-not $window) { $process | Stop-Process -ErrorAction SilentlyContinue; continue }
+        Set-Front $window
         Start-Sleep -Milliseconds 500
         Save-Picture $window "$Evidence\setup-$look-$language.png"
         Send-Key $window '{ESC}'

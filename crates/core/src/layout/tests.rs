@@ -227,3 +227,18 @@ proptest! {
         }
     }
 }
+
+/// The end of the taskbar: icons, the clock, the bell and a thin strip that
+/// shows the desktop. Half a letter of one under the other is a code to guess.
+#[test]
+fn no_label_hides_a_letter_of_the_next_one() {
+    let icons = [1686, 1718, 1750, 1778, 1806, 1880, 1908, 1920];
+    let icons = icons.windows(2).map(|x| Rect::new(x[0], 1032, x[1], 1080));
+    let items: Vec<_> = icons.map(|icon| (icon, (26, 20))).collect();
+    let places = Layout::default().place(&items, &[SCREEN]);
+    for (i, a) in places.iter().enumerate() {
+        for b in &places[i + 1..] {
+            assert!(a.intersect(b).area() * 5 <= a.area(), "{a:?} {b:?}");
+        }
+    }
+}

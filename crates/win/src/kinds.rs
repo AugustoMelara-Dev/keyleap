@@ -1,7 +1,7 @@
 //! What each thing that UI Automation tells about is for us.
 
 use keyleap_core::geometry::Rect;
-use keyleap_core::target::ForeignText;
+use keyleap_core::target::{ForeignText, fills};
 use windows::Win32::UI::Accessibility::*;
 use windows::Win32::UI::WindowsAndMessaging::{HTCAPTION, HTTOP, HTTOPLEFT};
 
@@ -121,16 +121,20 @@ pub(crate) unsafe fn own_line(
 
 /// Every window says that it has a system menu at its corner, also the ones
 /// that draw their own frame and have something else there.
-pub(crate) fn is_missing_icon(element: &Element) -> bool {
+pub(crate) fn is_missing_icon(element: &Element, all: &[Element]) -> bool {
     let (area, window) = (element.area, element.window);
     let at_the_corner = || {
         let whole = area_of(window).unwrap_or_default();
         area.left - whole.left < 16 && area.bottom - whole.top < 48
     };
+    let drawn_over = |other: &Element| {
+        other.kind == UIA_ButtonControlTypeId && fills(&other.area, &area) && fills(&area, &other.area)
+    };
     element.kind == UIA_MenuItemControlTypeId
         && at_the_corner()
-        && part_of_frame(window, area.center())
-            .is_some_and(|part| [HTCAPTION, HTTOPLEFT, HTTOP].contains(&part))
+        && (all.iter().any(drawn_over)
+            || part_of_frame(window, area.center())
+                .is_some_and(|part| [HTCAPTION, HTTOPLEFT, HTTOP].contains(&part)))
 }
 
 pub(crate) fn is_item(kind: UIA_CONTROLTYPE_ID) -> bool {

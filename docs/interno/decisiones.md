@@ -34,3 +34,10 @@
 | 2026-12-23 | Ninguna etiqueta queda tapada más de un 40 % por las demás | Con 300 en pantalla, dos o tres juntas podían esconder a una sin que ninguna la tapara entera |
 | 2026-12-23 | En el Explorador cada fila lleva una sola etiqueta | Fecha, tipo y tamaño se informan como campos, y un clic en ellos es un clic en la fila |
 | 2026-12-23 | Al desinstalar quedan notas que Windows escribe solo: MuiCache, UserAssist, UFH\SHC y otras. La prueba las muestra y no las cuenta | Las guarda para cualquier programa y borrarlas sería meterse en lo que no es nuestro |
+| 2026-12-24 | Si la ventana se mueve con las etiquetas puestas, se avisa «se movió» además de cerrarlas | Las teclas iban para las etiquetas: hay que decir por qué ya no están |
+| 2026-12-24 | Lo que llega tarde recibe siempre dos letras, de un grupo reservado | Una etiqueta de tres letras cuesta más que esperar, y las que ya se ven no cambian |
+| 2026-12-24 | En WPF los interruptores se activan con foco y espacio | Su patrón cambia el valor sin avisarle a la app, como si nadie hubiera hecho clic |
+| 2026-12-24 | Primero se leen las ventanas que contestan un mensaje vacío en 40 ms | Una ventana colgada demoraba las etiquetas de las que sí andan. La prueba nueva cuelga la que está en uso |
+| 2026-12-24 | Un panel que ya muestra el 97 % de lo suyo no se ofrece para desplazar | VS Code dice que toda su ventana se desplaza, por el borde |
+| 2026-12-24 | Un menú se espera hasta 2 s después del clic | En un runner lento tardó 1 s, y la espera era de 0.9 s. Si pedís etiquetas antes, la espera termina |
+| 2026-12-24 | Los programas se muestran con el nombre que traen, y con el del archivo si se repite o no se puede escribir | Nadie conoce `code.exe` por ese nombre |

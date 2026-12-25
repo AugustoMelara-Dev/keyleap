@@ -15,6 +15,7 @@ use windows::Win32::UI::WindowsAndMessaging::*;
 use crate::apps::{self, Opened};
 use crate::checks::{DOT, Report, idle, label_of};
 use crate::hands::*;
+use crate::look::Look;
 use crate::spy::{Eyes, Seen};
 
 const SETTINGS: &str = "KeyleapSettings";
@@ -393,6 +394,43 @@ fn preferences(set: &Set) -> Result<String, String> {
     ))
 }
 
+/// The same labels in the dark, with high contrast and at 200 %, before and
+/// after the first letter.
+fn looks(set: &Set, fixture: &Fixture) -> Result<String, String> {
+    let half = |name: &str| -> Result<(), String> {
+        face(fixture.window);
+        let seen = set.ask(&[VK_LMENU, DOT])?;
+        let long = seen.labels.iter().find(|(label, _)| label.len() == 2);
+        let first = long.ok_or("no label with two letters")?.0[..1].to_owned();
+        set.photo(&format!("look-{name}"));
+        type_letters(&first);
+        pause(300);
+        set.photo(&format!("look-{name}-typed"));
+        tap(VK_ESCAPE);
+        idle(set.eyes)?;
+        chord(&[VK_LCONTROL, VK_LMENU, VIRTUAL_KEY(u16::from(b'F'))]);
+        pause(500);
+        type_letters("button 4");
+        pause(500);
+        set.photo(&format!("look-{name}-search"));
+        tap(VK_ESCAPE);
+        idle(set.eyes)?;
+        alt(VK_OEM_COMMA);
+        pause(500);
+        set.photo(&format!("look-{name}-grid"));
+        tap(VK_ESCAPE);
+        idle(set.eyes)
+    };
+    for look in [Look::Light, Look::Dark, Look::Contrast] {
+        let _back = look.start();
+        half(look.name())?;
+    }
+    let _back = crate::scale::set(200)?;
+    pause(2500);
+    half("200")?;
+    Ok("light, dark, high contrast and 200 %".into())
+}
+
 /// Search has no shortcut until someone picks one.
 fn film_config() -> Config {
     Config::parse("shortcut.search = Ctrl+Alt+F")
@@ -424,6 +462,7 @@ pub fn run(eyes: Eyes) -> bool {
     scene("grid", &|| grid(&set, &fixture));
     scene("everywhere", &|| everywhere(&set, &fixture));
     scene("tray", &|| tray(&set));
+    scene("looks", &|| looks(&set, &fixture));
     println!("{} films failed", report.failed);
     report.failed == 0
 }

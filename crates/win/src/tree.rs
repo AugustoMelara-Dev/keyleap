@@ -5,7 +5,7 @@ use std::sync::{Arc, Mutex};
 use keyleap_core::geometry::Rect;
 use keyleap_core::session::Purpose;
 use keyleap_core::target::{ForeignText, is_reachable, is_taken};
-use windows::Win32::Foundation::HWND;
+use windows::Win32::Foundation::{HWND, POINT};
 use windows::Win32::System::Com::*;
 use windows::Win32::System::Variant::VARIANT;
 use windows::Win32::UI::Accessibility::*;
@@ -41,6 +41,8 @@ pub(crate) struct Element {
     pub row: Option<Arc<Row>>,
     /// A place to write in. What is around its text is still the place.
     pub writes: bool,
+    /// Part of a web page, not of the browser.
+    pub in_page: bool,
 }
 
 // SAFETY: as for `Row`; the window handle is a plain number.
@@ -142,6 +144,23 @@ impl Automation {
         }
     }
 
+    /// Browsers report buttons over the page that they are not showing.
+    fn is_there(&self, element: &Element) -> bool {
+        let center = element.area.center();
+        let point = POINT {
+            x: center.x,
+            y: center.y,
+        };
+        // SAFETY: as in `read`.
+        let hit = unsafe {
+            self.uia
+                .ElementFromPointBuildCache(point, &self.single)
+                .and_then(|hit| hit.CachedBoundingRectangle())
+        };
+        // Itself or a part of it.
+        hit.is_ok_and(|place| element.reported.encloses(&rect_of(place)))
+    }
+
     /// `screens` are the monitors: a window may hang out of all of them.
     pub fn read(&self, visible: &Visible, screens: &[Rect], purpose: Purpose) -> Result<Reading> {
         let mut walk = Walk {
@@ -150,7 +169,7 @@ impl Automation {
             purpose,
             elements: Vec::new(),
             maybe: Vec::new(),
-            pages: 0,
+            pages: Vec::new(),
             full_pages: 0,
         };
         // SAFETY: interfaces created and used on this thread.
@@ -167,7 +186,10 @@ impl Automation {
         if walk.elements.is_empty() {
             walk.elements = walk.maybe;
         }
-        walk.elements.retain(|element| !is_missing_icon(element));
+        walk.elements.retain(|element| {
+            let over_page = !element.in_page && walk.pages.iter().any(|p| p.contains(element.area.center()));
+            !is_missing_icon(element) && (!over_page || self.is_there(element))
+        });
         let pressed = |e: &&Element| is_pressed_on_its_own(e.kind);
         let controls: Vec<Rect> = walk.elements.iter().filter(pressed).map(|e| e.area).collect();
         walk.elements.retain(|e| {
@@ -177,7 +199,7 @@ impl Automation {
         let class = class_of(visible.window);
         let browser = class.starts_with("Chrome_WidgetWin") || class == "MozillaWindowClass";
         Ok(Reading {
-            incomplete: walk.full_pages < walk.pages || (browser && walk.pages == 0),
+            incomplete: walk.full_pages < walk.pages.len() || (browser && walk.pages.is_empty()),
             elements: walk.elements,
         })
     }
@@ -214,8 +236,8 @@ struct Walk<'a> {
     elements: Vec<Element>,
     /// What may scroll, for when nothing says that it does.
     maybe: Vec<Element>,
-    pages: u32,
-    full_pages: u32,
+    pages: Vec<Rect>,
+    full_pages: usize,
 }
 
 /// Deeper than any real window. Guards the stack against a broken app.
@@ -229,6 +251,7 @@ impl Walk<'_> {
             row: None,
             clip: self.visible.area,
             holder: None,
+            in_page: false,
         };
         let mut stack = vec![(root.clone(), start, 0)];
         while let Some((element, mut place, depth)) = stack.pop() {
@@ -247,8 +270,10 @@ impl Walk<'_> {
                 }
                 let _ = self.consider(&element, kind, &place, &children);
                 if kind == UIA_DocumentControlTypeId {
-                    self.pages += 1;
-                    self.full_pages += u32::from(!children.is_empty());
+                    self.pages
+                        .push(element.CachedBoundingRectangle().map(rect_of).unwrap_or_default());
+                    self.full_pages += usize::from(!children.is_empty());
+                    place.in_page = true;
                 }
                 // Their arrows and thumbs move with the wheel and the letters.
                 let whole = [UIA_ScrollBarControlTypeId, UIA_SliderControlTypeId].contains(&kind);
@@ -332,6 +357,7 @@ impl Walk<'_> {
                 window: self.visible.window,
                 row: place.row.clone(),
                 writes,
+                in_page: place.in_page,
             });
         }
         Ok(())
@@ -346,4 +372,6 @@ struct Place {
     clip: Rect,
     /// The closest one big enough to be clicked.
     holder: Option<IUIAutomationElement>,
+    /// Part of a web page, not of the browser.
+    in_page: bool,
 }

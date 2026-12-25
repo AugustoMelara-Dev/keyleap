@@ -16,6 +16,8 @@ mod film;
 #[cfg(windows)]
 mod hands;
 #[cfg(windows)]
+mod look;
+#[cfg(windows)]
 mod matrix;
 #[cfg(windows)]
 mod modes;

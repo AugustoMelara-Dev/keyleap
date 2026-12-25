@@ -228,6 +228,47 @@ fn keep_going_follows_a_click_that_opened_another_window() {
 }
 
 #[test]
+fn a_window_that_comes_to_the_front_meanwhile_is_read_instead() {
+    for what in [
+        Activation::Search,
+        Activation::Scroll,
+        Activation::Labels(Scope::Everything),
+    ] {
+        let mut s = session();
+        let asked = s.handle(0, Event::Activate { what, screen: SCREEN });
+        let read = |effects: &[Effect]| {
+            let mut all = effects.iter();
+            all.find_map(|e| match e {
+                Effect::Read { scope, purpose, .. } => Some((*scope, *purpose)),
+                _ => None,
+            })
+        };
+        let again = s.handle(40, Event::ScreenChanged);
+        assert_eq!(
+            read(&again),
+            read(&asked),
+            "nothing happened and nothing said why"
+        );
+        assert!(read(&again).is_some());
+        // The time to answer is still the one that the person is waiting for.
+        assert_eq!(s.deadline(), Some(READ_LIMIT_MS));
+        let (turn, last) = (s.turn, true);
+        s.handle(
+            90,
+            Event::Found {
+                turn,
+                targets: targets(0, 3),
+                last,
+            },
+        );
+        assert_eq!(
+            matches!(s.view(), View::Search { .. }),
+            what == Activation::Search
+        );
+    }
+}
+
+#[test]
 fn labels_that_go_because_the_window_moved_say_so() {
     let mut s = open(3);
     let effects = s.handle(90, Event::WindowMoved);

@@ -1,8 +1,10 @@
 # Estado
 
-**Ola:** 3 · La app completa. Las olas 0, 1 y 2 cerraron. Contratos y diseño están congelados (`docs/design.md`, `crates/core`).
+**Ola:** 4 · Acabado, compatibilidad y rapidez. Las olas 0 a 3 cerraron. Contratos y diseño están congelados (`docs/design.md`, `crates/core`).
 
-**Siguiente paso exacto:** integrar de a uno lo que entreguen los cuatro constructores (ajustes, página, instalador, apps de prueba), correr en Windows y grabar el video de cada función.
+**Siguiente paso exacto:** arreglar lo que marquen los jueces a ciegas en cada superficie, repetir hasta 9 de 10 (cuatro rondas como máximo) y seguir con `tareas.json`, 4.2 en adelante.
+
+**Límites conocidos:** en WPF, un botón tapado por una capa que solo decora se activa igual. Dos monitores de verdad no se pueden probar en Actions.
 
 ## Bloqueado por Augusto
 1. **El nombre.** Mientras tanto sigue Keyleap, que está libre en crates.io y winget. Tiene dos repos chicos con el mismo nombre en GitHub y se parece a keyhop, un rival. Las diez opciones, de mejor a peor:

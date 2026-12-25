@@ -236,6 +236,9 @@ impl Worker<'_> {
         }
         self.screens = screens(100).iter().map(|screen| screen.area).collect();
         let (mut unfinished, mut failure) = (Vec::new(), None);
+        // A menu may come with other windows, like the tip of its first entry.
+        // All at once they get one letter each.
+        let mut together = (scope == Scope::Opened).then(Vec::new);
         let count = windows.len();
         for (i, window) in windows.into_iter().enumerate() {
             if !self.shared.wants(turn) {
@@ -251,7 +254,11 @@ impl Worker<'_> {
                 continue;
             }
             match self.automation.read(&window, &self.screens, purpose) {
-                Ok(reading) => {
+                Ok(mut reading) => {
+                    if let Some(all) = &mut together {
+                        all.append(&mut reading.elements);
+                        continue;
+                    }
                     let complete = self.is_complete(&window, &reading);
                     if !complete {
                         unfinished.push(window);
@@ -270,6 +277,12 @@ impl Worker<'_> {
         self.wait_for_pages(turn, purpose, unfinished);
         if !self.shared.wants(turn) {
             return;
+        }
+        if let Some(elements) = together
+            && !elements.is_empty()
+        {
+            let incomplete = false;
+            return self.found(turn, Reading { elements, incomplete }, true);
         }
         match failure {
             Some(why) if self.shared.elements.lock().is_ok_and(|e| e.is_empty()) => {

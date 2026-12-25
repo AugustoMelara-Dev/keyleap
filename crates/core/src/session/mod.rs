@@ -133,14 +133,15 @@ impl Session {
             | Event::ClickRefused { .. } => Vec::new(),
             Event::Key(key) => self.key(now, key),
             Event::ScreenChanged => match &self.state {
-                // The click before this one opened something: read that instead.
-                &State::Reading {
-                    after_click: true,
-                    keep_going,
-                    scope,
-                    until,
-                    ..
-                } => self.read_again(scope, keep_going, until),
+                // Something came to the front meanwhile: read that instead.
+                &State::Reading { scope, purpose, .. } => {
+                    self.turn.0 = self.turn.0.wrapping_add(1);
+                    vec![Effect::Read {
+                        turn: self.turn,
+                        scope,
+                        purpose,
+                    }]
+                }
                 State::Labels(labels) if labels.keep_going => {
                     let scope = labels.scope;
                     let mut effects = self.close(None);
@@ -148,9 +149,7 @@ impl Session {
                     effects.extend(self.read_again(scope, true, now + READ_LIMIT_MS));
                     effects
                 }
-                State::Labels(_) | State::Grid { .. } | State::Scroll { .. } | State::Reading { .. } => {
-                    self.close(None)
-                }
+                State::Labels(_) | State::Grid { .. } | State::Scroll { .. } => self.close(None),
                 // A click often changes the window: that is its job.
                 State::Clicking { .. } | State::Idle => Vec::new(),
             },

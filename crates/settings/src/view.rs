@@ -25,7 +25,7 @@ pub const SIZE_CHOICES: [i32; 5] = [80, 100, 125, 150, 200];
 pub const THEMES: [Theme; 3] = [Theme::Auto, Theme::Light, Theme::Dark];
 pub const LANGUAGES: [Language; 3] = [Language::Auto, Language::English, Language::Spanish];
 /// How many programs fit at once.
-pub const PROGRAM_ROWS: usize = 9;
+pub const PROGRAM_ROWS: usize = 8;
 pub const PRACTICES: usize = 3;
 
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]

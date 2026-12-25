@@ -43,8 +43,8 @@ pub fn heading(section: Section) -> (Pair, Pair) {
         Section::Programs => (
             ("Programs.", "Programas."),
             (
-                "Untick the ones where shortcuts stay off.",
-                "Destildá los que quedan sin atajos.",
+                "Turn off the ones to leave alone.",
+                "Apagá los que quedan sin atajos.",
             ),
         ),
         Section::Windows => (
@@ -179,6 +179,21 @@ pub fn more_programs(tongue: Tongue, page: usize, pages: usize) -> String {
 }
 
 pub const START_UP: Pair = ("Start with Windows", "Iniciar con Windows");
+pub const START_UP_HELP: Pair = (
+    "The shortcuts are ready when you sign in",
+    "Los atajos están listos apenas entrás",
+);
+pub fn version(tongue: Tongue) -> String {
+    let word = match tongue {
+        Tongue::English => "Version",
+        Tongue::Spanish => "Versión",
+    };
+    format!("{word} {}", env!("CARGO_PKG_VERSION"))
+}
+pub const VERSION_HELP: Pair = (
+    "Free and open source. It never updates by itself.",
+    "Gratis y de código abierto. Nunca se actualiza sola.",
+);
 pub const LANGUAGE: Pair = ("Language", "Idioma");
 pub const PRIVACY: Pair = ("Privacy", "Privacidad");
 pub const PRIVACY_HELP: Pair = (

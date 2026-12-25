@@ -85,6 +85,8 @@ pub(crate) struct Automation {
     panels: IUIAutomationCacheRequest,
     menu_item: IUIAutomationCondition,
     pub single: IUIAutomationCacheRequest,
+    /// Only where it is, without a way to ask it for more: the cheapest one.
+    place: IUIAutomationCacheRequest,
     /// Goes through the same elements that `subtree` reads.
     pub in_sight: IUIAutomationTreeWalker,
 }
@@ -124,6 +126,10 @@ impl Automation {
             }
             let single = request(&uia)?;
             single.SetTreeScope(TreeScope_Element)?;
+            let place = uia.CreateCacheRequest()?;
+            place.AddProperty(UIA_BoundingRectanglePropertyId)?;
+            place.SetTreeScope(TreeScope_Element)?;
+            place.SetAutomationElementMode(AutomationElementMode_None)?;
             let kind = VARIANT::from(UIA_MenuItemControlTypeId.0);
             let menu_item = uia.CreatePropertyCondition(UIA_ControlTypePropertyId, &kind)?;
             Ok(Automation {
@@ -131,6 +137,7 @@ impl Automation {
                 subtree,
                 panels,
                 single,
+                place,
                 in_sight,
                 menu_item,
             })
@@ -167,7 +174,7 @@ impl Automation {
         // SAFETY: as in `read`.
         let hit = unsafe {
             self.uia
-                .ElementFromPointBuildCache(point, &self.single)
+                .ElementFromPointBuildCache(point, &self.place)
                 .and_then(|hit| hit.CachedBoundingRectangle())
         };
         eprintln!(

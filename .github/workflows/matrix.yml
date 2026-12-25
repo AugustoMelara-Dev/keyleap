@@ -95,7 +95,7 @@ jobs:
           # The runner's own console window would sit under everything we test.
           (New-Object -ComObject Shell.Application).MinimizeAll()
           $apps = @($env:APP)
-          if ($env:APP -in 'edge', 'chrome', 'firefox') { $apps += "$env:APP-links" }
+          if ($env:APP -in 'edge', 'chrome', 'firefox') { $apps += "$env:APP-links", "$env:APP-changes" }
           $failed = 0
           foreach ($app in $apps) {
             programs\driver.exe matrix evidence $app 2>&1 | Tee-Object "evidence\log-$app.txt"

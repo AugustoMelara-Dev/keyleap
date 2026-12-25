@@ -323,6 +323,10 @@ fn measure(app: &mut App, eyes: &Eyes, out: &Path, report: &mut Report, row: &mu
         }
     }
     row.write(app.name, out);
+    if app.name.ends_with("-changes") {
+        crate::changes::run(asking, &opened, report);
+        return Ok(());
+    }
     let mut case = Case {
         app,
         opened: &opened,

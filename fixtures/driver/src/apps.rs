@@ -164,6 +164,12 @@ pub fn find(name: &str) -> Option<App> {
         "edge" => page("edge", chromium(EDGE, "edge", "index.html")),
         "chrome" => page("chrome", chromium(CHROME, "chrome", "index.html")),
         "firefox" => page("firefox", firefox("firefox", "index.html")),
+        "edge-changes" => page("edge-changes", chromium(EDGE, "edge-changes", "changes.html")),
+        "chrome-changes" => page(
+            "chrome-changes",
+            chromium(CHROME, "chrome-changes", "changes.html"),
+        ),
+        "firefox-changes" => page("firefox-changes", firefox("firefox-changes", "changes.html")),
         "edge-links" => real(
             "edge-links",
             chromium(EDGE, "edge-links", "links.html"),

@@ -8,6 +8,8 @@
 #[cfg(windows)]
 mod apps;
 #[cfg(windows)]
+mod changes;
+#[cfg(windows)]
 mod checks;
 #[cfg(any(windows, test))]
 mod expected;

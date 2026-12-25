@@ -1,0 +1,69 @@
+<!doctype html>
+<html lang="en">
+<meta charset="utf-8">
+<title>0 none none</title>
+<style>
+  body { font: 15px sans-serif; margin: 20px; }
+  section { position: relative; height: 70px; width: 420px; }
+  button { font: inherit; }
+  .stack > * { position: absolute; inset: 0 auto auto 0; box-sizing: border-box; width: 240px; height: 48px; background: white; border: 1px solid; }
+  .front { z-index: 1; }
+  textarea { box-sizing: border-box; width: 300px; height: 60px; resize: none; }
+  .veil { position: absolute; inset: 0 auto auto 0; width: 300px; height: 60px; background: lightsteelblue; }
+  li { list-style: none; width: 300px; height: 40px; border: 1px solid; }
+  li button { width: 100%; height: 100%; }
+  [role=option] { width: 300px; height: 24px; }
+  .card { width: 300px; height: 40px; border: 1px solid; margin: 4px 0; }
+  #switch { position: fixed; right: 0; top: 0; width: 200px; height: 100vh; background: gainsboro; }
+</style>
+<body>
+<!-- Everything here changes, without moving, when the mouse enters the grey strip. -->
+<section class="stack"><a href="#a" data-one>Read more</a><a href="#b" data-other class="front">Buy now</a></section>
+<section><textarea aria-label="Letter"></textarea><div class="veil" data-says="Veil" hidden></div></section>
+<section><ul style="margin:0;padding:0"><li tabindex="0" aria-label="Song" data-says="Song"></li></ul></section>
+<section style="height:110px" id="cards"></section>
+<section role="listbox" aria-label="Files" id="files"></section>
+<div id="switch"></div>
+<script>
+  const find = (selector) => document.querySelector(selector);
+  let count = 0, changed = false;
+  const say = (kind, control) => { document.title = `${++count} ${kind} ${control}`; };
+
+  // Like a list on the web that uses its elements again: the first one goes and
+  // what it had is now what the second one had.
+  const fill = () => {
+    const people = changed ? ["Bob"] : ["Ana", "Bob"];
+    const files = changed ? ["second"] : ["first", "second"];
+    [...find("#cards").children].forEach((card, i) => {
+      card.hidden = i >= people.length;
+      card.firstChild.textContent = people[i] ?? "";
+      card.lastChild.dataset.says = `Delete ${people[i]}`;
+    });
+    [...find("#files").children].forEach((file, i) => {
+      file.hidden = i >= files.length;
+      file.firstChild.textContent = files[i] ?? "";
+      file.dataset.says = `report ${files[i]}`;
+    });
+  };
+  for (let i = 0; i < 2; i++) {
+    find("#cards").insertAdjacentHTML("beforeend", `<div class="card"><span></span> <button>Delete</button></div>`);
+    find("#files").insertAdjacentHTML("beforeend", `<div role="option" tabindex="0" aria-label="report.docx"><span></span></div>`);
+  }
+  fill();
+
+  const change = () => {
+    changed = !changed;
+    find("[data-one]").classList.toggle("front", changed);
+    find("[data-other]").classList.toggle("front", !changed);
+    find(".veil").hidden = !changed;
+    find("li").innerHTML = changed ? `<button data-says="Delete for ever">Delete for ever</button>` : "";
+    fill();
+  };
+  find("#switch").addEventListener("pointerenter", change);
+  find("textarea").addEventListener("pointerdown", () => say("left", "Letter"));
+  document.addEventListener("click", (event) => {
+    event.preventDefault();
+    const control = event.target.closest("a, [data-says]");
+    if (control) say("left", control.dataset.says ?? control.textContent);
+  });
+</script>

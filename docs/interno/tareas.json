@@ -196,7 +196,7 @@
       "docs/compatibility.md"
     ],
     "comando": "corrida del workflow matrix",
-    "estado": "en curso"
+    "estado": "hecha"
   },
   {
     "id": "4.3",
@@ -206,7 +206,7 @@
       "fixtures/driver"
     ],
     "comando": "corrida del workflow matrix",
-    "estado": "pendiente"
+    "estado": "hecha"
   },
   {
     "id": "4.4",
@@ -216,7 +216,7 @@
       "crates"
     ],
     "comando": "workflow bug-hunt",
-    "estado": "pendiente"
+    "estado": "hecha"
   },
   {
     "id": "4.5",
@@ -227,6 +227,82 @@
       "fixtures/driver"
     ],
     "comando": "cargo test y driver.exe evidence 1000",
-    "estado": "pendiente"
+    "estado": "hecha"
+  },
+  {
+    "id": "5.1",
+    "ola": 5,
+    "que": "README en dos idiomas, GIF, guías y tareas para empezar",
+    "archivos": [
+      "README.md",
+      "README.es.md",
+      "docs/media"
+    ],
+    "comando": "auditor",
+    "estado": "hecha"
+  },
+  {
+    "id": "5.2",
+    "ola": 5,
+    "que": "Release a mano, winget y solicitud a SignPath",
+    "archivos": [
+      ".github/workflows/release.yml",
+      "packaging/winget.ps1",
+      "docs/interno/signpath.md"
+    ],
+    "comando": "corrida del workflow package",
+    "estado": "hecha"
+  },
+  {
+    "id": "5.3",
+    "ola": 5,
+    "que": "Material y borradores del lanzamiento",
+    "archivos": [
+      "docs/interno/lanzamiento.md",
+      "scripts/media"
+    ],
+    "comando": "scripts/media",
+    "estado": "hecha"
+  },
+  {
+    "id": "5.4",
+    "ola": 5,
+    "que": "Un auditor nuevo instala y sigue el README",
+    "archivos": [
+      "README.md"
+    ],
+    "comando": "agente auditor",
+    "estado": "en curso"
+  },
+  {
+    "id": "6.1",
+    "ola": 6,
+    "que": "Un revisor nuevo ataca la regla central, las propiedades y 15 afirmaciones",
+    "archivos": [
+      "crates",
+      "docs"
+    ],
+    "comando": "agente revisor",
+    "estado": "en curso"
+  },
+  {
+    "id": "6.2",
+    "ola": 6,
+    "que": "Prueba en la laptop: dos monitores, teclado en español y apps con sesión",
+    "archivos": [
+      "docs/interno/PROBAR-EN-MI-LAPTOP.md"
+    ],
+    "comando": "a mano",
+    "estado": "espera por Augusto"
+  },
+  {
+    "id": "6.3",
+    "ola": 6,
+    "que": "Elegir el nombre, publicar y firmar",
+    "archivos": [
+      "docs/interno/LANZAR.md"
+    ],
+    "comando": "a mano",
+    "estado": "espera por Augusto"
   }
 ]

@@ -30,7 +30,7 @@ The next ones are windows of ours, with every kind of control and a list of what
 | Web page in Chrome | 25 of 25 | 57 / 90 ms | 25 of 25 |
 | Web page in Firefox | 25 of 25 | 18 / 23 ms | 25 of 25 |
 
-**About the times.** The machines of GitHub have no graphics card and are not all equally fast. In the last five runs, the slowest 5 % of the times began at 72 to 117 ms in Explorer, 95 to 150 ms in Edge and 48 to 65 ms in VS Code. They are good to compare one version with the next, not to know how it will feel on your computer.
+**About the times.** The machines of GitHub have no graphics card and are not all equally fast. In the last five runs, the slowest 5 % of the times began at 74 to 170 ms in Explorer, 107 to 139 ms in Edge and 61 to 72 ms in VS Code. They are good to compare one version with the next, not to know how it will feel on your computer.
 
 No click in this table landed on another element. The two that are missing were cancelled, with a notice: at that moment something else was on that point.
 

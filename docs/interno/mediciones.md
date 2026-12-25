@@ -92,3 +92,19 @@ Las propiedades del núcleo pasaron con 100 000 casos cada una: 130 pruebas, 0 f
 La misma tarde, ya con el nombre nuevo y las barras alineadas: 95 % de las veces, Explorador 90, Edge 72, Edge con 300 enlaces 114, Chrome 52, Firefox 30, VS Code 45, Bloc de notas 27 y barra de tareas 46 ms ([matrix 51733091474](https://github.com/AugustoMelara-Dev/keyleap/actions/runs/51733091474)). Mil clics, todos en su botón y sin perder teclas, en 261 s; memoria en KB: 3756, 3844, 3780, 4568, 3984, 4480, 4460, 4280, 4252, 4596 ([windows 51733091523](https://github.com/AugustoMelara-Dev/keyleap/actions/runs/51733091523)).
 
 Líneas de producto en `crates/*/src`, sin pruebas ni lo generado: 10 473 de código, 12 587 con comentarios y renglones vacíos.
+
+## Dónde se va el tiempo de una lectura
+
+[EJECUTADO] el 25 de diciembre de 2026, matrix [51746874163](https://github.com/AugustoMelara-Dev/keyleap/actions/runs/51746874163), en la misma máquina para cada columna. Mitad de las veces, en milisegundos.
+
+| Qué se pide de una vez | Explorador | Edge | Edge, 300 enlaces | VS Code |
+|---|---|---|---|---|
+| Como hoy: nueve propiedades y referencia | 92.6 | 32.7 | 83.3 | 22.9 |
+| Solo tipo y lugar | 81.2 | 28.1 | 67.8 | 19.6 |
+| Sin referencias | 93.4 | 28.8 | 67.9 | 20.1 |
+| Solo lo que el programa llama control | 88.2 | 25.0 | 52.0 | 19.1 |
+
+- Lo que hace la app con la respuesta toma unos 2 ms en el Explorador y entre 9 y 16 con 300 enlaces. El resto es el otro programa.
+- Leer solo los controles es lo único que ahorra de verdad, y se descartó: se pierde el texto que distingue dos cosas con el mismo nombre, y un clic llegó a otra.
+- En Edge se comprueban unos diez botones que informa y no muestra, de 1.8 a 2.5 ms cada uno. Pedir solo el lugar en cada comprobación no bajó nada (51751077244).
+- Las máquinas cambian más que el código: el p95 del Explorador fue de 74 a 170 ms en las cinco últimas corridas.

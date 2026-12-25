@@ -59,6 +59,12 @@ impl Index {
         })
     }
 
+    /// How much is covered of the one that is covered the most, in percent.
+    fn worst(&self) -> i64 {
+        let parts = self.rects.iter().map(|(rect, by)| by * 100 / rect.area().max(1));
+        parts.max().unwrap_or(0)
+    }
+
     /// Total shared area, and the largest part, in percent, that this one or
     /// any of them would have covered.
     fn overlap(&self, rect: &Rect) -> (i64, i64) {
@@ -178,6 +184,7 @@ impl Layout {
                 self.texts.add(text_of(rect, height));
             }
         }
+        let alone = self.labels.rects.is_empty();
         let mut places = vec![None; items.len()];
         for group in groups_of(items) {
             let spot = self.shared_spot(&group, items, screens, None);
@@ -198,7 +205,23 @@ impl Layout {
                 }
             }
         }
-        places.into_iter().flatten().collect()
+        let places: Vec<Rect> = places.into_iter().flatten().collect();
+        // Out of room, looking for the best place for each one ends up hiding
+        // some. The same place on every element may hide less.
+        if alone && !self.full.is_empty() {
+            let same = |&(rect, (width, height)): &(Rect, (i32, i32))| {
+                let screen = screen_of(rect.center(), screens);
+                Rect::sized(rect.left, rect.top - height / 5, width, height).moved_inside(&screen)
+            };
+            let plain: Vec<Rect> = items.iter().map(same).collect();
+            let mut labels = Index::default();
+            plain.iter().for_each(|&label| labels.cover(label));
+            if labels.worst() < self.labels.worst() {
+                self.labels = labels;
+                return plain;
+            }
+        }
+        places
     }
 
     /// The side that suits a whole group best, which is part of another one

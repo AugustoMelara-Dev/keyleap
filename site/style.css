@@ -245,7 +245,7 @@ html:not(.ready) :is(.caption, .notes),
 }
 
 /* What only works with scripts. */
-:is(html:not(.ready), .still) :is([data-start], canvas, #map-said) {
+:is(html:not(.ready), .still) :is([data-start], canvas, #map-try) {
   display: none;
 }
 

@@ -6,6 +6,7 @@ using System.Windows.Automation;
 using System.Windows.Controls;
 using System.Windows.Controls.Primitives;
 using System.Windows.Documents;
+using System.Windows.Input;
 using System.Windows.Media;
 
 namespace Fixture;
@@ -81,11 +82,15 @@ sealed class MainWindow : Window
         more.Expanded += (_, _) => Say("left", "More options");
         Place(more, 120, 492);
 
-        // A hint that shows up with the focus and pushes the rest down.
+        // A hint that shows up with the focus and pushes the rest down. Not with
+        // the mouse: the box would leave before the button comes up.
         var ticks = Place(new StackPanel(), 360, 484, 160);
         var hint = new TextBlock { Text = "Saved at once", Height = 18, Visibility = Visibility.Collapsed };
         ticks.Children.Add(hint);
-        ticks.GotFocus += (_, _) => hint.Visibility = Visibility.Visible;
+        ticks.GotFocus += (_, _) =>
+        {
+            if (Mouse.LeftButton == MouseButtonState.Released) hint.Visibility = Visibility.Visible;
+        };
         ticks.LostFocus += (_, _) => hint.Visibility = Visibility.Collapsed;
         foreach (var name in new[] { "Tick 1", "Tick 2" })
         {

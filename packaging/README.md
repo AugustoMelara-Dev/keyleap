@@ -18,6 +18,10 @@ fn main() {
 }
 ```
 
+## winget
+
+`winget.ps1` writes the three manifests for the installer that `build.ps1` left, and the `package` workflow checks them with `winget validate`. It sends nothing: that is a pull request by hand, after the release exists.
+
 ## Why Inno Setup
 
 | | Inno Setup 6.7 | NSIS 3 | WiX |

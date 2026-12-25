@@ -54,3 +54,10 @@
 | 2026-12-25 | Un elemento con el mismo nombre y lugar que otro solo vale por el otro en el marco de la ventana | Un botón nuevo podía pasar por el que tenía la etiqueta |
 | 2026-12-25 | Un archivo de ajustes ilegible no es un primer uso, y se guarda una copia antes de escribir encima | Se perdía lo que la persona había elegido |
 | 2026-12-25 | La página usa las letras de la app menos la W | Ctrl con una letra es clic central, y Ctrl+W cierra la pestaña antes de que la página se entere |
+| 2026-12-25 | Un enlace web de dos líneas se toca al comienzo de la última | El centro de su rectángulo podía caer en el hueco que deja la primera línea. Edge y Chrome pasaban de 24 a 25 |
+| 2026-12-25 | Primero se instala la captura y después se mira qué teclas están apretadas | Una tecla que cambiaba en el medio quedaba pegada o elegía una etiqueta |
+| 2026-12-25 | Si Windows no deja preguntar por un programa, se trata como de administrador | Las teclas le llegarían a él y no a nosotros. [LEÍDO]: en Actions no hay una segunda cuenta para probarlo |
+| 2026-12-25 | La casilla de WPF en una ventana de atrás se toca con el mouse, sin mover antes el foco. Si el foco se movió, se comprueba el lugar de nuevo | Al enfocar, una lista puede correrse. En Windows real no se reprodujo: la prueba ya pasaba. Queda como refuerzo de la regla central |
+| 2026-12-25 | Cuando no hay lugar para todas las etiquetas, todas van al mismo punto de su elemento | Con 984 celdas a 200 % quedaban 12 escondidas |
+| 2026-12-25 | Los ajustes guardan una copia si el archivo cambió por fuera, y siempre devuelven los atajos | Un disco lleno dejaba la app sin atajos |
+| 2026-12-25 | Límite conocido: una hoja de cientos de celdas muy chicas que el navegador entrega en dos partes puede mostrar etiquetas sobre la celda vecina | Escribirlas toca la celda correcta. Corregirlo empeoraba otros casos |

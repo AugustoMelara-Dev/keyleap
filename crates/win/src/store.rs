@@ -34,6 +34,13 @@ pub fn load() -> io::Result<Option<Config>> {
 /// leaves half a file. Tells the resident. `known` is what the file said the last
 /// time we looked: with anything else in it, it is kept beside the new one.
 pub fn save(config: &Config, known: Option<&Config>) -> io::Result<()> {
+    let done = write(config, known);
+    // Also after a failure: it gives back the shortcuts that we borrowed.
+    reload_resident();
+    done
+}
+
+fn write(config: &Config, known: Option<&Config>) -> io::Result<()> {
     let path = settings_file().ok_or(io::ErrorKind::NotFound)?;
     std::fs::create_dir_all(path.parent().unwrap_or(&path))?;
     let draft = path.with_extension("new");
@@ -49,9 +56,7 @@ pub fn save(config: &Config, known: Option<&Config>) -> io::Result<()> {
     if !ours {
         std::fs::rename(&path, path.with_extension("old"))?;
     }
-    std::fs::rename(&draft, &path)?;
-    reload_resident();
-    Ok(())
+    std::fs::rename(&draft, &path)
 }
 
 /// Asks the resident to let go of its shortcuts, so that this window can hear

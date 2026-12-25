@@ -6,7 +6,6 @@ use keyleap_core::paint::{Mark, Palette, icon};
 use keyleap_core::raster::Canvas;
 use windows::Win32::Foundation::*;
 use windows::Win32::Graphics::Gdi::*;
-use windows::Win32::UI::HiDpi::GetDpiForSystem;
 use windows::Win32::UI::Shell::*;
 use windows::Win32::UI::WindowsAndMessaging::*;
 use windows::core::HSTRING;
@@ -127,24 +126,12 @@ pub(crate) fn choose(window: HWND, items: &[&str]) -> Option<usize> {
     // SAFETY: strings outlive the calls and the menu is destroyed here.
     unsafe {
         let menu = CreatePopupMenu().ok()?;
-        // A row is as tall as its picture. An empty one gives room to the text,
-        // and to the labels that go beside it.
-        let height = 26 * GetDpiForSystem() as i32 / 96;
-        let nothing = vec![0u32; height as usize];
-        let nothing = CreateBitmap(1, height, 1, 32, Some(nothing.as_ptr().cast()));
         for (i, item) in items.iter().enumerate() {
             if i > 0 && i + 1 == items.len() {
                 // Leaving is not one more of the same.
                 let _ = AppendMenuW(menu, MF_SEPARATOR, 0, None);
             }
             let _ = AppendMenuW(menu, MF_STRING, i + 1, &HSTRING::from(*item));
-            let picture = MENUITEMINFOW {
-                cbSize: size_of::<MENUITEMINFOW>() as u32,
-                fMask: MIIM_BITMAP,
-                hbmpItem: nothing,
-                ..Default::default()
-            };
-            let _ = SetMenuItemInfoW(menu, (i + 1) as u32, false, &picture);
         }
         // No room at the left for marks that never come.
         let plain = MENUINFO {
@@ -180,7 +167,6 @@ pub(crate) fn choose(window: HWND, items: &[&str]) -> Option<usize> {
         let around = place.is_some().then_some(&raw const around);
         let chosen = TrackPopupMenuEx(menu, flags.0, at.x, at.y, window, around);
         let _ = DestroyMenu(menu);
-        let _ = DeleteObject(nothing.into());
         (chosen.0 as usize).checked_sub(1)
     }
 }

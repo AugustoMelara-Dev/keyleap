@@ -110,6 +110,20 @@ fn vscode() -> Command {
 const EDGE: &str = r"C:\Program Files (x86)\Microsoft\Edge\Application\msedge.exe";
 const CHROME: &str = r"C:\Program Files\Google\Chrome\Application\chrome.exe";
 
+/// Its window on a folder.
+pub fn explorer_at(folder: &str) -> App {
+    let mut command = Command::new("explorer.exe");
+    command.arg(folder);
+    App {
+        name: "explorer",
+        command: Some(command),
+        class: "CabinetWClass",
+        list: None,
+        scrolls: true,
+        has_menu: true,
+    }
+}
+
 pub fn find(name: &str) -> Option<App> {
     let ours = |name: &'static str| {
         let folder = folder(name);
@@ -165,11 +179,7 @@ pub fn find(name: &str) -> Option<App> {
             firefox("firefox-links", "links.html"),
             "MozillaWindowClass",
         ),
-        "explorer" => real(
-            "explorer",
-            with("explorer.exe", &[r"C:\Windows\System32"]),
-            "CabinetWClass",
-        ),
+        "explorer" => explorer_at(r"C:\Windows\System32"),
         "notepad" => real(
             "notepad",
             with("notepad.exe", &[&long_text().display().to_string()]),

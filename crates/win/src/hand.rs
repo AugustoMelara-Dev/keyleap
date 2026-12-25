@@ -78,6 +78,9 @@ pub(crate) fn work(jobs: &Receiver<Job>, shared: &Shared, answer: &Answer) {
     }
 }
 
+/// WPF moves what the focus uncovers a couple of frames later.
+const REARRANGE: Duration = Duration::from_millis(100);
+
 impl Hand<'_> {
     fn click_and_look(
         &self,
@@ -125,13 +128,18 @@ impl Hand<'_> {
     fn click(&self, turn: Turn, target: TargetId, how: Click) -> Result<(), Refusal> {
         let (element, others) = self.find(target).ok_or(Refusal::Gone)?;
         let now = unchanged(&self.automation, &element, &others)?;
-        let point = safe_point(&self.automation, &element, &others)?;
+        let mut point = safe_point(&self.automation, &element, &others)?;
         // Whatever may take its time comes before the last moment to cancel.
         let way = if how == Click::Left {
             way_to_press(&now, element.kind, element.window)
         } else {
             Way::Mouse
         };
+        if matches!(way, Way::LookAgain) {
+            std::thread::sleep(REARRANGE);
+            unchanged(&self.automation, &element, &others)?;
+            point = safe_point(&self.automation, &element, &others)?;
+        }
         self.claim(turn)?;
         let sent = match way {
             // It may have worked even if the answer never came. Trying another
@@ -139,7 +147,7 @@ impl Hand<'_> {
             // SAFETY: an interface of the multithreaded apartment, which is ours.
             Way::Invoke(button) => return unsafe { button.Invoke() }.map_err(|_| Refusal::TimedOut),
             Way::Space => mouse::space(),
-            Way::Mouse => mouse::click(point, how),
+            Way::Mouse | Way::LookAgain => mouse::click(point, how),
         };
         sent.then_some(()).ok_or(Refusal::Elevated)
     }
@@ -235,6 +243,8 @@ pub(crate) fn last_input() -> u32 {
 
 enum Way {
     Mouse,
+    /// With the mouse, but the focus moved, and it may have moved the rest.
+    LookAgain,
     Space,
     Invoke(IUIAutomationInvokePattern),
 }
@@ -273,10 +283,12 @@ fn way_to_press(element: &IUIAutomationElement, kind: UIA_CONTROLTYPE_ID, window
             let focused = element.CurrentHasKeyboardFocus();
             is_in_front() && focused.is_ok_and(|focus| focus.as_bool())
         };
-        if toggle.is_ok() && element.SetFocus().is_ok() && focused() {
-            return Way::Space;
+        // From behind, the mouse brings the window along. Moving the focus first
+        // could scroll its list and leave another box under the pointer.
+        if toggle.is_err() || !is_in_front() || element.SetFocus().is_err() {
+            return Way::Mouse;
         }
-        Way::Mouse
+        if focused() { Way::Space } else { Way::LookAgain }
     }
 }
 

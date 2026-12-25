@@ -14,6 +14,7 @@ $schema = '1.28.0'
 
 $files = @{
     "$id.yaml" = @"
+# yaml-language-server: `$schema=https://aka.ms/winget-manifest.version.$schema.schema.json
 PackageIdentifier: $id
 PackageVersion: $version
 DefaultLocale: en-US
@@ -21,21 +22,25 @@ ManifestType: version
 ManifestVersion: $schema
 "@
     "$id.installer.yaml" = @"
+# yaml-language-server: `$schema=https://aka.ms/winget-manifest.installer.$schema.schema.json
 PackageIdentifier: $id
 PackageVersion: $version
 MinimumOSVersion: 10.0.17763.0
 InstallerType: inno
 Scope: user
 UpgradeBehavior: install
-InstallerUrl: $repo/releases/download/v$version/$setup
-InstallerSha256: $hash
 Installers:
 - Architecture: x64
+  InstallerUrl: $repo/releases/download/v$version/$setup
+  InstallerSha256: $hash
 - Architecture: arm64
+  InstallerUrl: $repo/releases/download/v$version/$setup
+  InstallerSha256: $hash
 ManifestType: installer
 ManifestVersion: $schema
 "@
     "$id.locale.en-US.yaml" = @"
+# yaml-language-server: `$schema=https://aka.ms/winget-manifest.defaultLocale.$schema.schema.json
 PackageIdentifier: $id
 PackageVersion: $version
 PackageLocale: en-US

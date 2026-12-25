@@ -244,7 +244,8 @@ fn pieces(view: &View<'_>, screen: Screen, screens: &[Screen], tongue: Tongue) -
             });
             let mut pieces: Vec<Piece> = labels.collect();
             if *keep_going {
-                pieces.push(bar(screen, notice(words::keep_going(tongue))));
+                // Under them: the letters matter more than the hint.
+                pieces.insert(0, bar(screen, notice(words::keep_going(tongue))));
             }
             pieces
         }
@@ -338,6 +339,15 @@ mod tests {
         let entries = [entry("ms", 100), entry("ma", 200), entry("ps", 300)];
         assert_eq!(labels(&entries, "", false)[0].pieces.len(), 3);
         assert_eq!(labels(&entries, "m", false)[0].pieces.len(), 2);
+    }
+
+    /// In front of a label at the bottom, nobody could read its letters.
+    #[test]
+    fn the_hint_of_several_clicks_goes_under_the_labels() {
+        let entries = [entry("s", 100), entry("a", 200)];
+        let scene = &labels(&entries, "", true)[0];
+        assert_eq!(scene.pieces.len(), 3);
+        assert!(matches!(scene.pieces[0], Piece::Bar { .. }));
     }
 
     #[test]

@@ -424,7 +424,7 @@ test("without scripts there is nothing that does nothing", async () => {
   const context = await browser.newContext({ javaScriptEnabled: false });
   const page = await context.newPage();
   await page.goto(address);
-  for (const demo of await page.locator("[data-start], canvas, #map-said").all()) assert.equal(await demo.isVisible(), false);
+  for (const demo of await page.locator("[data-start], canvas, #map-try").all()) assert.equal(await demo.isVisible(), false);
   assert.ok(await page.locator("#download").isVisible());
   await context.close();
 });

@@ -1,6 +1,7 @@
 //! One short video of each thing the app does, at the pace of a person. Each
 //! one is also a check: if what it shows did not happen, it fails.
 
+mod demo;
 mod tray;
 
 use std::io::Write;
@@ -18,6 +19,7 @@ use crate::checks::{DOT, Report, idle, label_of};
 use crate::hands::*;
 use crate::look::Look;
 use crate::spy::{Eyes, Seen};
+use demo::demo;
 use tray::{tray, tray_menu};
 
 const SETTINGS: &str = "KeyleapSettings";
@@ -435,6 +437,7 @@ pub fn run(eyes: Eyes) -> bool {
     };
     scene("first run", &|| first_run(&set));
     scene("settings", &|| preferences(&set));
+    scene("demo", &|| demo(&set));
     scene("click", &|| click(&set));
     scene("right click", &|| right_click(&set));
     scene("search", &|| search(&set));

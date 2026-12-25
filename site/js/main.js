@@ -15,7 +15,7 @@ let asked = false;
 
 notes(words.notes);
 if (touch.matches) {
-  byId("map-said").textContent = words.grid.text_touch;
+  byId("map-try").textContent = words.grid.try_touch;
   words.grid.hit = words.grid.hit_mouse = words.grid.hit_touch;
 }
 listenToMap(words.grid);

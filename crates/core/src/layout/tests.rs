@@ -21,6 +21,24 @@ fn a_full_sheet_with_huge_labels_is_not_searched_over_and_over() {
     assert!(layout.looks <= 600_000, "{} spots looked at", layout.looks);
 }
 
+/// Every cell of a full screen, with letters almost as big as them.
+#[test]
+fn no_label_disappears_when_there_is_no_room_for_all() {
+    let cells = (0..984).map(|i| Rect::sized(i % 24 * 80, i / 24 * 26, 80, 26));
+    let items: Vec<_> = cells.map(|cell| (cell, (52, 40))).collect();
+    let places = Layout::default().place(&items, &[SCREEN]);
+    for (i, place) in places.iter().enumerate() {
+        assert!(SCREEN.encloses(place));
+        let covered: i64 = places
+            .iter()
+            .enumerate()
+            .filter(|&(other, _)| other != i)
+            .map(|(_, other)| place.intersect(other).area())
+            .sum();
+        assert!(covered < place.area(), "the label of {i} cannot be seen");
+    }
+}
+
 #[test]
 fn a_lone_link_keeps_its_text_visible() {
     let link = Rect::sized(200, 200, 120, 18);

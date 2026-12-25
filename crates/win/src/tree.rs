@@ -41,7 +41,7 @@ pub(crate) struct Element {
     pub name: ForeignText,
     pub window: HWND,
     pub row: Option<Arc<Row>>,
-    /// Outside of rows: the row tells more.
+    /// For the ones outside of rows with a name that others have too.
     pub near: Option<Arc<Near>>,
     /// What holds the tiny field of an editor. What is around its text is still
     /// the place to write in.
@@ -202,6 +202,7 @@ impl Automation {
             screens,
             purpose,
             elements: Vec::new(),
+            spots: Vec::new(),
             maybe: Vec::new(),
             pages: Vec::new(),
             full_pages: 0,
@@ -215,6 +216,7 @@ impl Automation {
                 Purpose::Scroll => &self.panels,
             };
             walk.visit(&root.BuildUpdatedCache(request)?);
+            Near::fill(&mut walk.elements, &walk.spots);
         }
         // Firefox does not say what scrolls.
         if walk.elements.is_empty() {
@@ -287,6 +289,8 @@ struct Walk<'a> {
     screens: &'a [Rect],
     purpose: Purpose,
     elements: Vec<Element>,
+    /// Where each one of them is.
+    spots: Vec<Option<Rc<Spot>>>,
     /// What may scroll, for when nothing says that it does.
     maybe: Vec<Element>,
     pages: Vec<Rect>,
@@ -411,6 +415,7 @@ impl Walk<'_> {
                 return Ok(());
             }
             let list = if wanted {
+                self.spots.push(place.spot.clone());
                 &mut self.elements
             } else {
                 &mut self.maybe
@@ -423,11 +428,7 @@ impl Walk<'_> {
                 name: name_of(element),
                 window: self.visible.window,
                 row: place.row.clone(),
-                near: if place.row.is_none() && holder.is_none() {
-                    Near::of(place.spot.as_ref()).map(Arc::new)
-                } else {
-                    None
-                },
+                near: None,
                 writes: holder.is_some(),
                 in_page: place.in_page,
                 in_menu: place.in_menu || kind == UIA_MenuItemControlTypeId,

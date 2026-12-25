@@ -6,7 +6,7 @@
 
 <p align="center"><a href="https://augustomelara-dev.github.io/keyleap/">Try it in your browser</a> · <a href="https://github.com/AugustoMelara-Dev/keyleap/releases/latest">Download for Windows</a> · <a href="README.es.md">Español</a></p>
 
-Press `Alt+.` and a small key with one or two letters appears over everything you can click in the window. Type them and it is clicked. Your hands never left the keyboard.
+Press `Alt+.` and a small key with its letters appears over everything you can click in the window. Type them and it is clicked. Your hands never left the keyboard.
 
 ## Install
 

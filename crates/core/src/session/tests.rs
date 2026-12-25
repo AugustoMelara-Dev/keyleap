@@ -237,6 +237,29 @@ fn a_single_panel_scrolls_without_asking_which() {
     assert_eq!(s.handle(30, Event::Key(held)), [expected]);
 }
 
+/// Notepad answers with two windows, and only one of them scrolls.
+#[test]
+fn a_single_panel_that_comes_in_the_first_of_two_parts_scrolls_too() {
+    let mut s = session();
+    let what = Activation::Scroll;
+    s.handle(0, Event::Activate { what, screen: SCREEN });
+    let turn = s.turn;
+    for (targets, last) in [(targets(7, 1), false), (Vec::new(), true)] {
+        s.handle(20, Event::Found { turn, targets, last });
+    }
+    let effects = press(&mut s, 'j');
+    assert!(
+        matches!(
+            effects[..],
+            [Effect::Scroll {
+                target: TargetId(7),
+                ..
+            }]
+        ),
+        "{effects:?}"
+    );
+}
+
 #[test]
 fn a_panel_past_the_edge_still_says_that_it_has_the_keyboard() {
     let mut s = session();

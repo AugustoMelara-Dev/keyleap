@@ -1,5 +1,6 @@
 //! Labels on screen: growing, typing and searching by name.
 
+use super::State;
 use super::types::*;
 use crate::geometry::{Rect, Screen};
 use crate::keys::{Code, Key};
@@ -67,6 +68,18 @@ impl Labels {
     }
 
     /// The person is in the middle of a label or of a name.
+    /// With one panel there is nothing to choose.
+    pub(super) fn only_panel(&self) -> Option<State> {
+        let [only] = &self.entries[..] else {
+            return None;
+        };
+        (self.purpose == Purpose::Scroll && self.complete).then_some(State::Scroll {
+            target: only.target.id,
+            area: only.target.rect,
+            held: None,
+        })
+    }
+
     pub(super) fn is_half_typed(&self) -> bool {
         !self.typed.is_empty() || self.query.is_some()
     }

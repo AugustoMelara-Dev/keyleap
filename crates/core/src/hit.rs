@@ -1,5 +1,33 @@
 //! Whose click it is: ours, or of something that is now on top.
 
+use std::collections::HashMap;
+use std::hash::Hash;
+
+/// What to remember of each of these to know later that it is still the same
+/// one: what is around it, level by level, until no other with its name has the
+/// same. One with a name of its own needs nothing.
+pub fn tell_apart<N: Hash + Eq, T: Hash + Eq>(
+    names: &[N],
+    levels: usize,
+    look: impl Fn(usize, usize) -> T,
+) -> Vec<Vec<T>> {
+    let mut known: Vec<Vec<T>> = names.iter().map(|_| Vec::new()).collect();
+    let mut alike: Vec<usize> = (0..names.len()).collect();
+    for level in 0..=levels {
+        let mut groups: HashMap<_, Vec<usize>> = HashMap::new();
+        for &who in &alike {
+            groups.entry((&names[who], &known[who])).or_default().push(who);
+        }
+        alike = groups.into_values().filter(|g| g.len() > 1).flatten().collect();
+        if level < levels {
+            for &who in &alike {
+                known[who].push(look(who, level));
+            }
+        }
+    }
+    known
+}
+
 /// One element, from the one under the pointer to the ones around it.
 #[derive(Debug, Clone, Copy, PartialEq, Eq, Default)]
 pub struct Layer {
@@ -62,6 +90,19 @@ mod tests {
         control: true,
         ..TEXT
     };
+
+    #[test]
+    fn it_looks_around_until_no_other_has_the_same() {
+        // Two cards: "Edit" is beside both "Delete", and the person is above.
+        let around = [["Edit", "Ana"], ["Edit", "Bob"], ["Edit", "Cid"], ["Name", "Cid"]];
+        let found = tell_apart(&["Delete", "Delete", "Save", "Delete"], 2, |who, level| {
+            around[who][level]
+        });
+        assert_eq!(
+            found,
+            [vec!["Edit", "Ana"], vec!["Edit", "Bob"], vec![], vec!["Name"]]
+        );
+    }
 
     #[test]
     fn the_text_of_a_link_is_the_link() {

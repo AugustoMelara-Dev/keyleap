@@ -2,8 +2,10 @@
 //! use the same element for one thing and then for another.
 
 use std::rc::Rc;
+use std::sync::Arc;
 
 use keyleap_core::geometry::Rect;
+use keyleap_core::hit::tell_apart;
 use keyleap_core::session::Refusal;
 use keyleap_core::target::ForeignText;
 use windows::Win32::UI::Accessibility::*;
@@ -76,6 +78,14 @@ unsafe fn is_the_same_row(automation: &Automation, element: &Element, row: &Row,
         // Its own name, already compared.
         return true;
     }
+    // A link says where it goes. If no other says the same, that is enough, and
+    // the clock at the end of its line may go on.
+    let says_it_all = element.kind == UIA_HyperlinkControlTypeId
+        && !element.name.as_str().is_empty()
+        && !has_namesake(element, others);
+    if says_it_all && row.name.as_str().is_empty() {
+        return true;
+    }
     // SAFETY: as documented above.
     unsafe {
         let request = if tells_apart {
@@ -116,18 +126,19 @@ unsafe fn texts(row: &IUIAutomationElement) -> Vec<ForeignText> {
     found
 }
 
-/// What is written right before and after an element, in the closest place where
-/// something is. Pages use one "Delete" for a card and then for another, and
-/// only the words beside it change.
-pub(crate) struct Near {
-    /// How many parents up.
-    level: usize,
-    names: Vec<ForeignText>,
-}
+/// What is written before and after an element, and around what holds it, as far
+/// as it takes to tell it from the others with its name. Pages use one "Delete"
+/// for a card and then for another, and only the words around it change.
+pub(crate) struct Near(Vec<Around>);
+
+/// What each neighbour says, in order.
+type Around = Vec<Vec<ForeignText>>;
 
 /// To each side.
 const NEIGHBOURS: usize = 2;
 const LEVELS: usize = 4;
+/// Elements to look at inside a neighbour without a name, like a paragraph.
+const INSIDE: usize = 12;
 
 /// Where an element is among its brothers, as it was read.
 pub(crate) struct Spot {
@@ -137,24 +148,90 @@ pub(crate) struct Spot {
 }
 
 impl Near {
+    /// Fills in what is near the elements that need it. `spots` go with them.
+    ///
     /// # Safety
     /// The elements must hold a cache, on this thread.
-    pub unsafe fn of(spot: Option<&Rc<Spot>>) -> Option<Near> {
-        let mut spot = spot?;
-        for level in 0..LEVELS {
-            let first = spot.at.saturating_sub(NEIGHBOURS);
-            let around = spot.brothers.iter().enumerate().skip(first);
-            let around = around.take_while(|&(i, _)| i <= spot.at + NEIGHBOURS);
-            let around = around.filter(|&(i, _)| i != spot.at);
-            // SAFETY: as documented above.
-            let names: Vec<_> = around.map(|(_, element)| unsafe { name_of(element) }).collect();
-            if names.iter().any(|name| !name.as_str().is_empty()) {
-                return Some(Near { level, names });
+    pub unsafe fn fill(elements: &mut [Element], spots: &[Option<Rc<Spot>>]) {
+        let names: Vec<_> = elements.iter().map(|e| (e.kind.0, e.name.clone())).collect();
+        let around = |who: usize, level: usize| {
+            let element: &Element = &elements[who];
+            if element.row.is_some() || element.writes {
+                return Around::new();
             }
-            spot = spot.above.as_ref()?;
+            let mut spot = spots[who].as_ref();
+            for _ in 0..level {
+                spot = spot.and_then(|spot| spot.above.as_ref());
+            }
+            let Some(spot) = spot else {
+                return Around::new();
+            };
+            let first = spot.at.saturating_sub(NEIGHBOURS);
+            let side = spot.brothers.iter().enumerate().skip(first);
+            let side = side.take_while(|&(i, _)| i <= spot.at + NEIGHBOURS);
+            // SAFETY: as documented above.
+            let said = |(_, element)| unsafe { said_when_read(element) };
+            side.filter(|&(i, _)| i != spot.at).map(said).collect()
+        };
+        let known = tell_apart(&names, LEVELS, around);
+        for (element, levels) in elements.iter_mut().zip(known) {
+            let needed = !levels.is_empty() && element.row.is_none() && !element.writes;
+            element.near = needed.then(|| Arc::new(Near(levels)));
         }
-        None
     }
+}
+
+/// The name of an element or, without one, those of what it holds.
+///
+/// # Safety
+/// The element must hold a cached subtree.
+unsafe fn said_when_read(element: &IUIAutomationElement) -> Vec<ForeignText> {
+    let mut said = Vec::new();
+    let mut stack = vec![element.clone()];
+    for _ in 0..INSIDE {
+        let Some(element) = stack.pop() else { break };
+        // SAFETY: as documented above.
+        unsafe {
+            let name = name_of(&element);
+            if !name.as_str().is_empty() {
+                said.push(name);
+            } else if let Ok(children) = element.GetCachedChildren() {
+                let count = children.Length().unwrap_or(0).min(INSIDE as i32);
+                stack.extend((0..count).rev().filter_map(|i| children.GetElement(i).ok()));
+            }
+        }
+    }
+    said
+}
+
+/// The same, as it is now.
+///
+/// # Safety
+/// On a thread of the multithreaded apartment. The element must hold a cache.
+unsafe fn said_now(automation: &Automation, element: &IUIAutomationElement) -> Vec<ForeignText> {
+    let walker = &automation.in_sight;
+    let mut said = Vec::new();
+    let mut stack = vec![(element.clone(), false)];
+    for _ in 0..INSIDE {
+        let Some((element, has_brothers)) = stack.pop() else {
+            break;
+        };
+        // SAFETY: as documented above.
+        unsafe {
+            if has_brothers
+                && let Ok(next) = walker.GetNextSiblingElementBuildCache(&element, &automation.single)
+            {
+                stack.push((next, true));
+            }
+            let name = name_of(&element);
+            if !name.as_str().is_empty() {
+                said.push(name);
+            } else if let Ok(first) = walker.GetFirstChildElementBuildCache(&element, &automation.single) {
+                stack.push((first, true));
+            }
+        }
+    }
+    said
 }
 
 /// Asked only when another one has the same name: the rest are told apart by it.
@@ -165,40 +242,59 @@ unsafe fn has_the_same_neighbours(automation: &Automation, element: &Element, ot
     let Some(near) = &element.near else {
         return true;
     };
-    if !others
-        .iter()
-        .any(|o| o.kind == element.kind && o.name == element.name)
-    {
+    if !has_namesake(element, others) {
         return true;
     }
     let walker = &automation.in_sight;
-    // SAFETY: as documented above.
-    unsafe {
-        let mut place = element.reference.clone();
-        for _ in 0..near.level {
-            let Ok(parent) = walker.GetParentElement(&place) else {
+    let mut place = element.reference.clone();
+    for (level, before) in near.0.iter().enumerate() {
+        // SAFETY: as documented above.
+        unsafe {
+            if level > 0 {
+                match walker.GetParentElement(&place) {
+                    Ok(parent) => place = parent,
+                    // Nothing was above it either.
+                    Err(_) => return before.is_empty(),
+                }
+            }
+            if around_now(automation, &place) != *before {
                 return false;
-            };
-            place = parent;
+            }
         }
-        let side = |forward: bool| {
-            let mut names = Vec::new();
-            let mut current = place.clone();
-            while names.len() < NEIGHBOURS {
-                let next = if forward {
+    }
+    true
+}
+
+fn has_namesake(element: &Element, others: &[Element]) -> bool {
+    let mut others = others.iter();
+    others.any(|other| other.kind == element.kind && other.name == element.name)
+}
+
+/// # Safety
+/// As `has_the_same_neighbours`.
+unsafe fn around_now(automation: &Automation, place: &IUIAutomationElement) -> Around {
+    let walker = &automation.in_sight;
+    let side = |forward: bool| {
+        let mut side = Vec::new();
+        let mut current = place.clone();
+        while side.len() < NEIGHBOURS {
+            // SAFETY: as documented above.
+            let next = unsafe {
+                if forward {
                     walker.GetNextSiblingElementBuildCache(&current, &automation.single)
                 } else {
                     walker.GetPreviousSiblingElementBuildCache(&current, &automation.single)
-                };
-                let Ok(next) = next else { break };
-                names.push(name_of(&next));
-                current = next;
-            }
-            names
-        };
-        let mut names = side(false);
-        names.reverse();
-        names.extend(side(true));
-        names == near.names
-    }
+                }
+            };
+            let Ok(next) = next else { break };
+            // SAFETY: as documented above.
+            side.push(unsafe { said_now(automation, &next) });
+            current = next;
+        }
+        side
+    };
+    let mut around = side(false);
+    around.reverse();
+    around.extend(side(true));
+    around
 }

@@ -6,7 +6,7 @@
 
 <p align="center"><a href="https://augustomelara-dev.github.io/keyleap/es/">Probalo en tu navegador</a> · <a href="https://github.com/AugustoMelara-Dev/keyleap/releases/latest">Descargar para Windows</a> · <a href="README.md">English</a></p>
 
-Presionás `Alt+.` y sobre todo lo que se puede tocar en la ventana aparece una tecla chiquita con una o dos letras. Las escribís y se hace el clic. Tus manos no salieron del teclado.
+Presionás `Alt+.` y sobre todo lo que se puede tocar en la ventana aparece una tecla chiquita con sus letras. Las escribís y se hace el clic. Tus manos no salieron del teclado.
 
 ## Instalar
 

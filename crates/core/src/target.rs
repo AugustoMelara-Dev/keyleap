@@ -11,7 +11,7 @@ pub struct TargetId(pub u32);
 
 /// Text that belongs to another app. It can be compared and searched, but
 /// printing it shows nothing, so it cannot end up in a log by accident.
-#[derive(Clone, PartialEq, Eq, Default)]
+#[derive(Clone, PartialEq, Eq, Hash, Default)]
 pub struct ForeignText(String);
 
 impl ForeignText {

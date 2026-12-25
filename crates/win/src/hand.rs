@@ -145,6 +145,8 @@ impl Hand<'_> {
             unchanged(&self.automation, &element, &others)?;
             point = safe_point(&self.automation, &element, &others)?;
         }
+        // Looking for the place takes long enough for a page to change.
+        unchanged(&self.automation, &element, &others)?;
         self.claim(turn)?;
         let sent = match way {
             // It may have worked even if the answer never came. Trying another

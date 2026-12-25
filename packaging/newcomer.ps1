@@ -316,7 +316,8 @@ Section 'lesson' {
             if ($sig -match 'Alt[\s+|]*(\.|period)') {
                 # Does it name the letters? Otherwise the ones of the README picture.
                 if ($sig -cmatch '(?:[Tt]ype|[Pp]ress|letters?)\s+["“'']?([A-Z]{1,2})\b(?!\s*\+)') { $tries += "labels:$($Matches[1])" }
-                $tries += 'S', 'A', 'D', 'F', 'J', 'K', 'L' | ForEach-Object { "labels:$_" }
+                # The ones the picture shows beside its three buttons.
+                $tries += 'D', 'F', 'J', 'S', 'A', 'K', 'L' | ForEach-Object { "labels:$_" }
             }
             if ($said -or -not $tries) { $tries = @('Enter') + $tries } else { $tries += 'Enter' }
             foreach ($x in $tries) { $queue.Enqueue($x) }

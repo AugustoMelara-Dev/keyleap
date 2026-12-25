@@ -105,7 +105,7 @@ fn under(automation: &Automation, element: &Element, others: &[Element], point: 
             && !element.name.as_str().is_empty()
             && name_of(&hit) == element.name
             && (fills(&place, &element.reported) || fills(&element.reported, &place));
-        if twin || (click && is_caption_button(element, point)) {
+        if twin || (click && !element.in_page && is_caption_button(element, point)) {
             return Under::Ours;
         }
         let others: Vec<&Element> = others.iter().filter(|o| o.area.contains(point)).collect();
@@ -158,8 +158,10 @@ unsafe fn climb(
             let rect = current.CachedBoundingRectangle().map(rect_of).unwrap_or_default();
             let kind = current.CachedControlType().unwrap_or_default();
             let pressed = click && is_pressed_on_its_own(kind);
-            // A list box is made of buttons that do what it does.
-            let part = element.is_made_of_parts();
+            // A list box is made of buttons that do what it does. The ones of a
+            // page may hold others, like the one that removes a choice.
+            let halves = element.kind == UIA_SplitButtonControlTypeId;
+            let part = element.is_made_of_parts() && !element.in_page && (known.is_none() || halves);
             let expected = || {
                 let name = name_of(current);
                 let as_it_was = known.is_some_and(|known| known.name == name);

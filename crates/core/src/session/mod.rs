@@ -230,7 +230,10 @@ impl Session {
                 labels.complete = last;
                 let before = labels.entries.len();
                 labels.add(targets, last, &self.settings, &self.screens);
-                if labels.entries.len() == before {
+                if let Some(scrolling) = labels.only_panel() {
+                    self.state = scrolling;
+                    vec![Effect::Draw]
+                } else if labels.entries.len() == before {
                     Vec::new()
                 } else {
                     vec![Effect::Draw]
@@ -266,13 +269,8 @@ impl Session {
                         Vec::new()
                     };
                 }
-                if purpose == Purpose::Scroll && last && labels.entries.len() == 1 {
-                    let only = &labels.entries[0].target;
-                    self.state = State::Scroll {
-                        target: only.id,
-                        area: only.rect,
-                        held: None,
-                    };
+                if let Some(scrolling) = labels.only_panel() {
+                    self.state = scrolling;
                 } else {
                     if search {
                         labels.search(String::new());

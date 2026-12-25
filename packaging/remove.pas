@@ -47,7 +47,7 @@ end;
 
 { A question with our words, or only something to say when No is empty. The
   focus starts on what changes nothing. }
-function Ask(const Title, Text, Yes, No: String): Boolean;
+function Ask(const Title, Words, Yes, No: String): Boolean;
 var
   Form: TSetupForm;
   Line: TNewStaticText;
@@ -71,7 +71,7 @@ begin
       end else begin
         Line.Font.Name := 'Segoe UI';
         Line.Font.Height := -ScaleY(15);
-        Line.Caption := Text;
+        Line.Caption := Words;
       end;
     end;
     Left := MARGIN;
@@ -107,13 +107,13 @@ end;
   command waits for the copy to end and takes it away. }
 procedure RemoveOwnCopy;
 var
-  Copy, Command: String;
+  Mine, Command: String;
   Code: Integer;
 begin
-  Copy := ExtractFileDir(ParamStr(0));
-  if Pos('-uninstall.tmp', Copy) <> Length(Copy) - Length('-uninstall.tmp') + 1 then
+  Mine := ExtractFileDir(ParamStr(0));
+  if Pos('-uninstall.tmp', Mine) <> Length(Mine) - Length('-uninstall.tmp') + 1 then
     Exit;
-  Command := Format('/d /c for /l %%i in (1,1,30) do @(ping -n 2 127.0.0.1 >nul & rd /s /q "%s" 2>nul & if not exist "%s" exit)', [Copy, Copy]);
+  Command := Format('/d /c for /l %%i in (1,1,30) do @(ping -n 2 127.0.0.1 >nul & rd /s /q "%s" 2>nul & if not exist "%s" exit)', [Mine, Mine]);
   Exec(ExpandConstant('{cmd}'), Command, ExpandConstant('{sys}'), SW_HIDE, ewNoWait, Code);
 end;
 
@@ -142,12 +142,12 @@ end;
 
 procedure SayGone;
 var
-  Text: String;
+  Words: String;
 begin
-  Text := CustomMessage('GoneText');
+  Words := CustomMessage('GoneText');
   if DirExists(ExpandConstant('{app}')) then
-    Text := FmtMessage(CustomMessage('GoneMost'), [ExpandConstant('{app}')]);
-  Ask(CustomMessage('Gone'), Text, CustomMessage('Close'), '');
+    Words := FmtMessage(CustomMessage('GoneMost'), [ExpandConstant('{app}')]);
+  Ask(CustomMessage('Gone'), Words, CustomMessage('Close'), '');
 end;
 
 procedure CurUninstallStepChanged(Step: TUninstallStep);

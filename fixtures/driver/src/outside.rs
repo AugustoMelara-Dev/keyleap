@@ -200,6 +200,65 @@ pub fn answer(name: &'static str) -> bool {
     pressing.join().is_ok_and(|pressed| pressed.is_ok())
 }
 
+/// Why a click was refused: what is at the middle of a place, and what holds the
+/// field that is written there, from the inside out. Kinds and places, no names.
+pub fn story(place: Rect) -> String {
+    let telling = std::thread::spawn(move || -> Result<String> {
+        // SAFETY: as in `read`.
+        unsafe {
+            CoInitializeEx(None, COINIT_MULTITHREADED).ok()?;
+            let uia: IUIAutomation = CoCreateInstance(&CUIAutomation8, None, CLSCTX_INPROC_SERVER)?;
+            let walker = uia.RawViewWalker()?;
+            let up = |first: IUIAutomationElement| {
+                let mut said = String::new();
+                let mut current = Some(first);
+                for _ in 0..12 {
+                    let Some(element) = current else { break };
+                    let kind = element.CurrentControlType().unwrap_or_default().0;
+                    let r = element.CurrentBoundingRectangle().unwrap_or_default();
+                    said += &format!(" < {kind} {},{},{},{}", r.left, r.top, r.right, r.bottom);
+                    current = walker.GetParentElement(&element).ok();
+                }
+                said
+            };
+            let center = place.center();
+            let point = windows::Win32::Foundation::POINT {
+                x: center.x,
+                y: center.y,
+            };
+            let mut said = format!("hit{}", up(uia.ElementFromPoint(point)?));
+            if let Ok(focused) = uia.GetFocusedElement() {
+                said += &format!("; focus{}", up(focused));
+            }
+            let edits = uia.CreatePropertyCondition(
+                UIA_ControlTypePropertyId,
+                &VARIANT::from(UIA_EditControlTypeId.0),
+            )?;
+            let window = uia.ElementFromPoint(point)?;
+            let mut root = window;
+            while let Ok(parent) = walker.GetParentElement(&root)
+                && walker.GetParentElement(&parent).is_ok()
+            {
+                root = parent;
+            }
+            let all = root.FindAll(TreeScope_Descendants, &edits)?;
+            for i in 0..all.Length()? {
+                let edit = all.GetElement(i)?;
+                let r = edit.CurrentBoundingRectangle()?;
+                if (r.left, r.top) == (place.left, place.top) {
+                    said += &format!("; field{}", up(edit));
+                }
+            }
+            Ok(said)
+        }
+    });
+    match telling.join() {
+        Ok(Ok(said)) => said,
+        Ok(Err(error)) => error.message(),
+        Err(_) => "the reader broke".into(),
+    }
+}
+
 /// The page inside a browser: what is around it is not ours.
 /// Browsers draw their own bars as pages too, from the top of the window.
 pub fn page(parts: &[Part], window: Rect) -> Option<Rect> {

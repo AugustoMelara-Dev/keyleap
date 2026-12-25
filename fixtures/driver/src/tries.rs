@@ -339,6 +339,7 @@ pub fn reach(asking: Asking, app: &Opened, places: &[Rect]) -> (usize, usize, Ve
             } else {
                 // Only a place and our own words: whose it is stays unsaid.
                 missed.push(format!("{place:?} {:?}", message()));
+                println!("INFO  refused: {}", crate::outside::story(place));
             }
         }
         let _ = asking.close();

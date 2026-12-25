@@ -5,7 +5,7 @@ use std::sync::{Arc, Mutex};
 
 use keyleap_core::geometry::Rect;
 use keyleap_core::session::Purpose;
-use keyleap_core::target::{ForeignText, is_reachable, is_taken};
+use keyleap_core::target::{ForeignText, fills, is_reachable, is_taken};
 use windows::Win32::Foundation::{HWND, POINT};
 use windows::Win32::System::Com::*;
 use windows::Win32::System::Variant::VARIANT;
@@ -156,8 +156,8 @@ impl Automation {
         }
     }
 
-    /// Browsers report buttons over the page that they are not showing.
-    fn is_there(&self, element: &Element) -> bool {
+    /// The place of what is drawn at the middle of an element.
+    fn drawn_at(&self, element: &Element) -> Option<Rect> {
         let center = element.area.center();
         let point = POINT {
             x: center.x,
@@ -169,8 +169,30 @@ impl Automation {
                 .ElementFromPointBuildCache(point, &self.single)
                 .and_then(|hit| hit.CachedBoundingRectangle())
         };
+        hit.ok().map(rect_of)
+    }
+
+    /// Browsers report buttons over the page that they are not showing.
+    fn is_there(&self, element: &Element) -> bool {
         // Itself or a part of it.
-        hit.is_ok_and(|place| element.reported.encloses(&rect_of(place)))
+        self.drawn_at(element)
+            .is_some_and(|place| element.reported.encloses(&place))
+    }
+
+    /// Edge keeps a button that it does not use under the one of its corner.
+    fn is_under_another(&self, element: &Element, all: &[Element]) -> bool {
+        let button = |e: &Element| e.kind == UIA_ButtonControlTypeId && !e.in_page;
+        let same_place = |other: &&Element| {
+            button(other)
+                && other.reported != element.reported
+                && fills(&other.area, &element.area)
+                && fills(&element.area, &other.area)
+        };
+        let Some(other) = all.iter().find(same_place).filter(|_| button(element)) else {
+            return false;
+        };
+        self.drawn_at(element)
+            .is_some_and(|place| other.reported.encloses(&place) && !element.reported.encloses(&place))
     }
 
     /// `screens` are the monitors: a window may hang out of all of them.
@@ -215,7 +237,9 @@ impl Automation {
             .map(|element| {
                 let center = element.area.center();
                 let over_page = !element.in_page && walk.pages.iter().any(|p| p.contains(center));
-                is_missing_icon(element, &walk.elements) || (over_page && !self.is_there(element))
+                is_missing_icon(element, &walk.elements)
+                    || self.is_under_another(element, &walk.elements)
+                    || (over_page && !self.is_there(element))
             })
             .collect();
         let mut missing = missing.into_iter();

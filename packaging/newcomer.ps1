@@ -70,6 +70,25 @@ namespace Audit {
             mouse_event(2, 0, 0, 0, UIntPtr.Zero); System.Threading.Thread.Sleep(40);
             mouse_event(4, 0, 0, 0, UIntPtr.Zero);
         }
+        // The screen reader interface of .NET is blind to old menus and fields.
+        [DllImport("user32.dll", CharSet = CharSet.Unicode)] static extern IntPtr SendMessageW(IntPtr h, uint m, IntPtr w, IntPtr l);
+        [DllImport("user32.dll")] static extern int GetMenuItemCount(IntPtr m);
+        [DllImport("user32.dll", CharSet = CharSet.Unicode)] static extern int GetMenuStringW(IntPtr m, uint i, StringBuilder s, int n, uint f);
+        [DllImport("user32.dll", CharSet = CharSet.Unicode)] static extern IntPtr FindWindowExW(IntPtr p, IntPtr after, string c, string t);
+        public static string[] MenuNames(IntPtr h) {
+            var menu = SendMessageW(h, 0x01E1, IntPtr.Zero, IntPtr.Zero);
+            var names = new List<string>();
+            for (int i = 0; i < GetMenuItemCount(menu); i++) {
+                var s = new StringBuilder(256);
+                if (GetMenuStringW(menu, (uint)i, s, 256, 0x400) > 0) names.Add(s.ToString().Replace("&", "").Split('\t')[0]);
+            }
+            return names.ToArray();
+        }
+        // The first line in sight of a text field, or -1.
+        public static int FirstLine(IntPtr h) {
+            var edit = FindWindowExW(h, IntPtr.Zero, "Edit", null);
+            return edit == IntPtr.Zero ? -1 : (int)SendMessageW(edit, 0xCE, IntPtr.Zero, IntPtr.Zero);
+        }
         public static Win Look(IntPtr h) {
             Rect r; if (!GetWindowRect(h, out r)) return null;
             int pid; GetWindowThreadProcessId(h, out pid);
@@ -256,7 +275,7 @@ Section 'installer' {
         $text = (@($mine | ForEach-Object { Get-Text $_ }) -ne '') -join ' || '
         $app = Get-App
         if ($app -and $text -and $text -ne $first -and
-            $text -match '(?i)\bready\b(?!\s+to\s+(install|begin|be))|all set|is running|is installed|has finished|Alt[\s+|]*\.') { $ready = $text; break }
+            $text -match '(?i)\bready\b(?!\s+to\s+(install|begin|be))|all set|is running|is installed|has finished|Alt[\s+|]*(\.|period)') { $ready = $text; break }
         if ($text -ne $last) { $last = $text; $since = $clock.ElapsedMilliseconds; if ($text) { Note "it says: $(Short $text)" } }
         if (-not $text) {
             if (-not $silent) { $silent = $clock.ElapsedMilliseconds }
@@ -294,7 +313,7 @@ Section 'lesson' {
             if ($usedLabels -and $sig -match "(?i)\bdone\b|that.s it|that.s all|all set|finish|ready|well done|you know|you did|got it|great|nice") { $said = $sig }
             $queue.Clear()
             $tries = @()
-            if ($sig -match 'Alt[\s+|]*\.') {
+            if ($sig -match 'Alt[\s+|]*(\.|period)') {
                 # Does it name the letters? Otherwise the ones of the README picture.
                 if ($sig -cmatch '(?:[Tt]ype|[Pp]ress|letters?)\s+["“'']?([A-Z]{1,2})\b(?!\s*\+)') { $tries += "labels:$($Matches[1])" }
                 $tries += 'S', 'A', 'D', 'F', 'J', 'K', 'L' | ForEach-Object { "labels:$_" }
@@ -350,6 +369,7 @@ function Open-Notepad {
 function Get-MenuNames {
     # The names in the menu that is open now, if one is.
     $pop = [Audit.Os]::All() | Where-Object { $_.Class -in '#32768', 'Microsoft.UI.Content.PopupWindowSiteBridge', 'Xaml_WindowedPopupClass' } | Select-Object -First 1
+    if ($pop.Class -eq '#32768') { return '(menu) ' + ([Audit.Os]::MenuNames($pop.Handle) -join ', ') }
     if ($pop) { "(menu) " + (@(Get-Parts $pop.Handle | Where-Object Name | ForEach-Object Name) -join ', ') }
 }
 function Close-Menus { foreach ($i in 1..3) { Press 'Esc'; Start-Sleep -Milliseconds 90; if ($i -gt 1 -and -not (Get-MenuNames)) { break } } }
@@ -495,6 +515,8 @@ function Get-Scroll($Window) {
         $s = $null
         if ($p.Element.TryGetCurrentPattern([Windows.Automation.ScrollPattern]::Pattern, [ref]$s)) { return [double]$s.Current.VerticalScrollPercent }
     }
+    $line = [Audit.Os]::FirstLine($Window.Handle)
+    if ($line -ge 0) { return [double]$line }
     throw 'Windows does not say how far Notepad is scrolled'
 }
 Section 'scroll' {
@@ -573,10 +595,10 @@ Section 'uninstall' -NotAfter 310 {
         $text = Get-Text $w
         if ($text -ne $sig) { $sig = $text; $since = $clock.ElapsedMilliseconds; $dialogs++; Note "uninstaller: $(Short $text)"; Save-Shot "uninstall-$dialogs" }
         $over = $text -match '(?i)removed|uninstalled|\bgone\b|complete'
-        $buttons = @(Get-Parts $w.Handle | Where-Object { $_.Type -eq 'Button' -and $_.On -and -not $_.Off -and $_.Box.Width -gt 0 })
+        $buttons = @(Get-Parts $w.Handle | Where-Object { $_.On -and -not $_.Off -and $_.Box.Width -gt 0 })
         $button = $null
         foreach ($word in 'Yes', 'Uninstall', 'Remove', 'OK', 'Finish', 'Done', 'Next', ($over ? 'Close' : 'Yes')) {
-            $button = $buttons | Where-Object { ($_.Name -replace '&') -match "^$word\b" } | Select-Object -Last 1
+            $button = $buttons | Where-Object { ($_.Name -replace '&') -match "^$word$" } | Select-Object -Last 1
             if ($button) { break }
         }
         if ($button) {

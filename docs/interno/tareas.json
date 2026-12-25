@@ -186,7 +186,7 @@
       "packaging"
     ],
     "comando": "workflow judge-round",
-    "estado": "en curso"
+    "estado": "cerrada sin llegar a 9: cuatro rondas, notas en ESTADO.md"
   },
   {
     "id": "4.2",
@@ -269,10 +269,11 @@
     "ola": 5,
     "que": "Un auditor nuevo instala y sigue el README",
     "archivos": [
-      "README.md"
+      "README.md",
+      "packaging/newcomer.ps1"
     ],
-    "comando": "agente auditor",
-    "estado": "en curso"
+    "comando": "corrida del workflow package",
+    "estado": "hecha"
   },
   {
     "id": "6.1",
@@ -283,7 +284,7 @@
       "docs"
     ],
     "comando": "agente revisor",
-    "estado": "en curso"
+    "estado": "hecha"
   },
   {
     "id": "6.2",

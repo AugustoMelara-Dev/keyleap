@@ -69,4 +69,11 @@
 | 2026-12-25 | Con Ctrl o Shift apretado entre dos clics seguidos, la captura espera 1.5 s como mucho y después se cancela todo | Duraba hasta 3.7 s, más de lo que promete SECURITY.md, y `Esc` no cancelaba. Antes esos clics lentos seguían; ahora hay que pedirlos de nuevo |
 | 2026-12-25 | Una etiqueta tapa a otra un 20 % como mucho; antes, 40 % | Se perdía una letra al final de la barra de tareas |
 | 2026-12-25 | El desinstalador pregunta en una ventana nuestra, con el foco en «Conservar» | El cuadro de Inno Setup no deja elegir el botón de partida |
+| 2026-12-25 | Lo escrito alrededor de un botón se compara subiendo de nivel hasta que ningún otro igual tenga lo mismo, y también adentro de los párrafos | «Editar» y «Quitar» juntos en cada tarjeta: el vecino más cercano era siempre el mismo y el clic quitaba a otra persona (corrida 51724990543) |
+| 2026-12-25 | Un enlace que nadie más repite vale por su nombre, aunque cambie el resto de su renglón | Con un reloj al lado se negaba siempre |
+| 2026-12-25 | Un botón con letra propia adentro de una lista desplegable no es la lista | El clic en la lista quitaba una de las opciones elegidas |
+| 2026-12-25 | Se vuelve a mirar el elemento justo antes del clic con el mouse | Buscar el punto tarda 50 ms o más en una página, y ahí podía cambiar |
+| 2026-12-25 | Un solo panel se elige solo aunque la lectura llegue en dos partes | Lo encontró el auditor en el Bloc de notas: `J` no bajaba |
+| 2026-12-25 | La prueba del auditor queda en `packaging/newcomer.ps1` y corre con el instalador | Hace lo que haría alguien que solo leyó el README |
+| 2026-12-25 | El desinstalador borra también el aviso de inicio que anota Windows (`RunNotification`) | Apareció en ARM64 y la app promete no dejar nada |
 | 2026-12-25 | Los jueces visuales pararon en la cuarta ronda, sin llegar a 9 en todas las superficies | Es el límite puesto. Notas en ESTADO.md. Después de esa ronda solo se arregló la letra tapada de la barra de tareas |

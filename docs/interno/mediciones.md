@@ -73,18 +73,20 @@ Las propiedades del núcleo pasaron con 100 000 casos cada una en 74 s: `PROPERT
 
 | Qué | Resultado | Dónde |
 |---|---|---|
-| Del atajo a las etiquetas, 95 % de las veces: Explorador / Edge con 300 enlaces / VS Code | 121 / 76 / 70 ms | [matrix 51717726958](https://github.com/AugustoMelara-Dev/keyleap/actions/runs/51717726958) |
-| Lo mismo en las tres corridas anteriores, que caen en máquinas más o menos rápidas | 105 a 162 / 116 a 130 / 47 a 74 ms | 51713123779, 51714220701 y 51716054058 |
+| Del atajo a las etiquetas, 95 % de las veces: Explorador / Edge con 300 enlaces / VS Code | 72 / 128 / 65 ms | [matrix 51727605175](https://github.com/AugustoMelara-Dev/keyleap/actions/runs/51727605175) |
+| Lo mismo en las cuatro corridas anteriores, que caen en máquinas más o menos rápidas | 103 a 117 / 95 a 150 / 48 a 64 ms | 51723936523, 51724990543, 51725694095 y 51726734322 |
 | Encontrado contra la lista hecha a mano | Explorador 68 de 71, VS Code 65 de 68, el resto completo | la misma |
 | Clics de verdad en las apps de prueba | 144 de 144 | la misma |
-| Mil clics seguidos | 1 000 en su botón, ninguna tecla perdida, 285 s | [windows 51717727034](https://github.com/AugustoMelara-Dev/keyleap/actions/runs/51717727034) |
-| Memoria privada en ese recorrido, en KB | 3708, 3916, 3632, 3996, 3956, 3900, 4460, 4432, 4432, 4400 | la misma |
-| En reposo | 1.8 MB, 0 a 15.6 ms de procesador en 10 s (15.6 ms es el paso mínimo del reloj de Windows) | la misma y package 51717727037 |
-| `keyleap.exe` / `keyleap-settings.exe` | 659 KB / 519 KB | windows 51717727034 |
-| De presionar la tecla de instalar a la app andando | 0.9 s en x64, 3.1 s en ARM64 | package 51717727037 |
+| Páginas que cambian debajo de la etiqueta | 14 casos en cada navegador, ninguno cayó mal | la misma |
+| Mil clics seguidos | 1 000 en su botón, ninguna tecla perdida, 290 s | [windows 51727605181](https://github.com/AugustoMelara-Dev/keyleap/actions/runs/51727605181) |
+| Memoria privada en ese recorrido, en KB | 3816, 3868, 4424, 4024, 4512, 4436, 4508, 4392, 4476, 4080 | la misma |
+| En reposo | 1.7 MB; 0 a 15.6 ms de procesador en 10 s (15.6 ms es el paso mínimo del reloj de Windows). Una vez, en ARM64, fueron 31 ms | la misma, y las corridas de package |
+| `keyleap.exe` / `keyleap-settings.exe` | 673 KB / 519 KB | la misma |
+| De presionar la tecla de instalar a la app andando | 1.0 s en x64 | [package 51727605150](https://github.com/AugustoMelara-Dev/keyleap/actions/runs/51727605150) |
+| De abrir el instalador al primer clic en el Bloc de notas, con la práctica en el medio | 12 s, hechos por un programa que siguió el README | package 51725694113 |
 
-Una corrida de esa mañana, la 51714220701, encontró un clic que llegó a lo que tapaba un botón a medias en Edge. Se arregló, y la prueba nueva lo repite 8 veces en Edge y en Chrome.
+Tres corridas de ese día encontraron clics que caían mal: 51714220701 (algo a medias encima, en Edge), 51720016421 (una tarjeta que pasa a ser otra) y 51724990543 (una lista que sube un lugar, y un botón adentro de una lista desplegable). Los tres casos se arreglaron y quedaron como pruebas en los tres navegadores.
 
-Las propiedades del núcleo pasaron con 100 000 casos cada una: 120 pruebas, 0 fallas, 220 s.
+Las propiedades del núcleo pasaron con 100 000 casos cada una: 130 pruebas, 0 fallas, 213 s.
 
-Líneas de producto: 11 444 en `crates/*/src`, sin pruebas ni lo generado.
+Líneas de producto en `crates/*/src`, sin pruebas ni lo generado: 10 206 de código, 12 275 con comentarios y renglones vacíos.

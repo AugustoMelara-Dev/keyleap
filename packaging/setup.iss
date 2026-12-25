@@ -15,6 +15,7 @@
 #define Settings LowerCase(AppName) + "-settings.exe"
 #define RunKey "Software\Microsoft\Windows\CurrentVersion\Run"
 #define ApprovedKey "Software\Microsoft\Windows\CurrentVersion\Explorer\StartupApproved\Run"
+#define NoticeKey "Software\Microsoft\Windows\CurrentVersion\RunNotification"
 
 #define AppGuid "{6A0B0F5E-6C1D-4C39-9C2B-7B5B3C1E5D27}"
 
@@ -140,9 +141,10 @@ Source: "{#Look}\key-*.png"; Flags: dontcopy
 Name: "{autoprograms}\{#AppName}"; Filename: "{app}\{#Resident}"; Check: WantsStartMenu
 
 [Registry]
-; The app writes these two, or Windows on its behalf. Here only to take them away.
+; The app writes the first one, and Windows the others on its behalf. Here only to take them away.
 Root: HKCU; Subkey: "{#RunKey}"; ValueType: none; ValueName: "{#AppName}"; Flags: dontcreatekey uninsdeletevalue
 Root: HKCU; Subkey: "{#ApprovedKey}"; ValueType: none; ValueName: "{#AppName}"; Flags: dontcreatekey uninsdeletevalue
+Root: HKCU; Subkey: "{#NoticeKey}"; ValueType: none; ValueName: "StartupTNoti{#AppName}"; Flags: dontcreatekey uninsdeletevalue
 
 [Run]
 Filename: "{app}\{#Resident}"; Flags: nowait; Check: ShouldStart

@@ -1,0 +1,536 @@
+/* The sections below the first screen. Each has its own shape. */
+main > section + section {
+  margin-top: clamp(80px, 9vw, 128px);
+}
+
+.links a {
+  display: inline-block;
+  margin-right: 1.25rem;
+  font-weight: 600;
+}
+
+/* Kinds of click: a tall list next to its title. */
+.keys {
+  display: grid;
+  grid-template-columns: 5fr 7fr;
+  gap: 40px 64px;
+  align-items: start;
+}
+
+.keys h2 {
+  position: sticky;
+  top: 48px;
+}
+
+.keys dl > div {
+  display: grid;
+  grid-template-columns: 20rem 1fr;
+  align-items: center;
+  gap: 4px 24px;
+  min-height: 76px;
+  padding-block: 14px;
+  border-top: 1px solid var(--divider);
+}
+
+.keys dl > div:last-child {
+  border-bottom: 1px solid var(--divider);
+}
+
+.keys dt {
+  display: grid;
+  grid-template-columns: 154px 1fr;
+  align-items: center;
+}
+
+.keys dt span {
+  display: flex;
+  align-items: center;
+  gap: 6px;
+}
+
+.keys dt b {
+  font-size: 1.375rem;
+  font-weight: 600;
+  letter-spacing: -0.01em;
+  line-height: 1.2;
+}
+
+.keys dd {
+  color: var(--second);
+}
+
+.keys dd button {
+  display: flex;
+  margin: 10px 0 4px;
+  color: var(--ink);
+}
+
+/* The grid: a wide drawing. */
+.grid .head {
+  display: flex;
+  align-items: end;
+  justify-content: space-between;
+  gap: 24px;
+  margin-bottom: 32px;
+}
+
+.map {
+  position: relative;
+  height: 420px;
+  border: 1px solid var(--border);
+  border-radius: 8px;
+  background: var(--divider);
+  overflow: hidden;
+  cursor: crosshair;
+}
+
+.map svg {
+  display: block;
+  width: 100%;
+  height: 100%;
+  fill: var(--background);
+}
+
+.map .water,
+.map .street {
+  fill: none;
+  stroke-linecap: round;
+}
+
+.map .water {
+  stroke: var(--water);
+  stroke-width: 44;
+}
+
+.map .street {
+  stroke: var(--divider);
+  stroke-width: 20;
+}
+
+/* White streets would shout louder than the grid. */
+@media (forced-colors: active) {
+  .map {
+    background: var(--background);
+  }
+
+  .map svg {
+    stroke: GrayText;
+  }
+
+  .map .water {
+    stroke: color-mix(in srgb, Canvas 70%, GrayText);
+    filter: drop-shadow(0 1px GrayText) drop-shadow(0 -1px GrayText);
+  }
+
+  .map .street {
+    stroke: GrayText;
+    stroke-width: 1;
+  }
+}
+
+.squares {
+  position: absolute;
+  left: calc(59% + 22px);
+  top: calc(25% + 24px);
+  pointer-events: none;
+}
+
+/* What the grid does, before it is there: a square around the café. */
+.squares::before,
+.squares::after {
+  content: "";
+  position: absolute;
+}
+
+.squares::before {
+  --line: color-mix(in srgb, var(--ink) 45%, transparent);
+  inset: -768px -1920px;
+  background:
+    linear-gradient(90deg, var(--line) 1px, transparent 1px) 87px 0 / 120px 96px,
+    linear-gradient(var(--line) 1px, transparent 1px) 0 48px / 120px 96px;
+}
+
+.squares::after {
+  box-sizing: border-box;
+  width: 121px;
+  height: 97px;
+  margin: -48px -33px;
+  border: 3px solid var(--ink);
+}
+
+.showing-grid .squares,
+.hit .squares,
+.still .squares {
+  display: none;
+}
+
+.cafe {
+  position: absolute;
+  left: 59%;
+  top: 25%;
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  padding: 2px 10px 2px 2px;
+  border-radius: 24px;
+  background: var(--field);
+  font-weight: 700;
+  pointer-events: none;
+}
+
+.cafe i {
+  width: 40px;
+  height: 40px;
+  border: 3px solid var(--ink);
+  border-radius: 50%;
+}
+
+.hit .cafe i {
+  background: var(--ink);
+}
+
+.dot {
+  position: absolute;
+  width: 12px;
+  height: 12px;
+  margin: -6px;
+  border: 2px solid var(--field);
+  border-radius: 50%;
+  background: var(--ink);
+  box-shadow: 0 0 0 2px var(--ink);
+  pointer-events: none;
+}
+
+.hit .dot {
+  display: none;
+}
+
+.grid .head p {
+  max-width: 42em;
+  margin-top: 16px;
+}
+
+/* The promise: large words, and a place to test it. */
+.rule {
+  padding-block: clamp(64px, 8vw, 112px);
+  border-block: 1px solid var(--divider);
+}
+
+.rule h2 {
+  font-size: clamp(2.25rem, 5.3vw, 4.5rem);
+}
+
+.rule p {
+  max-width: 40em;
+  margin-top: 20px;
+}
+
+.tried {
+  display: grid;
+  grid-template-columns: 5fr 7fr;
+  gap: 40px 64px;
+  align-items: center;
+  margin-top: 56px;
+}
+
+.tried > div > p:first-child {
+  margin-top: 0;
+}
+
+.tried > div > button {
+  margin-top: 28px;
+}
+
+/* Two lines from the start, so that a new sentence moves nothing. */
+#trap-said {
+  min-height: 3em;
+  margin-top: 16px;
+  font-weight: 600;
+}
+
+/* A question like any other program asks. */
+.trap {
+  position: relative;
+  padding: 40px 48px 56px;
+  border: 1px solid var(--border);
+  border-radius: 8px;
+  background: var(--field);
+}
+
+.trap b {
+  font-size: 1.375rem;
+  font-weight: 600;
+  letter-spacing: -0.01em;
+  line-height: 1.3;
+}
+
+.trap p {
+  margin-top: 4px;
+  color: var(--second);
+}
+
+.trap > div:not(.cover) {
+  display: flex;
+  gap: 64px;
+  margin-top: 40px;
+}
+
+.trap button {
+  min-width: 128px;
+  min-height: 44px;
+  padding: 0 20px;
+  border: 1px solid var(--border);
+  border-radius: 6px;
+  background: var(--field);
+  font-size: 1rem;
+  font-weight: 600;
+}
+
+.trap button:hover {
+  border-color: var(--ink);
+}
+
+/* Its button lands where the other one was. */
+.cover {
+  position: absolute;
+  left: 18px;
+  bottom: 26px;
+  z-index: 1;
+  display: grid;
+  gap: 16px;
+  justify-items: start;
+  padding: 20px 28px 28px;
+  border: 2px solid var(--ink);
+  border-radius: 8px;
+  background: var(--background);
+}
+
+.trap .cover button {
+  border-color: var(--ink);
+  background: var(--ink);
+  color: var(--background);
+}
+
+html:not(.ready) .trap,
+.still .trap {
+  display: none;
+}
+
+/* The keyboard, along a line of time. */
+.private h2 {
+  max-width: 17em;
+}
+
+.moments {
+  display: grid;
+  /* The one that matters starts where the second column of the page does. */
+  grid-template-columns: calc((100% - 64px) * 5 / 12 + 64px) 1fr 1fr;
+  margin-top: 56px;
+  padding: 0;
+  list-style: none;
+}
+
+.moments li {
+  padding: 24px 40px 0 0;
+  border-top: 1px solid var(--border);
+}
+
+.moments .now {
+  border-top: 9px solid var(--ink);
+  padding-top: 16px;
+}
+
+.moments b {
+  font-size: 1.375rem;
+  font-weight: 600;
+  letter-spacing: -0.01em;
+}
+
+.moments p {
+  margin-top: 4px;
+  color: var(--second);
+}
+
+.moments .now p {
+  color: var(--ink);
+}
+
+.private .big {
+  max-width: 26em;
+  margin-top: 56px;
+  font-size: clamp(1.375rem, 2.2vw, 1.75rem);
+  font-weight: 600;
+  line-height: 1.35;
+  letter-spacing: -0.01em;
+}
+
+.private .links {
+  margin-top: 16px;
+}
+
+.private .links span {
+  display: inline-block;
+  margin-left: 0.5rem;
+  white-space: nowrap;
+}
+
+/* What it cannot do: plain text, moved to the right. */
+.limits {
+  display: grid;
+  grid-template-columns: 5fr 7fr;
+  gap: 32px 64px;
+}
+
+.limits h2 {
+  font-size: clamp(1.75rem, 3vw, 2.25rem);
+  line-height: 1.12;
+  max-width: 10em;
+}
+
+.limits h3 {
+  font-size: 1.375rem;
+  font-weight: 600;
+  letter-spacing: -0.01em;
+  line-height: 1.3;
+}
+
+.limits p {
+  max-width: 38em;
+  margin-top: 8px;
+  color: var(--second);
+}
+
+.limits p + h3 {
+  margin-top: 36px;
+}
+
+/* The licence, in a panel that scrolls. */
+.open {
+  display: grid;
+  grid-template-columns: 5fr 7fr;
+  gap: 48px 64px;
+  align-items: start;
+}
+
+.open p {
+  max-width: 28em;
+  margin: 20px 0;
+}
+
+.licence {
+  padding: 24px 8px 24px 32px;
+  border: 1px solid var(--border);
+  border-radius: 8px;
+  background: var(--field);
+}
+
+/* Half a line and the bar say that there is more. */
+#licence {
+  height: 19.4rem;
+  padding-right: 24px;
+  overflow-y: scroll;
+  overscroll-behavior: contain;
+  white-space: pre-line;
+}
+
+#licence::-webkit-scrollbar {
+  width: 8px;
+}
+
+#licence::-webkit-scrollbar-thumb {
+  border-radius: 4px;
+  background: var(--border);
+}
+
+footer {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 24px;
+  margin-top: clamp(80px, 9vw, 128px);
+  padding-block: 40px 56px;
+  border-top: 1px solid var(--divider);
+}
+
+footer p {
+  color: var(--second);
+  font-size: 1rem;
+}
+
+@media (max-width: 1100px) {
+  .keys,
+  .limits {
+    grid-template-columns: minmax(0, 1fr);
+  }
+
+  .keys h2 {
+    position: static;
+  }
+}
+
+@media (max-width: 760px) {
+  .keys dt b {
+    font-size: 1.125rem;
+  }
+
+  .keys dl > div {
+    grid-template-columns: minmax(0, 1fr);
+    padding-block: 16px;
+  }
+
+  .grid .head,
+  footer {
+    flex-direction: column;
+    align-items: start;
+  }
+
+  .map {
+    height: 340px;
+  }
+
+  .open,
+  .tried,
+  .moments {
+    grid-template-columns: minmax(0, 1fr);
+  }
+
+  .trap {
+    padding: 28px 20px 48px 36px;
+  }
+
+  .trap > div:not(.cover) {
+    gap: 48px;
+  }
+
+  .trap button {
+    min-width: 104px;
+  }
+
+  .cover {
+    left: 6px;
+    bottom: 18px;
+  }
+
+  .private .links span {
+    display: block;
+    margin: 4px 0 0;
+  }
+
+  /* The line of time runs down. */
+  .moments li,
+  .moments li + li {
+    padding: 0 0 32px 24px;
+    border-top: 0;
+    border-left: 1px solid var(--border);
+  }
+
+  .moments li.now {
+    border-top: 0;
+    border-left: 9px solid var(--ink);
+    padding-left: 16px;
+  }
+
+  .moments li:last-child {
+    padding-bottom: 0;
+  }
+}

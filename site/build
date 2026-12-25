@@ -1,0 +1,123 @@
+#!/usr/bin/env node
+// Builds the page into target/site: English at /, Spanish at /es/.
+//
+//     site/build
+//
+// Needs cargo, the wasm32 target of rust-toolchain.toml and wasm-bindgen-cli in
+// the version that site/wasm/Cargo.toml asks for.
+"use strict";
+
+const { execFileSync } = require("node:child_process");
+const { createHash } = require("node:crypto");
+const fs = require("node:fs");
+const path = require("node:path");
+const zlib = require("node:zlib");
+
+const site = __dirname;
+const root = path.dirname(site);
+const target = path.resolve(root, process.env.CARGO_TARGET_DIR ?? "target");
+const out = path.join(root, "target", "site");
+const REPO = "https://github.com/AugustoMelara-Dev/tagleap";
+const HOME = "https://augustomelara-dev.github.io/tagleap/";
+
+const run = (program, ...args) =>
+  execFileSync(program, args, {
+    cwd: root,
+    stdio: "inherit",
+    // wasm-bindgen reads the features of the target from a section that the
+    // release profile strips. It takes out the names by itself.
+    env: { ...process.env, CARGO_PROFILE_RELEASE_STRIP: "none", CARGO_TARGET_DIR: target },
+  });
+const read = (...parts) => fs.readFileSync(path.join(...parts), "utf8");
+
+/** A PNG with one colour and alpha byte each, the smallest encoder that works. */
+function png(width, height, pixels) {
+  const chunk = (type, data) => {
+    const body = Buffer.concat([Buffer.from(type), data]);
+    const [length, sum] = [Buffer.alloc(4), Buffer.alloc(4)];
+    length.writeUInt32BE(data.length);
+    sum.writeUInt32BE(zlib.crc32(body));
+    return Buffer.concat([length, body, sum]);
+  };
+  const header = Buffer.alloc(13);
+  header.writeUInt32BE(width, 0);
+  header.writeUInt32BE(height, 4);
+  header.set([8, 6], 8);
+  const rows = [];
+  for (let y = 0; y < height; y++) {
+    rows.push(Buffer.of(0), pixels.subarray(y * width * 4, (y + 1) * width * 4));
+  }
+  const signature = Buffer.from("\x89PNG\r\n\x1a\n", "latin1");
+  const data = zlib.deflateSync(Buffer.concat(rows), { level: 9 });
+  return Buffer.concat([signature, chunk("IHDR", header), chunk("IDAT", data), chunk("IEND", Buffer.alloc(0))]);
+}
+
+function core() {
+  run("cargo", "build", "--release", "--locked", "-p", "tagleap-page", "--lib", "--target", "wasm32-unknown-unknown");
+  const wasm = path.join(target, "wasm32-unknown-unknown", "release", "tagleap_page.wasm");
+  const flags = ["--target", "web", "--no-typescript", "--remove-name-section", "--remove-producers-section"];
+  run("wasm-bindgen", ...flags, "--out-dir", path.join(out, "js", "core"), wasm);
+}
+
+function art() {
+  const folder = path.join(out, "art");
+  fs.mkdirSync(folder, { recursive: true });
+  run("cargo", "run", "--quiet", "--locked", "-p", "tagleap-page", "--example", "art", "--", folder);
+  for (const file of fs.readdirSync(folder)) {
+    const [, name, width, height] = file.match(/^(.+)-(\d+)x(\d+)\.rgba$/);
+    const pixels = fs.readFileSync(path.join(folder, file));
+    fs.writeFileSync(path.join(folder, `${name}.png`), png(Number(width), Number(height), pixels));
+    fs.unlinkSync(path.join(folder, file));
+  }
+}
+
+/** Changes whenever any file does, so that no browser mixes two versions. */
+function stampOf(folder) {
+  const hash = createHash("sha256");
+  for (const file of fs.readdirSync(folder, { recursive: true }).sort()) {
+    const full = path.join(folder, file);
+    if (fs.statSync(full).isFile()) hash.update(file).update(fs.readFileSync(full));
+  }
+  return hash.digest("hex").slice(0, 10);
+}
+
+function page(language, stamp) {
+  const words = JSON.parse(read(site, "words", `${language}.json`));
+  const values = {
+    ...words,
+    stamp,
+    name: read(root, "crates/core/src/name.rs").match(/APP_NAME: &str = "(.+)"/)[1],
+    repo: REPO,
+    home: HOME,
+    map: read(site, "map.svg"),
+    // Lines that only break to fit a terminal are joined.
+    licence: read(root, "LICENSE").trim().replace(/([^\n])\n(?!\n)/g, "$1 "),
+    // Inside a script, the only thing that could end it is a tag.
+    words: JSON.stringify({ ...words, title: undefined, description: undefined }).replaceAll("<", "\\u003c"),
+  };
+  const html = read(site, "page.html").replace(/\{\{([\w.]+)\}\}/g, (_, name) => {
+    const value = name.split(".").reduce((from, key) => from?.[key], values);
+    if (typeof value !== "string") throw new Error(`${language}: no text for ${name}`);
+    return value;
+  });
+  const folder = path.join(out, words.path);
+  fs.mkdirSync(folder, { recursive: true });
+  fs.writeFileSync(path.join(folder, "index.html"), html);
+}
+
+fs.rmSync(out, { recursive: true, force: true });
+fs.mkdirSync(path.join(out, "js"), { recursive: true });
+core();
+art();
+for (const file of ["tokens.css", "style.css", "notes.css", "sections.css"]) fs.copyFileSync(path.join(site, file), path.join(out, file));
+fs.cpSync(path.join(site, "js"), path.join(out, "js"), { recursive: true });
+fs.mkdirSync(path.join(out, "fonts"));
+for (const weight of [400, 600, 700]) {
+  fs.copyFileSync(path.join(root, "assets/fonts", `text-${weight}.woff2`), path.join(out, "fonts", `text-${weight}.woff2`));
+}
+fs.copyFileSync(path.join(root, "assets/fonts/OFL-next.txt"), path.join(out, "fonts", "OFL-next.txt"));
+const stamp = stampOf(out);
+// Scripts import each other by name, so the whole folder carries the stamp.
+fs.renameSync(path.join(out, "js"), path.join(out, `js-${stamp}`));
+for (const language of ["en", "es"]) page(language, stamp);
+console.log(`target/site is ready (${stamp})`);

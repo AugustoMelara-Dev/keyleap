@@ -1,0 +1,133 @@
+name: package
+
+# Makes the installer and the portable version and tries them on a real Windows
+# desktop. Publishes nothing: the files stay as artifacts of the run.
+on:
+  push:
+    branches: ["claude/**"]
+    paths:
+      - ".github/workflows/package.yml"
+      - "packaging/**"
+      - "crates/*/src/**"
+
+permissions:
+  contents: read
+
+concurrency:
+  group: package-${{ github.ref }}
+  cancel-in-progress: true
+
+env:
+  CARGO_TERM_COLOR: never
+
+jobs:
+  package:
+    runs-on: windows-latest
+    timeout-minutes: 25
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+      - uses: Swatinem/rust-cache@d1527c8f67ef9af357290475d4af4b0fab8f12e0 # v2.9.3
+        with:
+          shared-key: package
+      - name: Test the packaging tool
+        run: cargo test --release -p packaging
+      - name: Build
+        shell: pwsh
+        run: packaging/build.ps1
+      - uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
+        with:
+          name: package
+          path: target/package/out
+          retention-days: 7
+      - name: Write the winget manifests
+        shell: pwsh
+        run: |
+          packaging/winget.ps1
+          winget validate target\package\winget --disable-interactivity
+      - name: Install, use, update and remove it
+        timeout-minutes: 8
+        shell: pwsh
+        run: |
+          New-Item -ItemType Directory -Force evidence | Out-Null
+          Set-DisplayResolution -Width 1920 -Height 1080 -Force -ErrorAction Continue
+          # The runner's own console window would sit under everything we test.
+          (New-Object -ComObject Shell.Application).MinimizeAll()
+          $setup = Get-ChildItem target\package\out\*-setup.exe
+          packaging\check.ps1 -Setup $setup -Evidence evidence *>&1 | Tee-Object evidence\check.txt
+          exit $LASTEXITCODE
+      - uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
+        if: always()
+        with:
+          name: package-evidence
+          path: evidence
+          retention-days: 7
+
+  # Someone who only read the README: written without looking at the code.
+  newcomer:
+    needs: package
+    runs-on: windows-latest
+    timeout-minutes: 12
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+      - uses: actions/download-artifact@9000827ccba6bdab643e8b6fd33ac0654aef8333 # v8.0.2
+        with:
+          name: package
+          path: out
+      - name: Install it and use it for the first time
+        timeout-minutes: 8
+        shell: pwsh
+        run: |
+          Set-DisplayResolution -Width 1920 -Height 1080 -Force -ErrorAction Continue
+          (New-Object -ComObject Shell.Application).MinimizeAll()
+          $setup = (Get-ChildItem out\*-setup.exe).FullName
+          packaging\newcomer.ps1 -Installer $setup -Evidence evidence
+          exit $LASTEXITCODE
+      - uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
+        if: always()
+        with:
+          name: package-evidence-newcomer
+          path: evidence
+          retention-days: 7
+
+  # The same file, on the other kind of processor.
+  arm:
+    needs: package
+    runs-on: windows-11-arm
+    timeout-minutes: 15
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+      - uses: actions/download-artifact@9000827ccba6bdab643e8b6fd33ac0654aef8333 # v8.0.2
+        with:
+          name: package
+          path: out
+      # This machine opens the welcome of Windows itself over everything.
+      - name: Get past the first screen of Windows
+        shell: pwsh
+        run: |
+          Get-Process WWAHost, UserOOBEBroker, CloudExperienceHost* -ErrorAction SilentlyContinue |
+            ForEach-Object { "closing $($_.ProcessName)"; $_ | Stop-Process -Force }
+          Start-Sleep 3
+          if (-not (Get-Process explorer -ErrorAction SilentlyContinue)) { Start-Process explorer }
+          Start-Sleep 5
+          Get-Process | Where-Object MainWindowTitle | Format-Table ProcessName, MainWindowTitle
+      - name: Install, use, update and remove it
+        timeout-minutes: 8
+        shell: pwsh
+        run: |
+          New-Item -ItemType Directory -Force evidence | Out-Null
+          (New-Object -ComObject Shell.Application).MinimizeAll()
+          $setup = Get-ChildItem out\*-setup.exe
+          packaging\check.ps1 -Setup $setup -Evidence evidence *>&1 | Tee-Object evidence\check.txt
+          exit $LASTEXITCODE
+      - uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
+        if: always()
+        with:
+          name: package-evidence-arm
+          path: evidence
+          retention-days: 7

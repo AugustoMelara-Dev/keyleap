@@ -1,0 +1,113 @@
+<!doctype html>
+<!-- A page with known controls. Its title says what was used last:
+     "<count> <kind> <control>". expected.txt lists what needs a label. -->
+<html lang="en">
+<meta charset="utf-8">
+<title>0 none 0</title>
+<style>
+  body { margin: 0; font: 15px/1.4 "Segoe UI", sans-serif; }
+  main { display: grid; grid-template-columns: repeat(3, 340px); gap: 18px 24px; padding: 12px 20px; }
+  section { min-height: 40px; }
+  button, input, select, [role] { font: inherit; }
+  ul { list-style: none; margin: 0; padding: 0; }
+  li { padding: 3px 8px; }
+  .card { border: 1px solid #999; padding: 8px; cursor: pointer; }
+  .panel { height: 100px; overflow: auto; border: 1px solid #999; }
+  .panel > * { display: block; height: 30px; margin: 10px 10px 30px; }
+  .notes { border: 1px solid #999; padding: 6px; min-height: 40px; }
+  .under { position: relative; height: 44px; }
+  .under button { width: 160px; height: 40px; }
+  .cover { position: absolute; background: lightsteelblue; }
+  .menu { position: absolute; z-index: 1; background: white; border: 1px solid #999; width: 160px; }
+  iframe { width: 300px; height: 44px; border: 1px solid #999; }
+</style>
+<main>
+  <section>
+    <button id="file" aria-haspopup="menu" aria-expanded="false">File</button>
+    <ul id="menu" class="menu" role="menu" hidden>
+      <li role="menuitem" tabindex="-1">New file</li>
+      <li role="menuitem" tabindex="-1">Open file</li>
+    </ul>
+    <button>Save</button>
+    <a href="#docs">Docs</a>
+  </section>
+  <section>There is some text here first, and then <a href="#long">a long link that wraps in two lines</a>.</section>
+  <section>
+    <label><input type="checkbox"> Remember me</label>
+    <label><input type="radio" name="size" checked> Small</label>
+    <label><input type="radio" name="size"> Large</label>
+  </section>
+
+  <section><select aria-label="Country"><option>Honduras</option><option>Argentina</option></select></section>
+  <section><input aria-label="Full name"></section>
+  <section><input type="range" aria-label="Volume"></section>
+
+  <section role="tablist" aria-label="Sections">
+    <button role="tab" aria-selected="true">General</button>
+    <button role="tab" aria-selected="false">Advanced</button>
+  </section>
+  <section>
+    <ul role="listbox" aria-label="Fruit">
+      <li role="option" tabindex="0" aria-selected="false">Apple</li>
+      <li role="option" tabindex="0" aria-selected="false">Banana</li>
+    </ul>
+  </section>
+  <section>
+    <ul role="tree" aria-label="Living things"><li role="treeitem" tabindex="0" aria-expanded="false">Animals</li></ul>
+  </section>
+
+  <section><div class="card" role="button" tabindex="0" aria-label="Open card">A whole card that works as a button</div></section>
+  <section><div class="notes" contenteditable role="textbox" aria-multiline="true" aria-label="Notes"></div></section>
+  <section><iframe src="frame.html" title="Frame"></iframe></section>
+
+  <section class="under"><button>Half covered</button><div class="cover" style="left:80px;top:-4px;width:100px;height:48px"></div></section>
+  <section class="under"><button>Covered</button><div class="cover" style="left:-6px;top:-4px;width:176px;height:48px"></div></section>
+  <section><button disabled>Disabled</button> <button style="visibility:hidden">Hidden</button> <span id="shadow"></span></section>
+
+  <section class="panel" id="long" tabindex="0" role="region" aria-label="Long panel"></section>
+  <section class="panel" id="short" tabindex="0" role="region" aria-label="Short panel"></section>
+  <section><button id="open">Open dialog</button></section>
+  <section class="card" role="link" tabindex="0" aria-label="Product">
+    <div style="display:grid;place-items:center;height:60px"><button>Remove</button></div>
+  </section>
+</main>
+<dialog aria-label="A question"><p>Shall we go on?</p><button>Accept</button> <button>Dismiss</button></dialog>
+<script>
+  const find = (selector) => document.querySelector(selector);
+  let count = 0;
+  const say = (kind, control) => { document.title = `${++count} ${kind} ${control}`; };
+  const nameOf = (element) => element.getAttribute("aria-label")
+    || (element.closest("label") ?? element).textContent.trim();
+
+  for (let i = 1; i <= 20; i++) {
+    find("#long").insertAdjacentHTML("beforeend", `<button>Row ${i}</button>`);
+    find("#short").insertAdjacentHTML("beforeend", `<span>Line ${i}</span>`);
+  }
+  const shadow = find("#shadow").attachShadow({ mode: "open" });
+  shadow.innerHTML = "<button>Shadow button</button>";
+  shadow.firstChild.onclick = () => say("left", "Shadow button");
+
+  // What is used by pressing it says so then; the rest, when it is clicked.
+  const pressed = "select, input:not([type=checkbox], [type=radio]), [contenteditable]";
+  document.addEventListener("pointerdown", ({ target }) => {
+    if (target.closest(".cover")) say("wrong", "Cover");
+    if (target.closest(pressed)) say("left", nameOf(target.closest(pressed)));
+  });
+  document.addEventListener("click", ({ target }) => {
+    const control = target.closest("button, a, input[type=checkbox], input[type=radio], [role=menuitem], [role=option], [role=treeitem], [role=button], [role=link]");
+    if (!control) return;
+    say("left", nameOf(control));
+    showMenu(control.id === "file");
+    if (control.id === "open") find("dialog").showModal();
+    if (control.closest("dialog")) find("dialog").close();
+  });
+  const showMenu = (open) => {
+    find("#menu").hidden = !open;
+    find("#file").setAttribute("aria-expanded", open);
+  };
+  document.addEventListener("keydown", ({ key }) => { if (key === "Escape") showMenu(false); });
+  for (const panel of document.querySelectorAll(".panel")) {
+    panel.addEventListener("scroll", () => say("scroll", nameOf(panel)));
+  }
+  addEventListener("message", ({ data }) => say("left", data));
+</script>

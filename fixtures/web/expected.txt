@@ -1,0 +1,41 @@
+# window
+File
+Save
+Docs
+a long link that wraps in two lines
+Remember me
+Small
+Large
+Country
+Full name
+Volume
+General
+Advanced
+Apple
+Banana
+Animals
+Open card
+Notes
+Frame button
+Shadow button
+Half covered
+Open dialog
+Product
+Remove
+Row 1
+Row 2
+# after File
+New file
+Open file
+# only after Open dialog
+Accept
+Dismiss
+# never
+Disabled
+Hidden
+Covered
+Row 10
+# known label
+Covered
+# scroll
+Long panel

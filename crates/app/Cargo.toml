@@ -1,0 +1,18 @@
+[package]
+name = "tagleap"
+version.workspace = true
+edition.workspace = true
+rust-version.workspace = true
+license.workspace = true
+publish.workspace = true
+
+[dependencies]
+tagleap-core = { path = "../core" }
+tagleap-win = { path = "../win" }
+
+[build-dependencies]
+tagleap-core = { path = "../core" }
+packaging = { path = "../../packaging/look" }
+
+[lints.rust]
+unsafe_code = "forbid"

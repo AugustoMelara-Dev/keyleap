@@ -1,0 +1,93 @@
+name: windows
+
+# Level 2: the app on a real Windows desktop.
+on:
+  pull_request:
+    paths:
+      - ".github/workflows/windows.yml"
+      - "Cargo.lock"
+      - "crates/**"
+      - "fixtures/**"
+  push:
+    branches: [main, "claude/**"]
+    paths:
+      - ".github/workflows/windows.yml"
+      - "Cargo.lock"
+      - "crates/**"
+      - "fixtures/**"
+
+permissions:
+  contents: read
+
+concurrency:
+  group: windows-${{ github.ref }}
+  cancel-in-progress: true
+
+env:
+  CARGO_TERM_COLOR: never
+
+jobs:
+  desktop:
+    # A branch of this repository already ran when it was pushed.
+    if: github.event_name != 'pull_request' || github.event.pull_request.head.repo.full_name != github.repository
+    runs-on: windows-latest
+    timeout-minutes: 20
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+      - uses: Swatinem/rust-cache@d1527c8f67ef9af357290475d4af4b0fab8f12e0 # v2.9.3
+        with:
+          shared-key: app
+      - name: Build
+        run: cargo build --release -p tagleap -p tagleap-settings -p driver -p fixture-win32
+      - name: Use the app on a desktop
+        timeout-minutes: 10
+        shell: pwsh
+        run: |
+          New-Item -ItemType Directory -Force evidence | Out-Null
+          Set-DisplayResolution -Width 1920 -Height 1080 -Force -ErrorAction Continue
+          # The runner's own console window would sit under everything we test.
+          (New-Object -ComObject Shell.Application).MinimizeAll()
+          Get-Item target\release\tagleap.exe, target\release\tagleap-settings.exe | ForEach-Object { "$($_.Name): $($_.Length) bytes" } | Tee-Object evidence\size.txt
+          target\release\driver.exe evidence 1000 2>&1 | Tee-Object evidence\driver.txt
+          exit $LASTEXITCODE
+      - uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
+        if: always()
+        with:
+          name: evidence
+          path: evidence
+          retention-days: 7
+
+  films:
+    # A branch of this repository already ran when it was pushed.
+    if: github.event_name != 'pull_request' || github.event.pull_request.head.repo.full_name != github.repository
+    runs-on: windows-latest
+    timeout-minutes: 20
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+      - uses: Swatinem/rust-cache@d1527c8f67ef9af357290475d4af4b0fab8f12e0 # v2.9.3
+        with:
+          shared-key: app
+          save-if: false
+      - name: Build
+        run: cargo build --release -p tagleap -p tagleap-settings -p driver -p fixture-win32
+      - name: Install ffmpeg
+        run: choco install ffmpeg-full -y --no-progress | Select-Object -Last 3
+      - name: Film each function
+        timeout-minutes: 8
+        shell: pwsh
+        run: |
+          New-Item -ItemType Directory -Force films | Out-Null
+          Set-DisplayResolution -Width 1920 -Height 1080 -Force -ErrorAction Continue
+          (New-Object -ComObject Shell.Application).MinimizeAll()
+          target\release\driver.exe film films 2>&1 | Tee-Object films\films.txt
+          exit $LASTEXITCODE
+      - uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
+        if: always()
+        with:
+          name: films
+          path: films
+          retention-days: 14

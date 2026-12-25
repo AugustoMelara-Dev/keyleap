@@ -1,0 +1,9 @@
+# Seeds for failure cases proptest has generated in the past. It is
+# automatically read and these particular cases re-run before any
+# novel cases are generated.
+#
+# It is recommended to check this file in to source control so that
+# everyone who runs the test benefits from these saved cases.
+cc 01bd75d43d90fb1bb24f35b642eec4e2ddbd595025b5b0c21c55599ecad3ae7f # shrinks to targets = [(0, 0, 3, 3)], stacked = 3, batches = 1
+cc 5ffff917f1f542dfeabf839d737a42605d004590c4495b67f6866821e27f3b52 # shrinks to targets = [(-1368, 424, 196, 14), (-1078, 374, 5, 50), (-1269, 412, 3, 17), (-1256, 273, 10, 45), (-1258, 331, 3, 52), (0, 0, 3, 3), (-1260, 318, 3, 39)], stacked = 5, batches = 1
+cc 06fcd14e542ab01666670bab86f38c82a9c6a4972da0a78c6be31e2148aa58a9 # shrinks to targets = [(1864, 1032, 216, 6), (0, 0, 3, 3), (0, 0, 3, 3), (0, 0, 3, 3), (0, 0, 3, 3), (0, 0, 3, 3), (0, 0, 3, 3), (0, 0, 3, 3), (0, 0, 3, 3), (0, 0, 3, 3), (0, 0, 3, 3), (0, 0, 3, 3), (0, 0, 3, 3), (0, 0, 3, 3), (0, 0, 3, 3), (0, 0, 3, 3), (0, 0, 3, 3), (0, 0, 3, 3), (0, 0, 3, 3), (0, 0, 3, 3), (0, 0, 3, 3), (0, 0, 3, 3), (0, 0, 3, 3), (0, 0, 3, 3), (0, 0, 3, 3), (0, 0, 3, 3), (0, 0, 3, 3), (0, 0, 3, 3), (0, 0, 3, 3), (0, 0, 3, 3), (0, 0, 3, 3), (0, 0, 3, 3), (0, 0, 3, 3), (0, 0, 3, 3), (0, 0, 3, 3), (0, 0, 3, 3), (0, 0, 3, 3), (0, 0, 3, 3), (0, 0, 3, 3), (0, 0, 3, 3), (0, 0, 3, 3)], stacked = 34, batches = 1

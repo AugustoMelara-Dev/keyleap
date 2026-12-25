@@ -1,0 +1,128 @@
+<!doctype html>
+<html lang="en">
+<meta charset="utf-8">
+<title>0 none none</title>
+<style>
+  body { font: 15px sans-serif; margin: 20px; }
+  section { position: relative; height: 70px; width: 420px; }
+  button { font: inherit; }
+  .stack > * { position: absolute; inset: 0 auto auto 0; box-sizing: border-box; width: 240px; height: 48px; background: white; border: 1px solid; }
+  .front { z-index: 1; }
+  textarea { box-sizing: border-box; width: 300px; height: 60px; resize: none; }
+  .veil { position: absolute; inset: 0 auto auto 0; width: 300px; height: 60px; background: lightsteelblue; }
+  li { list-style: none; width: 300px; height: 40px; border: 1px solid; }
+  li button { width: 100%; height: 100%; }
+  [role=treeitem] { width: 300px; height: 24px; }
+  .card { width: 300px; height: 40px; border: 1px solid; margin: 4px 0; }
+  article { width: 300px; height: 44px; border: 1px solid; margin: 4px 0; }
+  article p { margin: 0; line-height: 18px; }
+  [role=combobox] { position: absolute; width: 300px; height: 36px; border: 1px solid; }
+  [role=combobox] button { position: absolute; top: 4px; left: 120px; width: 60px; height: 28px; padding: 0; }
+  td { width: 90px; height: 30px; }
+  .far { position: absolute; left: 850px; top: 20px; }
+  .far section { width: 330px; }
+  #rooms span { display: inline-block; width: 60px; }
+  #rooms td { width: 140px; }
+  .far li { height: 34px; }
+  .far li button { width: auto; height: auto; }
+  .far li table { display: inline-table; }
+  .side { position: absolute; left: 480px; top: 20px; }
+  #switch { position: fixed; right: 0; top: 0; width: 200px; height: 100vh; background: gainsboro; }
+</style>
+<body>
+<!-- Everything here changes, without moving, when the mouse enters the grey strip. -->
+<section class="stack"><a href="#a" data-one>Read more</a><a href="#b" data-other class="front">Buy now</a></section>
+<section><textarea aria-label="Letter"></textarea><div class="veil" data-says="Veil" hidden></div></section>
+<section><ul style="margin:0;padding:0"><li tabindex="0" aria-label="Song" data-says="Song"></li></ul></section>
+<section style="height:110px" id="cards"></section>
+<section style="height:80px"><table id="table"></table></section>
+<section role="tree" aria-label="Files" id="files"></section>
+<div class="side">
+  <section style="height:220px" id="feed"></section>
+  <section><div role="combobox" tabindex="0" aria-label="Team" aria-expanded="false" data-says="Team"><button aria-label="Drop Norway" data-says="Drop Norway">x</button></div></section>
+  <section><ul style="margin:0;padding:0"><li><a href="#lamp">Blue lamp</a> <span id="clock">0</span></li></ul></section>
+</div>
+<div class="far">
+  <section style="height:80px"><table role="treegrid" aria-label="Branches" id="branches"></table></section>
+  <section style="height:80px"><ul style="margin:0;padding:0" id="nested"></ul></section>
+  <section style="height:80px"><table id="orders"></table></section>
+  <section><table role="grid" aria-label="Rooms"><tr aria-label="Room A" id="rooms"></tr></table></section>
+</div>
+<div id="switch"></div>
+<script>
+  const find = (selector) => document.querySelector(selector);
+  let count = 0, changed = false;
+  const say = (kind, control) => { document.title = `${++count} ${kind} ${control}`; };
+
+  // Like a list on the web that uses its elements again: the first one goes and
+  // what it had is now what the second one had.
+  const fill = () => {
+    const people = changed ? ["Bob"] : ["Ana", "Bob"];
+    const files = changed ? ["second"] : ["first", "second"];
+    [...find("#cards").children].forEach((card, i) => {
+      card.hidden = i >= people.length;
+      card.firstChild.textContent = people[i] ?? "";
+      card.lastChild.dataset.says = `Delete ${people[i]}`;
+    });
+    [...find("#files").children].forEach((file, i) => {
+      file.hidden = i >= files.length;
+      file.firstChild.textContent = files[i] ?? "";
+      file.dataset.says = `report ${files[i]}`;
+    });
+    [...find("#table").rows].forEach((row, i) => {
+      row.hidden = i >= people.length;
+      row.cells[0].textContent = people[i] ?? "";
+      row.cells[1].firstChild.dataset.says = `Archive ${people[i]}`;
+    });
+    for (const [id, what] of [["branches", "Undo"], ["nested", "Share"], ["orders", "Cancel"]]) {
+      [...find(`#${id}`).querySelectorAll("tr:has(button), li")].forEach((line, i, all) => {
+        const at = id === "nested" ? Math.floor(i / 2) : i;
+        line.hidden = at >= people.length;
+        const who = line.querySelector("[data-who]");
+        if (who) who.textContent = people[at] ?? "";
+        line.querySelector("button").dataset.says = `${what} ${people[at]}`;
+      });
+    }
+    // The line stays the same and only what is in its cells changes.
+    [...find("#rooms").cells].forEach((cell, i) => {
+      const day = `${["Mon", "Tue"][i]} ${(changed ? 10 : 3) + i}`;
+      cell.firstChild.textContent = day;
+      cell.lastChild.dataset.says = `Book ${day}`;
+    });
+    const feed = ["Cid", "Dan", "Eva", "Fay", "Gus"].slice(changed ? 1 : 0);
+    [...find("#feed").children].forEach((post, i) => {
+      post.firstChild.textContent = feed[i];
+      post.lastChild.lastChild.dataset.says = `Remove ${feed[i]}`;
+    });
+  };
+  for (let i = 0; i < 2; i++) {
+    find("#cards").insertAdjacentHTML("beforeend", `<div class="card"><span></span> <button>Delete</button></div>`);
+    find("#table").insertAdjacentHTML("beforeend", `<tr><td></td><td><button>Archive</button></td></tr>`);
+    find("#branches").insertAdjacentHTML("beforeend", `<tr><td role="gridcell" data-who></td><td role="gridcell"><button>Undo</button></td></tr>`);
+    find("#nested").insertAdjacentHTML("beforeend", `<li><span data-who></span> <table><tr><td><button>Share</button></td></tr></table></li>`);
+    find("#orders").insertAdjacentHTML("beforeend", `<tr aria-label="Order"><td data-who></td><td><button>Cancel</button></td></tr>`);
+    find("#rooms").insertAdjacentHTML("beforeend", `<td role="gridcell"><span></span><button>Book</button></td>`);
+    find("#files").insertAdjacentHTML("beforeend", `<div role="treeitem" tabindex="0" aria-label="report.docx"><span></span></div>`);
+  }
+  for (let i = 0; i < 4; i++) {
+    find("#feed").insertAdjacentHTML("beforeend", `<article><p></p><div><button>Edit</button> <button>Remove</button></div></article>`);
+  }
+  fill();
+  setInterval(() => { find("#clock").textContent = Date.now() % 100000; }, 100);
+
+  const change = () => {
+    changed = !changed;
+    find("[data-one]").classList.toggle("front", changed);
+    find("[data-other]").classList.toggle("front", !changed);
+    find(".veil").hidden = !changed;
+    find("li").innerHTML = changed ? `<button data-says="Delete for ever">Delete for ever</button>` : "";
+    fill();
+  };
+  find("#switch").addEventListener("pointerenter", change);
+  find("textarea").addEventListener("pointerdown", () => say("left", "Letter"));
+  document.addEventListener("click", (event) => {
+    event.preventDefault();
+    const control = event.target.closest("a, [data-says]");
+    if (control) say("left", control.dataset.says ?? control.textContent);
+  });
+</script>

@@ -1,0 +1,135 @@
+name: matrix
+
+# In which apps it works, how fast, and whether every click lands: one runner
+# per app, and a table with all of them at the end. Slower than `windows`, so
+# it runs only when the test apps or what reads and clicks change.
+on:
+  pull_request:
+    paths:
+      - ".github/workflows/matrix.yml"
+      - "fixtures/**"
+      - "crates/win/**"
+  push:
+    branches: [main, "claude/**"]
+    paths:
+      - ".github/workflows/matrix.yml"
+      - "fixtures/**"
+      - "crates/win/**"
+
+permissions:
+  contents: read
+
+concurrency:
+  group: matrix-${{ github.ref }}
+  cancel-in-progress: true
+
+env:
+  CARGO_TERM_COLOR: never
+  DOTNET_NOLOGO: "1"
+  DOTNET_CLI_TELEMETRY_OPTOUT: "1"
+
+jobs:
+  build:
+    # A branch of this repository already ran when it was pushed.
+    if: github.event_name != 'pull_request' || github.event.pull_request.head.repo.full_name != github.repository
+    runs-on: windows-latest
+    timeout-minutes: 15
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+      - uses: Swatinem/rust-cache@d1527c8f67ef9af357290475d4af4b0fab8f12e0 # v2.9.3
+        with:
+          shared-key: matrix
+      - name: Check the lists of controls
+        run: cargo test -q -p driver
+      - name: Build the driver
+        run: cargo build --release -p driver
+      - name: Build the test apps
+        working-directory: fixtures
+        shell: pwsh
+        run: |
+          $ErrorActionPreference = 'Stop'
+          $PSNativeCommandUseErrorActionPreference = $true
+          # The image also has newer ones. This is the long-term one.
+          dotnet new globaljson --sdk-version 10.0.100 --roll-forward latestFeature
+          dotnet publish winforms -c Release -o ..\programs\winforms
+          dotnet publish wpf -c Release -o ..\programs\wpf
+          dotnet build winui -c Release -o ..\programs\winui
+          Copy-Item web ..\programs\web -Recurse
+          Copy-Item ..\target\release\driver.exe ..\programs
+      - uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
+        with:
+          name: programs
+          path: programs
+          retention-days: 1
+          if-no-files-found: error
+
+  app:
+    needs: build
+    runs-on: windows-latest
+    timeout-minutes: 12
+    strategy:
+      fail-fast: false
+      max-parallel: 6
+      matrix:
+        app: [winforms, wpf, winui, edge, chrome, firefox, explorer, taskbar, notepad, vscode, terminal]
+    steps:
+      - uses: actions/download-artifact@9000827ccba6bdab643e8b6fd33ac0654aef8333 # v8.0.2
+        with:
+          name: programs
+          path: programs
+      - name: Install VS Code
+        if: matrix.app == 'vscode'
+        shell: pwsh
+        run: |
+          curl.exe -sSL -o "$env:TEMP\code.zip" https://update.code.visualstudio.com/latest/win32-x64-archive/stable
+          Expand-Archive "$env:TEMP\code.zip" C:\vscode
+          "CODE_EXE=C:\vscode\Code.exe" | Out-File $env:GITHUB_ENV -Append
+      - name: Use ${{ matrix.app }}
+        timeout-minutes: 8
+        shell: pwsh
+        env:
+          APP: ${{ matrix.app }}
+        run: |
+          New-Item -ItemType Directory -Force evidence | Out-Null
+          Set-DisplayResolution -Width 1920 -Height 1080 -Force -ErrorAction Continue
+          # The runner's own console window would sit under everything we test.
+          (New-Object -ComObject Shell.Application).MinimizeAll()
+          $apps = @($env:APP)
+          if ($env:APP -in 'edge', 'chrome', 'firefox') { $apps += "$env:APP-links", "$env:APP-changes" }
+          $failed = 0
+          foreach ($app in $apps) {
+            programs\driver.exe matrix evidence $app 2>&1 | Tee-Object "evidence\log-$app.txt"
+            if ($LASTEXITCODE) { $failed = 1 }
+          }
+          exit $failed
+      - uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
+        if: always()
+        with:
+          name: app-${{ matrix.app }}
+          path: evidence
+          retention-days: 7
+
+  table:
+    needs: app
+    if: always() && needs.app.result != 'skipped'
+    runs-on: ubuntu-latest
+    timeout-minutes: 5
+    steps:
+      - uses: actions/download-artifact@9000827ccba6bdab643e8b6fd33ac0654aef8333 # v8.0.2
+        with:
+          pattern: app-*
+          path: evidence
+          merge-multiple: true
+      - name: Put all the apps in one table
+        run: |
+          {
+            echo "| App | Labels | Found of expected | Shortcut to labels, p50 / p95 ms | First time, first / last label ms | Clicks on their control | Menu stays open | Scrolls |"
+            echo "|---|---|---|---|---|---|---|---|"
+            for app in winforms wpf winui edge edge-links chrome chrome-links firefox firefox-links explorer taskbar notepad vscode terminal; do
+              cat "evidence/row-$app.md" 2>/dev/null || echo "| $app | did not run | | | | | | |"
+            done
+            echo
+            echo "For apps that are not ours nobody made a list by hand: what is expected there is what the app says can be used."
+          } | tee -a "$GITHUB_STEP_SUMMARY"

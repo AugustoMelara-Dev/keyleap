@@ -1,0 +1,36 @@
+# window
+File
+Edit
+Save
+Docs
+Remember me
+Small
+Large
+Country
+Full name
+Volume
+General
+Advanced
+Apple
+Banana
+Cherry
+Animals
+Plants
+Half covered
+Row 1
+Row 2
+Bold
+More options
+Airplane mode
+# after File
+New file
+Open file
+# never
+Disabled
+Hidden
+Covered
+Row 10
+# known label
+Covered
+# scroll
+Long panel

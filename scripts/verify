@@ -1,0 +1,56 @@
+#!/usr/bin/env bash
+# Level 1: every check that does not need a Windows desktop.
+# Independent gates run side by side, each with its own target directory so
+# cargo's build lock does not make them wait for each other.
+set -uo pipefail
+cd "$(dirname "$0")/.."
+
+logs=$(mktemp -d)
+trap 'rm -rf "$logs"' EXIT
+pids=()
+
+lane() { # lane <target dir> <name> <command...> [-- <name> <command...>]
+  (
+    export CARGO_TARGET_DIR="target/verify/$1"
+    shift
+    bad=0
+    while [ $# -gt 0 ]; do
+      name=$1
+      shift
+      cmd=()
+      while [ $# -gt 0 ] && [ "$1" != "::" ]; do
+        cmd+=("$1")
+        shift
+      done
+      [ $# -gt 0 ] && shift
+      log="$logs/$RANDOM$RANDOM"
+      start=$(date +%s%N)
+      if "${cmd[@]}" >"$log" 2>&1; then status=pass; else status=FAIL bad=1; fi
+      ms=$((($(date +%s%N) - start) / 1000000))
+      printf '%-4s %7d ms  %s\n' "$status" "$ms" "$name"
+      [ "$status" = pass ] || tail -n 60 "$log"
+    done
+    exit $bad
+  ) &
+  pids+=($!)
+}
+
+win=x86_64-pc-windows-msvc
+case "$(uname -s)" in
+  Linux | Darwin) xwin=(cargo xwin clippy) ;;
+  *) xwin=(cargo clippy) ;;
+esac
+
+lane host "format" cargo fmt --all --check \
+  :: "core tests" cargo test -q -p tagleap-core \
+  :: "core clippy" cargo clippy -q -p tagleap-core --all-targets -- -D warnings
+lane wasm "core builds to wasm" cargo build -q -p tagleap-core --target wasm32-unknown-unknown
+lane windows "windows clippy" "${xwin[@]}" -q --workspace --all-targets --target $win -- -D warnings
+# With some optimization: these draw every state at every scale.
+lane settings "settings tests" env CARGO_PROFILE_TEST_OPT_LEVEL=1 cargo test -q -p tagleap-settings \
+  :: "page, installer and driver tests" cargo test -q -p tagleap-page -p packaging -p driver
+lane deny "licences and advisories" cargo deny --log-level error check
+
+failed=0
+for pid in "${pids[@]}"; do wait "$pid" || failed=1; done
+exit $failed

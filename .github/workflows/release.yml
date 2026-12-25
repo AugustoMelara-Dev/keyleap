@@ -1,0 +1,97 @@
+name: release
+
+# Makes a release as a draft, only by hand. Nobody sees it until someone opens
+# the draft, reads it and presses Publish.
+on:
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+concurrency:
+  group: release
+  cancel-in-progress: false
+
+env:
+  CARGO_TERM_COLOR: never
+
+jobs:
+  build:
+    runs-on: windows-latest
+    timeout-minutes: 25
+    outputs:
+      version: ${{ steps.version.outputs.version }}
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+      # No cache: what people download comes only from this code.
+      - name: Test the core with a hundred thousand cases
+        shell: bash
+        run: PROPERTY_CASES=100000 PROPTEST_CASES=100000 cargo test --release -p tagleap-core
+      - name: Build
+        shell: pwsh
+        run: packaging/build.ps1
+      - id: version
+        shell: pwsh
+        run: |
+          $facts = Get-Content target\package\look\facts.iss -Raw
+          $version = [regex]::Match($facts, 'AppVersion "(.+?)"').Groups[1].Value
+          "version=$version" | Out-File $env:GITHUB_OUTPUT -Append
+      - name: Write the winget manifests
+        shell: pwsh
+        run: packaging/winget.ps1
+      - name: Install, use, update and remove it
+        timeout-minutes: 8
+        shell: pwsh
+        run: |
+          New-Item -ItemType Directory -Force evidence | Out-Null
+          Set-DisplayResolution -Width 1920 -Height 1080 -Force -ErrorAction Continue
+          (New-Object -ComObject Shell.Application).MinimizeAll()
+          $setup = Get-ChildItem target\package\out\*-setup.exe
+          packaging\check.ps1 -Setup $setup -Evidence evidence
+          exit $LASTEXITCODE
+      - uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
+        with:
+          name: release
+          path: target/package/out
+          if-no-files-found: error
+          retention-days: 7
+      - uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
+        with:
+          name: winget
+          path: target/package/winget
+          if-no-files-found: error
+          retention-days: 30
+
+  draft:
+    needs: build
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    permissions:
+      contents: write # the draft
+      id-token: write # who built it
+      attestations: write
+      artifact-metadata: write
+    steps:
+      - uses: actions/download-artifact@9000827ccba6bdab643e8b6fd33ac0654aef8333 # v8.0.2
+        with:
+          name: release
+          path: out
+      - name: Check the sums
+        working-directory: out
+        run: sha256sum --check SHA256SUMS.txt
+      - uses: actions/attest@1e69f48acb82d1966a394da916b4c1698aa569d6 # v4.2.2
+        with:
+          subject-path: "out/*"
+      - name: Make the draft
+        env:
+          GH_TOKEN: ${{ github.token }}
+          VERSION: ${{ needs.build.outputs.version }}
+        run: |
+          gh release create "v$VERSION" out/* --repo "$GITHUB_REPOSITORY" --target "$GITHUB_SHA" \
+            --draft --title "$VERSION" --notes "What is new: see [CHANGELOG.md](https://github.com/$GITHUB_REPOSITORY/blob/v$VERSION/CHANGELOG.md).
+
+          Windows will warn you because this is not signed yet: choose **More info** and then **Run anyway**.
+
+          To check where a file comes from: \`gh attestation verify <file> --repo $GITHUB_REPOSITORY\`"

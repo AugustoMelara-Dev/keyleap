@@ -1,0 +1,26 @@
+{
+  "attribution": { "commit": "", "pr": "", "sessionUrl": false },
+  "worktree": { "baseRef": "head" },
+  "workflowSizeGuideline": "medium",
+  "permissions": {
+    "deny": [
+      "Bash(git push --force*)",
+      "Bash(git push -f*)",
+      "Bash(git push origin main*)",
+      "Bash(git push origin HEAD:main*)",
+      "Bash(cargo publish*)",
+      "Bash(gh release create*)",
+      "Bash(npm publish*)"
+    ]
+  },
+  "hooks": {
+    "SessionStart": [
+      {
+        "matcher": "startup|resume|clear|compact",
+        "hooks": [
+          { "type": "command", "command": "node \"$CLAUDE_PROJECT_DIR/.claude/hooks/retomar.mjs\"", "timeout": 10 }
+        ]
+      }
+    ]
+  }
+}

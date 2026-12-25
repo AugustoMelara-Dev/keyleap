@@ -1,0 +1,23 @@
+name: Something else goes wrong
+description: In the settings, the shortcuts, the installer or anywhere else
+labels: [bug]
+body:
+  - type: textarea
+    id: steps
+    attributes:
+      label: What happens, and how to see it
+      description: What you did, what you expected and what you got. A picture helps, but check that nothing private shows in it.
+    validations:
+      required: true
+  - type: input
+    id: versions
+    attributes:
+      label: Version of TagLeap and of Windows
+      placeholder: 0.1.0, Windows 11 24H2
+    validations:
+      required: true
+  - type: input
+    id: keyboard
+    attributes:
+      label: Language of your keyboard, if it is about keys
+      placeholder: Spanish (Latin America)

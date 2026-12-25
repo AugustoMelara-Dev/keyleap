@@ -1,0 +1,272 @@
+/* The notes program of the first screen. */
+.notes {
+  position: relative;
+  display: grid;
+  grid-template: auto minmax(300px, auto) / 380px 1fr;
+  border: 1px solid var(--border);
+  border-radius: 8px;
+  background: var(--field);
+  font-size: 1rem;
+}
+
+.notes button {
+  min-height: 36px;
+  padding: 0 12px;
+  border: 0;
+  border-radius: 5px;
+  background: none;
+}
+
+/* As close to its label as the boxes of the list to theirs. */
+.notes .bar button {
+  padding: 0 4px;
+}
+
+.notes button:hover {
+  background: var(--divider);
+}
+
+.notes button:disabled {
+  color: var(--second);
+  background: none;
+  cursor: default;
+}
+
+.notes .bar {
+  grid-column: 1 / -1;
+  display: flex;
+  align-items: center;
+  gap: 38px;
+  padding: 8px 16px 8px 44px;
+  border-bottom: 1px solid var(--divider);
+}
+
+.notes input:not([type="checkbox"]) {
+  height: 36px;
+  min-width: 0;
+  padding: 0 12px;
+  border: 1px solid var(--border);
+  border-radius: 5px;
+  background: var(--field);
+}
+
+.notes ::placeholder {
+  color: var(--second);
+  opacity: 1;
+}
+
+#find {
+  width: 220px;
+  margin: 0 auto 0 16px;
+}
+
+.list {
+  position: relative;
+  max-height: 340px;
+  padding: 8px 8px 8px 0;
+  overflow: auto;
+  list-style: none;
+}
+
+.list li {
+  padding-left: 32px;
+}
+
+.list .none {
+  padding: 16px 24px;
+  color: var(--second);
+}
+
+.list button {
+  position: relative;
+  display: block;
+  width: 100%;
+  padding: 9px 12px;
+  text-align: left;
+  line-height: 1.35;
+}
+
+.list b,
+.list small {
+  display: block;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+.list b {
+  font-weight: 600;
+}
+
+.list small {
+  color: var(--second);
+  font-size: 0.9375rem;
+}
+
+.list button[aria-pressed="true"] {
+  background: var(--divider);
+}
+
+/* High contrast paints no backgrounds. */
+@media (forced-colors: active) {
+  .list button[aria-pressed="true"] {
+    background: none;
+    outline: 2px solid;
+    outline-offset: -2px;
+  }
+}
+
+.list input {
+  width: 100%;
+  margin-block: 11px;
+}
+
+.pinned {
+  margin-right: 0.6em;
+  color: var(--ink);
+  font-weight: 600;
+}
+
+.note {
+  padding: 22px 20px 24px 48px;
+  border-left: 1px solid var(--divider);
+}
+
+.note h2 {
+  margin-bottom: 10px;
+  font-size: 1.625rem;
+  line-height: 1.2;
+  letter-spacing: -0.015em;
+}
+
+.line {
+  border-bottom: 1px solid var(--divider);
+}
+
+.note label {
+  display: flex;
+  align-items: center;
+  gap: 12px;
+  width: fit-content;
+  min-height: 44px;
+  padding-right: 12px;
+  font-size: 1.125rem;
+  cursor: pointer;
+}
+
+.note [type="checkbox"] {
+  width: 20px;
+  height: 20px;
+  margin: 0;
+  border: 1px solid var(--border);
+  border-radius: 3px;
+  background: var(--field);
+  appearance: none;
+}
+
+.note :checked {
+  border-color: var(--ink);
+  background: var(--ink);
+}
+
+.note :checked::after {
+  display: block;
+  width: 6px;
+  height: 11px;
+  margin: 1px 0 0 6px;
+  border: solid var(--field);
+  border-width: 0 2.5px 2.5px 0;
+  transform: rotate(45deg);
+  content: "";
+}
+
+.note :checked + span {
+  color: var(--second);
+  text-decoration: line-through;
+}
+
+.notes .add {
+  width: min(100%, 280px);
+  margin-top: 12px;
+}
+
+.menu {
+  position: absolute;
+  z-index: 2;
+  display: grid;
+  width: 190px;
+  padding: 6px;
+  border: 1px solid var(--border);
+  border-radius: 6px;
+  background: var(--field);
+}
+
+.menu button {
+  text-align: left;
+}
+
+@media (max-width: 900px) {
+  .notes {
+    grid-template: auto / minmax(0, 1fr);
+  }
+
+  .notes .bar {
+    flex-wrap: wrap;
+    gap: 8px 30px;
+    padding: 12px 12px 8px 32px;
+  }
+
+  .notes .bar strong {
+    display: none;
+  }
+
+  #find {
+    width: 100%;
+    margin: 0;
+  }
+
+  .list li {
+    padding-left: 32px;
+  }
+
+  .note {
+    padding: 18px 8px 20px 32px;
+    border-top: 1px solid var(--divider);
+    border-left: 0;
+  }
+}
+
+/* A phone has its letters below, and sees all of this above them: two notes and
+   what one says. */
+@media (max-width: 600px) and (hover: none) and (pointer: coarse) {
+  #find,
+  .list li:nth-child(n + 3),
+  .note h2,
+  .notes .add {
+    display: none;
+  }
+
+  .notes .bar {
+    padding-block: 6px;
+  }
+
+  .list {
+    padding-block: 4px;
+  }
+
+  .list button {
+    padding-block: 5px;
+  }
+
+  .note {
+    padding-block: 4px;
+  }
+
+  .note label {
+    min-height: 40px;
+  }
+
+  .line:last-of-type {
+    border-bottom: 0;
+  }
+}

@@ -1,0 +1,19 @@
+#!/usr/bin/env bash
+# scripts/rename <Name>: gives the product another name, everywhere. One word,
+# with a capital. The repository itself is renamed by hand on GitHub, first:
+# its address is part of the links.
+set -euo pipefail
+cd "$(dirname "$0")/.."
+new=${1:?a name, such as TagLeap}
+[[ $new =~ ^[A-Z][A-Za-z0-9]+$ ]] || { echo "one word, starting with a capital"; exit 1; }
+old=$(sed -n 's/.*APP_NAME: &str = "\(.*\)";/\1/p' crates/core/src/name.rs)
+[[ -z $(git status --porcelain) ]] || { echo "commit or stash your changes first"; exit 1; }
+
+# The brief and the notes tell what happened under the old name.
+git grep -lIi "$old" -- ':!docs/interno' | while read -r file; do
+    sed -i "s/$old/$new/g; s/${old,,}/${new,,}/g; s/${old^^}/${new^^}/g" "$file"
+done
+# Names of another length change where lines are cut, and the order of imports.
+cargo fmt
+echo "$old is now $new. Next: scripts/verify, site/build and site/check."
+echo "Drawn or filmed with the old name: docs/media. Take them again."

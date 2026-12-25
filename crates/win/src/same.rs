@@ -83,7 +83,7 @@ unsafe fn is_the_same_row(automation: &Automation, element: &Element, row: &Row,
     let says_it_all = element.kind == UIA_HyperlinkControlTypeId
         && !element.name.as_str().is_empty()
         && !has_namesake(element, others);
-    if says_it_all && row.name.as_str().is_empty() {
+    if says_it_all {
         return true;
     }
     // SAFETY: as documented above.

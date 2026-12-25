@@ -263,7 +263,7 @@ Section 'installer' {
     Save-Shot 'installer'
     Note "it says: $(Short $first)"
     $buttons = Get-Parts $w.Handle | Where-Object { $_.Type -eq 'Button' -and $_.On -and -not $_.Off } | ForEach-Object Name
-    Note "buttons: $($buttons -join ', '). README names no key, so: Enter"
+    Note "buttons: $($buttons -join ', '). README says K or Enter"
     $null = Set-Front $w
 
     $key = $clock.ElapsedMilliseconds
@@ -499,7 +499,7 @@ Section 'grid' {
     Start-Sleep -Milliseconds 300
     Save-Shot 'grid'
     Step 'Alt+, shows the grid' $up $ms ''
-    # README does not say how to use it. The obvious guess is typing what it shows.
+    # As README says, by typing what it shows.
     Press 'S'; Start-Sleep -Milliseconds 400
     Save-Shot 'grid-after-a-letter'
     $sw = [Diagnostics.Stopwatch]::StartNew()
@@ -566,7 +566,7 @@ Section 'text untouched' {
 Remove-Item $long -ErrorAction Ignore
 
 # --- 4. Uninstall ------------------------------------------------------------------
-# README does not say how. A person opens "Installed apps" and presses Uninstall:
+# As README says, a person opens "Installed apps" and presses Uninstall:
 # that runs, visibly, the command Windows has stored, which is what this does.
 function Get-Entry {
     Get-ItemProperty 'HKCU:\Software\Microsoft\Windows\CurrentVersion\Uninstall\*', 'HKLM:\Software\Microsoft\Windows\CurrentVersion\Uninstall\*',

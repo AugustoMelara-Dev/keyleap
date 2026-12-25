@@ -3,7 +3,7 @@
 
 use keyleap_core::geometry::{Point, Rect};
 use keyleap_core::session::Refusal;
-use keyleap_core::target::{ForeignText, click_points, fills};
+use keyleap_core::target::{ForeignText, click_points, fills, link_points};
 use windows::Win32::Foundation::*;
 use windows::Win32::UI::Accessibility::*;
 use windows::Win32::UI::WindowsAndMessaging::*;
@@ -116,7 +116,12 @@ pub(crate) fn safe_point(
     element: &Element,
     others: &[Element],
 ) -> Result<Point, Refusal> {
-    click_points(&element.area)
+    let points = if element.in_page && element.kind == UIA_HyperlinkControlTypeId {
+        link_points(&element.area)
+    } else {
+        click_points(&element.area)
+    };
+    points
         .into_iter()
         .find(|&point| under(automation, element, others, point, true) == Under::Ours)
         .ok_or(Refusal::Covered)

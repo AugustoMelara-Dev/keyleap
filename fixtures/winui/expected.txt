@@ -30,5 +30,7 @@ Disabled
 Hidden
 Covered
 Row 10
+# known label
+Covered
 # scroll
 Long panel

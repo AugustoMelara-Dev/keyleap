@@ -7,10 +7,11 @@ use std::collections::BTreeSet;
 
 use crate::capture::{Capture, TAIL_LIMIT_MS, Verdict};
 use crate::config::Shortcut;
-use crate::geometry::{Point, Screen};
+use crate::geometry::{Point, Rect, Screen};
 use crate::keys::{Code, Key, Meaning, Modifier, Modifiers};
 use crate::session::{
-    Amount, Click, Direction, Effect, Event, Notice, Purpose, Scope, Session, Settings, Turn, View,
+    Activation, Amount, Click, Direction, Effect, Event, Notice, Purpose, Scope, Session, Settings, Turn,
+    View,
 };
 use crate::target::TargetId;
 
@@ -23,6 +24,10 @@ pub trait Platform {
     fn abandon(&mut self);
     /// `Esc` as a system shortcut. While the hook works it never gets that far.
     fn watch_escape(&mut self, on: bool);
+    /// Which window is in front right now.
+    fn foreground(&mut self) -> usize;
+    /// Whether nobody has used the keyboard or the mouse since the last click.
+    fn hands_off(&mut self) -> bool;
     /// Installs the keyboard hook anew. Says why when keys would not reach it.
     fn hook(&mut self) -> Result<(), Notice>;
     fn unhook(&mut self);
@@ -57,6 +62,8 @@ pub struct Front<P> {
     /// Modifier keys pressed since labels appeared.
     modifiers: BTreeSet<(u32, u8)>,
     shortcuts: Vec<Shortcut>,
+    /// The window that labels are for.
+    window: usize,
     pub platform: P,
 }
 
@@ -70,6 +77,7 @@ impl<P: Platform> Front<P> {
             escape_tail: None,
             modifiers: BTreeSet::new(),
             shortcuts: Vec::new(),
+            window: 0,
             platform,
         }
     }
@@ -99,7 +107,32 @@ impl<P: Platform> Front<P> {
         all.into_iter().flatten().min()
     }
 
+    pub fn activate(&mut self, now: u64, what: Activation, screen: Rect) {
+        self.window = self.platform.foreground();
+        self.handle(now, Event::Activate { what, screen });
+    }
+
+    /// Windows says so a little late, sometimes with labels already on screen.
+    /// `excluded`: the person wants us out of the way there.
+    pub fn foreground_changed(&mut self, now: u64, excluded: bool) {
+        let window = self.platform.foreground();
+        let changed = std::mem::replace(&mut self.window, window) != window;
+        if excluded {
+            self.handle(now, Event::Stop);
+        } else if changed {
+            self.handle(now, Event::ScreenChanged);
+        }
+    }
+
     pub fn handle(&mut self, now: u64, event: Event) {
+        // A menu gets letters without asking. Someone who is already moving
+        // through it needs the keyboard more.
+        let menu = matches!(event, Event::Found { .. }) && self.session.reads_a_menu();
+        let event = if menu && !self.platform.hands_off() {
+            Event::Stop
+        } else {
+            event
+        };
         let effects = self.session.handle(now, event);
         self.apply(now, effects);
         self.release_hook(now);
@@ -208,10 +241,12 @@ impl<P: Platform> Front<P> {
         for effect in effects {
             match effect {
                 Effect::Capture(true) => {
-                    let held = self.platform.held_keys();
                     self.hook_ends = None;
-                    self.capture.start(held);
                     let hooked = self.platform.hook();
+                    // After the hook: what changes from here on waits for this
+                    // thread, so no key falls in between.
+                    let held = self.platform.held_keys();
+                    self.capture.start(held);
                     self.hooked = hooked.is_ok();
                     if let Err(why) = hooked {
                         // Never labels on screen with a keyboard that types below.
@@ -228,7 +263,10 @@ impl<P: Platform> Front<P> {
                     self.capture.stop(now);
                     self.hook_ends = self.hooked.then_some(now + TAIL_LIMIT_MS);
                 }
-                Effect::Read { turn, scope, purpose } => self.platform.read(turn, scope, purpose),
+                Effect::Read { turn, scope, purpose } => {
+                    self.window = self.platform.foreground();
+                    self.platform.read(turn, scope, purpose);
+                }
                 Effect::Abandon => self.platform.abandon(),
                 Effect::WatchEscape(false) if self.platform.held_keys().contains(&ESCAPE) => {
                     self.escape_tail = Some(EscapeTail {

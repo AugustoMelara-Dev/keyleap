@@ -25,8 +25,6 @@ pub struct Desktop {
     hook: Option<Hook>,
     watch: Option<Watch>,
     overlay: Overlay,
-    /// The window in front when the labels were asked for.
-    front: HWND,
     shortcuts: Vec<Option<Shortcut>>,
     telling: bool,
 }
@@ -40,7 +38,6 @@ impl Desktop {
             hook: None,
             watch: None,
             overlay: Overlay::new(look),
-            front: HWND::default(),
             shortcuts: Vec::new(),
             telling: false,
         })
@@ -79,24 +76,21 @@ impl Desktop {
             self.overlay.clear();
         }
     }
-
-    /// Whether the window in front is still the one that was read.
-    pub fn front_is_the_same(&self) -> bool {
-        // SAFETY: no arguments.
-        self.front == unsafe { GetForegroundWindow() }
-    }
-
-    fn remember_front(&mut self) {
-        // SAFETY: no arguments.
-        self.front = unsafe { GetForegroundWindow() };
-    }
 }
 
 impl Platform for Desktop {
     fn read(&mut self, turn: Turn, scope: Scope, purpose: Purpose) {
-        self.remember_front();
         mouse::hide_shortcut_from_menus();
         self.reader.read(turn, scope, purpose);
+    }
+
+    fn foreground(&mut self) -> usize {
+        // SAFETY: no arguments.
+        unsafe { GetForegroundWindow() }.0 as usize
+    }
+
+    fn hands_off(&mut self) -> bool {
+        self.reader.hands_off()
     }
 
     fn abandon(&mut self) {
@@ -111,14 +105,15 @@ impl Platform for Desktop {
     fn hook(&mut self) -> Result<(), Notice> {
         // Always a new one: Windows removes a slow hook without telling us.
         self.unhook();
-        self.remember_front();
+        // SAFETY: no arguments.
+        let front = unsafe { GetForegroundWindow() };
         // Its keys would go straight to it, ours included.
-        if is_above_us(self.front) {
+        if is_above_us(front) {
             return Err(Notice::Refused(Refusal::Elevated));
         }
         mouse::hide_shortcut_from_menus();
         self.hook = Hook::install();
-        self.watch = Some(Watch::start(self.front));
+        self.watch = Some(Watch::start(front));
         let hooked = self.hook.is_some().then_some(());
         hooked.ok_or(Notice::KeyboardUnavailable)
     }

@@ -8,6 +8,7 @@ use std::sync::{Arc, Mutex};
 use std::time::{Duration, Instant};
 
 use keyleap_core::geometry::{Point, Rect};
+use keyleap_core::patience::Patience;
 use keyleap_core::session::{Amount, Click, Direction, Event, Purpose, Refusal, Scope, Turn};
 use keyleap_core::target::{Target, TargetId};
 use windows::Win32::Foundation::{HWND, LPARAM, WPARAM};
@@ -49,6 +50,8 @@ pub(crate) struct Shared {
     pub last_click: Mutex<Option<Instant>>,
     /// Windows with a menu that the last click opened.
     pub opened: Mutex<Vec<isize>>,
+    /// Since when we have looked at whether someone touches that menu.
+    pub patience: Mutex<Option<(Instant, Patience)>>,
     /// Turns of the wheel that the hand has not got to yet.
     pub wheel: AtomicUsize,
 }
@@ -149,6 +152,16 @@ impl Reader {
     pub fn click_at(&mut self, turn: Turn, point: Point, how: Click) {
         self.shared.wanted.store(turn.0, Ordering::SeqCst);
         self.ask(hand::Job::ClickAt(turn, point, how));
+    }
+
+    /// Nobody has touched the menu that the last click opened.
+    pub fn hands_off(&self) -> bool {
+        let Ok(mut patience) = self.shared.patience.lock() else {
+            return false;
+        };
+        patience.as_mut().is_none_or(|(started, patience)| {
+            patience.still_waits(started.elapsed().as_millis() as u64, hand::last_input())
+        })
     }
 
     pub fn scroll(&self, target: TargetId, direction: Direction, amount: Amount) {

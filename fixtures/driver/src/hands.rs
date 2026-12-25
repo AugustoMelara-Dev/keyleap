@@ -270,6 +270,10 @@ impl Cover {
         // SAFETY: plain values.
         let _ = unsafe { SetWindowPos(self.window, None, area.left, area.top, width, height, quietly) };
     }
+
+    pub fn come_to_front(&self) -> bool {
+        face(self.window)
+    }
 }
 
 pub fn cover() -> Cover {

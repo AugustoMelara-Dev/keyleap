@@ -344,7 +344,7 @@ fn preferences(set: &Set) -> Result<String, String> {
     pause(600);
     tap(VK_ESCAPE);
     idle(set.eyes)?;
-    keyleap_win::save(&film_config()).map_err(|e| e.to_string())?;
+    keyleap_win::save(&film_config(), None).map_err(|e| e.to_string())?;
     if after * 2 != before * 3 {
         return Err(format!("labels went from {before} to {after} pixels high"));
     }
@@ -424,7 +424,7 @@ pub fn run(eyes: Eyes) -> bool {
     let only = std::env::args().nth(3);
     let _ = std::fs::create_dir_all(&out);
     let set = Set { eyes: &eyes, out };
-    keyleap_win::save(&film_config()).expect("the settings were not saved");
+    keyleap_win::save(&film_config(), None).expect("the settings were not saved");
     let mut report = Report::default();
     let mut scene = |name: &str, act: &dyn Fn() -> Result<String, String>| {
         if only.as_deref().is_none_or(|wanted| wanted == name) {

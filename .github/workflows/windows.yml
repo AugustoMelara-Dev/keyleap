@@ -1,10 +1,15 @@
 name: windows
 
-# Level 2: the app on a real Windows desktop. Runs on push because
-# workflow_dispatch needs the file on the default branch.
+# Level 2: the app on a real Windows desktop.
 on:
+  pull_request:
+    paths:
+      - ".github/workflows/windows.yml"
+      - "Cargo.lock"
+      - "crates/**"
+      - "fixtures/**"
   push:
-    branches: ["claude/**"]
+    branches: [main, "claude/**"]
     paths:
       - ".github/workflows/windows.yml"
       - "Cargo.lock"

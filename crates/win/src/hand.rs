@@ -189,6 +189,9 @@ impl Hand<'_> {
             }
             if let Ok(mut opened) = self.shared.opened.lock() {
                 *opened = menus.into_iter().map(|(w, _)| w.0 as isize).collect();
+                if let Ok(mut watching) = self.shared.patience.lock() {
+                    *watching = Some((started, patience));
+                }
                 return true;
             }
         }
@@ -220,7 +223,7 @@ impl Hand<'_> {
 }
 
 /// When the last key or movement of the mouse was. Not which one.
-fn last_input() -> u32 {
+pub(crate) fn last_input() -> u32 {
     let mut last = LASTINPUTINFO {
         cbSize: size_of::<LASTINPUTINFO>() as u32,
         dwTime: 0,

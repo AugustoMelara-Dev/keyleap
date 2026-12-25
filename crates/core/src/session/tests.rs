@@ -284,6 +284,20 @@ fn space_in_the_grid_clicks_inside_what_is_shown() {
     }
 }
 
+/// At work people have an account and someone else has the one that installs.
+#[test]
+fn a_program_that_hides_its_rights_is_taken_for_one_with_more_than_ours() {
+    use Rights::*;
+    assert!(Administrator.are_above(Usual));
+    assert!(Secret.are_above(Usual));
+    for theirs in [Usual, Nobody] {
+        assert!(!theirs.are_above(Usual));
+    }
+    for theirs in [Administrator, Usual, Secret, Nobody] {
+        assert!(!theirs.are_above(Administrator));
+    }
+}
+
 #[test]
 fn the_letter_that_chooses_a_panel_does_not_scroll_it_while_it_is_held() {
     let mut s = session();

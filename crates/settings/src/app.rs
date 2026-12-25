@@ -68,7 +68,12 @@ impl App {
         for effect in effects {
             match effect {
                 Effect::Save => {
-                    self.state.unsaved = save(&self.state.config).is_err();
+                    let State { config, saved, .. } = &mut self.state;
+                    let done = save(config, saved.as_ref());
+                    if done.is_ok() {
+                        *saved = Some(config.clone());
+                    }
+                    self.state.unsaved = done.is_err();
                     self.asking = true;
                 }
                 Effect::LendShortcuts => {
@@ -209,6 +214,8 @@ impl Window for App {
     fn activated(&mut self, active: bool) {
         if active {
             self.asking = true;
+            // Someone may have changed it by hand meanwhile.
+            self.state.file_says(load().ok().flatten());
             self.act(vec![Effect::LookForPrograms]);
         } else {
             self.give_back();
@@ -243,8 +250,14 @@ pub fn run(first_run: bool) -> Result<(), Box<dyn std::error::Error>> {
     if ui::bring_to_front() {
         return Ok(());
     }
+    let there = load().ok().flatten();
+    let known = there.is_some();
+    let mut state = State::new(there.unwrap_or_default(), system(), first_run);
+    if !known {
+        state.saved = None;
+    }
     let mut app = App {
-        state: State::new(load().ok().flatten().unwrap_or_default(), system(), first_run),
+        state,
         wishes: Vec::new(),
         asking: false,
     };

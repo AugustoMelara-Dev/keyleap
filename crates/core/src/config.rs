@@ -222,12 +222,18 @@ impl Config {
     pub fn parse(text: &str) -> Self {
         let mut config = Config::default();
         let mut refused = Vec::new();
-        for line in text.trim_start_matches('\u{feff}').lines() {
-            if let Some((key, value)) = line.split_once('=') {
-                let (key, value) = (key.trim(), value.trim());
-                if !config.set(key, value) {
-                    refused.extend(ACTIVATIONS.iter().position(|(name, _)| is_shortcut(key, name)));
-                }
+        let action = |key: &str| ACTIVATIONS.iter().position(|(name, _)| is_shortcut(key, name));
+        let lines = text.trim_start_matches('\u{feff}').lines();
+        let pairs = lines.filter_map(|line| line.split_once('='));
+        let pairs: Vec<_> = pairs.map(|(key, value)| (key.trim(), value.trim())).collect();
+        // The usual ones that change are free from the first line on, so that
+        // the order does not matter.
+        for index in pairs.iter().filter_map(|(key, _)| action(key)) {
+            config.shortcuts[index] = None;
+        }
+        for (key, value) in pairs {
+            if !config.set(key, value) {
+                refused.extend(action(key));
             }
         }
         for index in refused {
@@ -374,6 +380,20 @@ mod tests {
         let config = Config::parse(&text);
         assert_eq!(config.shortcuts[0], None);
         assert_eq!(config.shortcuts[3], Shortcut::parse("Alt+Period"));
+    }
+
+    /// Written by hand, with only what changes and in any order.
+    #[test]
+    fn the_order_of_the_lines_does_not_matter() {
+        let config = Config::parse("shortcut.labels = Alt+Comma\nshortcut.grid = off");
+        assert_eq!(config.shortcuts[0], Shortcut::parse("Alt+Comma"));
+        assert_eq!(config.shortcuts[3], None);
+        let config = Config::parse("shortcut.labels = Alt+Comma\nshortcut.grid = Alt+Period");
+        assert_eq!(config.shortcuts[0], Shortcut::parse("Alt+Comma"));
+        assert_eq!(config.shortcuts[3], Shortcut::parse("Alt+Period"));
+        // The usual one of another action still belongs to it.
+        let config = Config::parse("shortcut.labels = Alt+Comma");
+        assert_eq!(config, Config::default());
     }
 
     #[test]

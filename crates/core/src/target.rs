@@ -69,6 +69,23 @@ pub fn click_points(rect: &Rect) -> [Point; 9] {
     ]
 }
 
+/// The same for a link of a web page. When its text goes on in the next line,
+/// its middle may be a hole that belongs to nobody, and browsers say that the
+/// link is there. The start of the last line is always text.
+pub fn link_points(rect: &Rect) -> [Point; 9] {
+    let mut points = click_points(rect);
+    if rect.height() >= 28 && rect.width() >= rect.height() * 3 {
+        let near = (rect.height() / 4).min(10);
+        let start = Point {
+            x: rect.left + near * 3 / 4,
+            y: rect.bottom - 1 - near,
+        };
+        points[6] = points[0];
+        points[0] = start;
+    }
+    points
+}
+
 /// Whether `inner` takes nearly all of `outer`: a click on one is a click on
 /// the other.
 pub fn fills(inner: &Rect, outer: &Rect) -> bool {
@@ -132,6 +149,25 @@ mod tests {
             let points = click_points(&Rect::new(0, 0, 600, 40));
             let on_text = |p: &Point| first.contains(*p) || second.contains(*p);
             assert!(points.iter().any(on_text), "starting at {start}");
+        }
+    }
+
+    #[test]
+    fn a_link_on_several_lines_is_clicked_on_its_text() {
+        for (start, high) in (440..590).step_by(10).flat_map(|s| [(s, 20), (s, 32), (s, 60)]) {
+            let (first, last) = (
+                Rect::new(start, 0, 600, high),
+                Rect::new(0, high, start - 430, high * 2),
+            );
+            let point = link_points(&Rect::new(0, 0, 600, high * 2))[0];
+            assert!(
+                first.contains(point) || last.contains(point),
+                "starting at {start}"
+            );
+        }
+        // A round picture and a button have nothing in their corners.
+        for shape in [Rect::sized(0, 0, 48, 48), Rect::sized(0, 0, 90, 20)] {
+            assert_eq!(link_points(&shape), click_points(&shape));
         }
     }
 

@@ -364,11 +364,67 @@ test("a click with the mouse says where the labels went", async () => {
   await close();
 });
 
+test("Alt with a letter stays with the browser until someone asks for labels", async () => {
+  const { page, close } = await open("en");
+  await page.evaluate(() => addEventListener("keydown", (e) => (inside.taken = e.defaultPrevented)));
+  await page.keyboard.press(`Alt+${await letterOf(page, "#pin")}`);
+  assert.equal(await page.evaluate(() => inside.taken), false);
+  assert.equal(await showing(page), true);
+  await close();
+});
+
+test("whoever opens the page halfway finds the labels on the way up", async () => {
+  const { page, close } = await open("en");
+  await page.evaluate(() => scrollTo({ top: 1500, behavior: "instant" }));
+  await page.reload();
+  await page.waitForFunction(() => scrollY > 1000);
+  await page.waitForTimeout(300);
+  assert.equal(await page.locator(".overlay").isVisible(), false);
+  await page.mouse.move(400, 400);
+  await page.mouse.wheel(0, -3000);
+  await page.waitForFunction(() => scrollY === 0);
+  await page.locator(".overlay").waitFor({ timeout: 1500 });
+  const pin = await page.locator("#pin").textContent();
+  await page.keyboard.type(await letterOf(page, "#pin"));
+  assert.notEqual(await page.locator("#pin").textContent(), pin);
+  await close();
+});
+
+test("the labels follow the notes that a search leaves", async () => {
+  const { page, close } = await open("en");
+  await page.locator("#find").focus();
+  await page.keyboard.type("books");
+  await page.waitForTimeout(50);
+  const box = await page.locator("#list").boundingBox();
+  const beside = (await labels(page)).filter((l) => l.top > box.y - 10 && l.top < box.y + box.height && l.left < box.x + box.width);
+  assert.equal(beside.length, 1);
+  await close();
+});
+
+test("the menu of the lowest note can be seen whole", async () => {
+  const { page, close } = await open("en", { viewport: { width: 1366, height: 768 } });
+  await page.locator("#list button").last().click({ button: "right" });
+  for (const item of await page.locator(".menu button").all()) {
+    const { y, height } = await item.boundingBox();
+    assert.ok(y >= 0 && y + height <= 768, `ends at ${y + height}`);
+  }
+  await close();
+});
+
+test("a new width says where the labels went", async () => {
+  const { page, close } = await open("en");
+  await shortcut(page, ".");
+  await page.setViewportSize({ width: 1300, height: 768 });
+  await page.waitForFunction(() => !inside.core.isShowing);
+  assert.match(await page.locator("#said").textContent(), /gone/);
+  await close();
+});
+
 test("without scripts there is nothing that does nothing", async () => {
   const context = await browser.newContext({ javaScriptEnabled: false });
   const page = await context.newPage();
   await page.goto(address);
-  for (const demo of await page.locator("[data-start], canvas").all()) assert.equal(await demo.isVisible(), false);
+  for (const demo of await page.locator("[data-start], canvas, #map-said").all()) assert.equal(await demo.isVisible(), false);
   assert.ok(await page.locator("#download").isVisible());
   await context.close();
 });

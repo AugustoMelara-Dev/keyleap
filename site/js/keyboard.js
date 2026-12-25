@@ -83,7 +83,7 @@ export class Keyboard {
 
   #wanted(event) {
     if (event.key === "Escape") return true;
-    if (event.ctrlKey || writes(event.target)) return false;
+    if (event.ctrlKey || event.altKey || writes(event.target)) return false;
     return event.key === "Backspace" || /^Key[A-Z]$/.test(event.code) || /^[a-z]$/i.test(event.key);
   }
 }

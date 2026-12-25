@@ -70,6 +70,24 @@ pub enum Refusal {
     TimedOut,
 }
 
+/// What Windows says when asked for the rights of another program.
+#[derive(Debug, Clone, Copy, PartialEq, Eq)]
+pub enum Rights {
+    Administrator,
+    Usual,
+    /// It would not tell. An administrator of another account does that.
+    Secret,
+    /// The program is not there any more.
+    Nobody,
+}
+
+impl Rights {
+    /// Whether it would ignore our clicks, and keep the keys to itself.
+    pub fn are_above(self, ours: Rights) -> bool {
+        ours != Rights::Administrator && matches!(self, Rights::Administrator | Rights::Secret)
+    }
+}
+
 /// Short messages for the person. The app words them in their language.
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
 pub enum Notice {

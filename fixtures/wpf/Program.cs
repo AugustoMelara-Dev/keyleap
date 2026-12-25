@@ -80,6 +80,19 @@ sealed class MainWindow : Window
         var more = new Expander { Header = "More options", Content = new TextBlock { Text = "Nothing else" } };
         more.Expanded += (_, _) => Say("left", "More options");
         Place(more, 120, 492);
+
+        // A hint that shows up with the focus and pushes the rest down.
+        var ticks = Place(new StackPanel(), 360, 484, 160);
+        var hint = new TextBlock { Text = "Saved at once", Height = 18, Visibility = Visibility.Collapsed };
+        ticks.Children.Add(hint);
+        ticks.GotFocus += (_, _) => hint.Visibility = Visibility.Visible;
+        ticks.LostFocus += (_, _) => hint.Visibility = Visibility.Collapsed;
+        foreach (var name in new[] { "Tick 1", "Tick 2" })
+        {
+            var tick = new CheckBox { Content = name, Height = 18 };
+            tick.Click += (_, _) => Say("left", name);
+            ticks.Children.Add(tick);
+        }
     }
 
     void Say(string kind, string control) => Title = $"{++count} {kind} {control}";

@@ -111,6 +111,33 @@ pub fn land(app: &Opened, name: &str, label: &str) -> Landing {
     }
 }
 
+/// A window that is not in front, with a box that moves when it gets the focus.
+pub fn tick_from_behind(eyes: &Eyes, opened: &Opened) -> Result<String, String> {
+    let other = cover();
+    other.put_on(Rect::sized(1500, 700, 200, 100));
+    if !other.come_to_front() {
+        return Err("the other window did not come to the front".into());
+    }
+    let asking = Asking {
+        eyes,
+        everywhere: true,
+        area: opened.frame(),
+    };
+    let seen = asking.labels()?;
+    let label = label_named(&seen, "Tick 2", asking.area).ok_or("no label on it")?;
+    let landing = land(opened, "Tick 2", &label);
+    let said = message();
+    asking.close()?;
+    drop(other);
+    face(opened.window);
+    match landing {
+        Landing::Right => Ok("the right one".into()),
+        Landing::Nowhere if !said.is_empty() => Ok(format!("nothing was clicked: {said:?}")),
+        Landing::Nowhere => Err("nothing happened, without a word".into()),
+        Landing::Wrong(other) => Err(format!("it reached {other:?}")),
+    }
+}
+
 #[derive(Default)]
 pub struct Landings {
     pub right: usize,

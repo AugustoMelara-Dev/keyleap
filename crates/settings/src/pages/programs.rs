@@ -17,7 +17,9 @@ pub fn controls(state: &State) -> Vec<Control> {
     for (row, (index, file)) in state.programs_shown().enumerate() {
         let place = Rect::sized(LEFT, TOP + row as i32 * ROW, RIGHT - LEFT, ROW - 8);
         let works = !state.config.excluded.contains(file);
-        all.push(Control::check(Id::Program(index), place, state.title_of(file), works).in_group(row));
+        // A lone one would be a shortcut that ticks the box.
+        let name = state.title_of(file).replace('&', "&&");
+        all.push(Control::check(Id::Program(index), place, name, works).in_group(row));
     }
     let pages = state.program_pages();
     if pages > 1 {
@@ -48,7 +50,7 @@ pub fn draw_control(pen: &mut Pen<'_, '_>, control: &Control, touch: Touch) {
         return pen.button(control.place, &control.name, touch);
     }
     // A name can be as long as its author likes.
-    let name = shorten(pen, &control.name, control.place.width() - 40);
+    let name = shorten(pen, &control.name.replace("&&", "&"), control.place.width() - 40);
     let mut colors = *pen.colors;
     if !control.checked {
         colors.ink = colors.second;

@@ -1,7 +1,7 @@
 //! Which windows are on screen, in what order, and on which monitors.
 
 use keyleap_core::geometry::{Rect, Screen};
-use keyleap_core::session::Scope;
+use keyleap_core::session::{Rights, Scope};
 use windows::Win32::Foundation::*;
 use windows::Win32::Graphics::Dwm::*;
 use windows::Win32::Graphics::Gdi::*;
@@ -166,32 +166,35 @@ pub(crate) fn visible(scope: Scope, opened: &[HWND]) -> Vec<Visible> {
 /// True when the window belongs to a program with more rights than ours: it
 /// would ignore our clicks without a word.
 pub(crate) fn is_above_us(window: HWND) -> bool {
-    // SAFETY: the pseudo handle needs no closing.
-    let ours = unsafe { is_elevated(GetCurrentProcess()) };
-    if ours == Some(true) {
-        return false;
-    }
-    // SAFETY: the handle is closed right after.
+    let rights = |answer: windows::core::Result<bool>| match answer {
+        Ok(true) => Rights::Administrator,
+        Ok(false) => Rights::Usual,
+        Err(why) if why.code() == E_ACCESSDENIED => Rights::Secret,
+        Err(_) => Rights::Nobody,
+    };
+    // SAFETY: the pseudo handle needs no closing, and the other one is closed
+    // right after.
     unsafe {
-        let Ok(process) = OpenProcess(PROCESS_QUERY_LIMITED_INFORMATION, false, process_of(window)) else {
-            return false;
-        };
-        let elevated = is_elevated(process);
-        let _ = CloseHandle(process);
-        // Not being allowed to ask is an answer too.
-        elevated.unwrap_or(true)
+        let ours = rights(is_elevated(GetCurrentProcess()));
+        let process = OpenProcess(PROCESS_QUERY_LIMITED_INFORMATION, false, process_of(window));
+        let theirs = process.and_then(|process| {
+            let elevated = is_elevated(process);
+            let _ = CloseHandle(process);
+            elevated
+        });
+        rights(theirs).are_above(ours)
     }
 }
 
 /// # Safety
 /// `process` must be a valid process handle.
-unsafe fn is_elevated(process: HANDLE) -> Option<bool> {
+unsafe fn is_elevated(process: HANDLE) -> windows::core::Result<bool> {
     let mut token = HANDLE::default();
     let mut elevation = TOKEN_ELEVATION::default();
     let mut length = 0;
     // SAFETY: the token is closed here and `elevation` has the size we say.
     unsafe {
-        OpenProcessToken(process, TOKEN_QUERY, &mut token).ok()?;
+        OpenProcessToken(process, TOKEN_QUERY, &mut token)?;
         let answer = GetTokenInformation(
             token,
             TokenElevation,
@@ -200,7 +203,7 @@ unsafe fn is_elevated(process: HANDLE) -> Option<bool> {
             &mut length,
         );
         let _ = CloseHandle(token);
-        answer.ok()?;
+        answer?;
     }
-    Some(elevation.TokenIsElevated != 0)
+    Ok(elevation.TokenIsElevated != 0)
 }

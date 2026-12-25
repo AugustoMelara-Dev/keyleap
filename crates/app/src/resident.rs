@@ -117,7 +117,7 @@ impl Host for Resident {
     fn shortcut(&mut self, index: usize) {
         if let Some(&(_, what)) = ACTIVATIONS.get(index) {
             let screen = screen_under_foreground();
-            self.front.handle(now(), Event::Activate { what, screen });
+            self.front.activate(now(), what, screen);
         }
     }
 
@@ -138,10 +138,8 @@ impl Host for Resident {
     }
 
     fn foreground_changed(&mut self) {
-        if !self.front.platform.front_is_the_same() {
-            self.front.handle(now(), Event::ScreenChanged);
-        }
         let resting = self.has_to_rest();
+        self.front.foreground_changed(now(), resting);
         if resting != self.resting {
             self.resting = resting;
             self.apply_shortcuts();

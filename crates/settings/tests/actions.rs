@@ -7,7 +7,7 @@ use keyleap_core::config::{Config, Shortcut};
 use keyleap_core::geometry::Rect;
 use keyleap_settings::pages;
 use keyleap_settings::state::{Effect, Note, Resident, State, Trouble};
-use keyleap_settings::view::{Control, Id, PRACTICES};
+use keyleap_settings::view::{Control, Id, PRACTICES, Section};
 
 fn key(key: u32) -> Shortcut {
     Shortcut {
@@ -155,6 +155,42 @@ fn a_shortcut_goes_off_and_comes_back() {
 }
 
 #[test]
+fn the_shortcut_someone_chose_is_the_one_that_comes_back() {
+    let mut s = state("en-US");
+    for index in [0, 2] {
+        s.config.shortcuts[index] = shortcut(["Ctrl+Alt+J", "", "Ctrl+Alt+K"][index]);
+        let chosen = s.config.shortcuts[index];
+        s.clicked(Id::Switch(index), true);
+        assert_eq!(s.config.shortcuts[index], None);
+        s.clicked(Id::Switch(index), true);
+        assert_eq!(s.config.shortcuts[index], chosen);
+    }
+    // Unless another action took it meanwhile.
+    s.clicked(Id::Switch(0), true);
+    s.config.shortcuts[3] = shortcut("Ctrl+Alt+J");
+    s.clicked(Id::Switch(0), true);
+    assert_eq!(s.config.shortcuts[0], Config::default().shortcuts[0]);
+}
+
+#[test]
+fn what_someone_writes_in_the_file_by_hand_is_not_lost() {
+    let mut s = state("en-US");
+    let mut by_hand = s.config.clone();
+    by_hand.shortcuts[0] = shortcut("Ctrl+Alt+J");
+    s.file_says(Some(by_hand.clone()));
+    s.clicked(Id::Size(0), true);
+    assert_eq!(s.config.shortcuts, by_hand.shortcuts);
+
+    // What could not be saved is not lost either: the file has not changed.
+    let chosen = s.config.clone();
+    s.file_says(Some(by_hand));
+    assert_eq!(s.config, chosen);
+    // Nor for a file that nobody can read.
+    s.file_says(None);
+    assert_eq!(s.config, chosen);
+}
+
+#[test]
 fn another_program_with_the_shortcut_is_said_next_to_it() {
     let mut s = state("en-US");
     s.set_resident(Resident::Running { taken: 0b1000 });
@@ -224,6 +260,34 @@ fn a_program_that_is_not_open_goes_by_its_file_if_that_says_who_it_is() {
 }
 
 /// Clicking this window brings it to the front, and only then the click comes.
+#[test]
+fn every_page_of_programs_has_controls_of_its_own() {
+    let mut s = state("en-US");
+    s.clicked(Id::Section(Section::Programs), true);
+    let files: Vec<String> = (0..130).map(|i| format!("program{i}.exe")).collect();
+    let files: Vec<&str> = files.iter().map(String::as_str).collect();
+    s.set_programs(open(&files));
+    for _ in 0..s.program_pages() {
+        let mut codes: Vec<u16> = pages::controls(&s).iter().map(|c| c.id.code()).collect();
+        let all = codes.len();
+        codes.sort_unstable();
+        codes.dedup();
+        assert_eq!(codes.len(), all, "page {}", s.program_page);
+        s.clicked(Id::MorePrograms, true);
+    }
+}
+
+/// Windows takes a lone `&` for a shortcut: one letter would tick the box.
+#[test]
+fn an_ampersand_in_the_name_of_a_program_is_just_a_sign() {
+    let mut s = state("en-US");
+    s.clicked(Id::Section(Section::Programs), true);
+    s.set_programs(vec![("x.exe".into(), "Salt&Pepper".into())]);
+    let all = pages::controls(&s);
+    let program = all.iter().find(|c| c.id == Id::Program(0)).unwrap();
+    assert_eq!(program.name, "Salt&&Pepper");
+}
+
 #[test]
 fn programs_stay_in_their_place_until_the_section_opens_again() {
     use keyleap_settings::view::Section;

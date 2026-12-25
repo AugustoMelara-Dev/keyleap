@@ -150,8 +150,9 @@ export function notes(words) {
     );
     const box = byId("notes").getBoundingClientRect();
     menu.style.left = `${Math.min(event.clientX - box.left, box.width - 200)}px`;
-    menu.style.top = `${event.clientY - box.top}px`;
     byId("notes").append(menu);
+    const lowest = innerHeight - menu.offsetHeight - 8;
+    menu.style.top = `${Math.max(0, Math.min(event.clientY, lowest)) - box.top}px`;
     menu.firstChild.focus({ preventScroll: true });
   }
 

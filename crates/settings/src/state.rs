@@ -92,6 +92,10 @@ pub struct System {
 
 pub struct State {
     pub config: Config,
+    /// What the file says, as far as we know.
+    pub saved: Option<Config>,
+    /// What each shortcut was before someone turned it off here.
+    turned_off: [Option<Shortcut>; ACTIVATIONS.len()],
     pub system: System,
     pub section: Section,
     pub resident: Resident,
@@ -115,6 +119,8 @@ pub struct State {
 impl State {
     pub fn new(config: Config, system: System, first_run: bool) -> Self {
         let mut state = State {
+            saved: Some(config.clone()),
+            turned_off: [None; ACTIVATIONS.len()],
             config,
             system,
             section: Section::Shortcuts,
@@ -137,6 +143,15 @@ impl State {
             }
         }
         state
+    }
+
+    /// The settings file, each time this window comes to the front. `None` when
+    /// it is not there or cannot be read.
+    pub fn file_says(&mut self, now: Option<Config>) {
+        if now.is_some() && now != self.saved {
+            self.config = now.clone().unwrap_or_default();
+            self.saved = now;
+        }
     }
 
     pub fn tongue(&self) -> Tongue {
@@ -259,14 +274,16 @@ impl State {
             Id::Shortcut(_) if only_stops => {}
             Id::Shortcut(index) => effects.extend(self.record(index)),
             Id::Switch(index) => {
-                let usual = Config::default().shortcuts[index];
-                let free = usual.filter(|s| !self.config.shortcuts.contains(&Some(*s)));
+                let before = [self.turned_off[index], Config::default().shortcuts[index]];
+                let is_free = |s: &Shortcut| !self.config.shortcuts.contains(&Some(*s));
+                let free = before.into_iter().flatten().find(is_free);
                 match (self.config.shortcuts[index], free) {
                     (None, None) => {
                         effects.extend(self.record(index));
                         effects.push(Effect::Focus(Id::Shortcut(index)));
                     }
                     (now, free) => {
+                        self.turned_off[index] = now;
                         self.config.shortcuts[index] = if now.is_some() { None } else { free };
                         effects.push(Effect::Save);
                     }

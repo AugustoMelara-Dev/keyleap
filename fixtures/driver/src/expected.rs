@@ -9,12 +9,17 @@ use keyleap_core::geometry::Rect;
 /// - `# after File`: more that must have one once `File` was clicked.
 /// - `# only after Open`: the same, and nothing else may have one.
 /// - `# never`: controls nobody could click.
+/// - `# known label`: which of those get one today, as `docs/compatibility.md`
+///   tells everyone. If one stops getting it, the check asks to update this.
+/// - `# known click`: which of those even answer to it.
 /// - `# scroll`: the panel to move with the keyboard.
 #[derive(Debug, Default, PartialEq, Eq)]
 pub struct Expected {
     pub window: Vec<String>,
     pub after: Vec<After>,
     pub never: Vec<String>,
+    pub known_label: Vec<String>,
+    pub known_click: Vec<String>,
     pub scroll: Option<String>,
 }
 
@@ -46,6 +51,8 @@ impl Expected {
             match heading {
                 "window" => expected.window.push(name),
                 "never" => expected.never.push(name),
+                "known label" => expected.known_label.push(name),
+                "known click" => expected.known_click.push(name),
                 "scroll" => expected.scroll = Some(name),
                 title if title.contains("after ") => expected.after.last_mut().unwrap().names.push(name),
                 title => return Err(format!("{name:?} is under an unknown heading, {title:?}")),
@@ -198,6 +205,12 @@ mod tests {
                     expected.window.contains(&after.clicking),
                     "{app}: {}",
                     after.clicking
+                );
+            }
+            for name in expected.known_label.iter().chain(&expected.known_click) {
+                assert!(
+                    expected.never.contains(name),
+                    "{app}: {name} is not among the never"
                 );
             }
             for name in &expected.never {

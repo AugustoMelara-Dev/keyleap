@@ -4,8 +4,13 @@ name: matrix
 # per app, and a table with all of them at the end. Slower than `windows`, so
 # it runs only when the test apps or what reads and clicks change.
 on:
+  pull_request:
+    paths:
+      - ".github/workflows/matrix.yml"
+      - "fixtures/**"
+      - "crates/win/**"
   push:
-    branches: ["claude/**"]
+    branches: [main, "claude/**"]
     paths:
       - ".github/workflows/matrix.yml"
       - "fixtures/**"

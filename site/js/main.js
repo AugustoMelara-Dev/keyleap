@@ -202,11 +202,26 @@ addEventListener("resize", () => {
   if (innerWidth === width) return;
   width = innerWidth;
   const untouched = core.isShowing && keyboard.polite;
-  core.screenChanged();
+  if (core.isShowing && !untouched) lookAgain();
+  else core.screenChanged();
   dress();
   if (untouched) start("labels", true);
 });
+// Typing in the notes moves what is below, and those labels were a gift.
+for (const type of ["input", "keydown"]) {
+  byId("notes").addEventListener(type, (event) => {
+    if (type === "keydown" && event.key !== "Enter") return;
+    queueMicrotask(() => core.isShowing && keyboard.polite && start("labels", true));
+  });
+}
 
 await document.fonts.ready;
 dress();
-if (byId("notes").getBoundingClientRect().bottom > 0) start("labels", true);
+/** Whoever opens the page halfway gets them on the way up. */
+function greet() {
+  if (said.getBoundingClientRect().bottom <= 0) return;
+  removeEventListener("scrollend", greet);
+  if (!asked && !core.isShowing) start("labels", true);
+}
+addEventListener("scrollend", greet);
+greet();

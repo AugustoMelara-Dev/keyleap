@@ -1,6 +1,7 @@
 //! More of what must always hold: the other ways of clicking, several windows,
 //! scrolling and other scales.
 
+use std::os::windows::fs::OpenOptionsExt;
 use std::path::Path;
 
 use keyleap_core::geometry::Rect;
@@ -154,6 +155,29 @@ fn scaled(eyes: &Eyes, fixture: &Fixture, percent: i32, out: &Path) -> Result<St
     Ok(format!("labels are {height} pixels high and the click lands"))
 }
 
+/// The settings window borrows the shortcuts, and then its file is in use.
+fn settings_in_use(eyes: &Eyes) -> Result<String, String> {
+    let config = keyleap_core::config::Config::parse("shortcut.search = Ctrl+Alt+F");
+    keyleap_win::save(&config, None).map_err(|e| e.to_string())?;
+    let file = keyleap_win::settings_file().ok_or("no settings file")?;
+    let busy = std::fs::OpenOptions::new().read(true).share_mode(0).open(file);
+    let busy = busy.map_err(|e| e.to_string())?;
+    pause(300);
+    keyleap_win::borrow_shortcuts();
+    pause(300);
+    if keyleap_win::save(&config, Some(&config)).is_ok() {
+        return Err("it was saved: this check checks nothing".into());
+    }
+    pause(300);
+    let back = open_labels(eyes).map(|_| "the shortcuts are back".to_owned());
+    tap(VK_ESCAPE);
+    drop(busy);
+    keyleap_win::save(&config, None).map_err(|e| e.to_string())?;
+    pause(300);
+    idle(eyes)?;
+    back
+}
+
 pub fn run(report: &mut Report, eyes: &Eyes, fixture: &Fixture, out: &Path) {
     report.check("several clicks in a row", continuous(eyes, fixture));
     report.check("only move the pointer", move_only(eyes, fixture));
@@ -171,4 +195,6 @@ pub fn run(report: &mut Report, eyes: &Eyes, fixture: &Fixture, out: &Path) {
     }
     pause(2000);
     face(fixture.window);
+    // It has to stay in front: another window would bring them back too.
+    report.check("shortcuts lent while the file is in use", settings_in_use(eyes));
 }

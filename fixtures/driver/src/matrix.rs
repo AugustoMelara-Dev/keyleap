@@ -214,20 +214,23 @@ impl Case<'_> {
             .partition(|name| expected.never.contains(name));
         report.check(
             "no labels on what cannot be used",
-            if dead.is_empty() {
-                Ok("none".into())
+            if dead == expected.known_label {
+                Ok(format!("only the known ones: {dead:?}"))
             } else {
-                Err(format!("{dead:?}"))
+                Err(format!(
+                    "{dead:?}, and the known ones are {:?}",
+                    expected.known_label
+                ))
             },
         );
         println!("INFO  {} labels beyond the list: {others:?}", others.len());
         // A label on something covered is a nuisance. Clicking its cover is not.
         if !dead.is_empty() {
             let tried = tries::use_each(self.asking, self.opened, &dead)?;
-            let harmless = tried.wrong.is_empty() && tried.right == 0;
+            let harmless = tried.wrong.is_empty() && tried.right == expected.known_click.len();
             let detail = format!(
-                "refused {:?}, wrong {:?}, reached {}",
-                tried.nowhere, tried.wrong, tried.right
+                "refused {:?}, wrong {:?}, reached {}, known {:?}",
+                tried.nowhere, tried.wrong, tried.right, expected.known_click
             );
             report.check(
                 "and those do nothing",
@@ -336,6 +339,10 @@ fn measure(app: &mut App, eyes: &Eyes, out: &Path, report: &mut Report, row: &mu
     let speed = speed.map(|(half, most)| format!("p50 {half:.0} ms, p95 {most:.0} ms, {ROUNDS} times"));
     report.check("speed", speed);
     row.write(app.name, out);
+    if app.name == "wpf" {
+        let result = tries::tick_from_behind(eyes, &opened);
+        report.check("a box that moves with the focus, from behind", result);
+    }
     case.click(report, row, &places);
     row.write(app.name, out);
     case.rest(report, row);

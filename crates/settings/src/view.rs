@@ -61,7 +61,8 @@ impl Id {
             Id::Letter(c) => (4, c as usize - 'a' as usize),
             Id::Size(i) => (5, i),
             Id::Theme(i) => (6, i),
-            Id::Program(i) => (7, i),
+            // There is no end to how many there are, only to how many show.
+            Id::Program(i) => (7, i % PROGRAM_ROWS),
             Id::MorePrograms => (8, 0),
             Id::StartUp => (9, 0),
             Id::Language(i) => (10, i),

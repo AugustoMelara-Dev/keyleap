@@ -31,9 +31,9 @@ pub fn load() -> io::Result<Option<Config>> {
 }
 
 /// Writes next to the file and then swaps them, so that a power cut never
-/// leaves half a file. One that could not be read is kept beside the new one.
-/// Tells the resident.
-pub fn save(config: &Config) -> io::Result<()> {
+/// leaves half a file. Tells the resident. `known` is what the file said the last
+/// time we looked: with anything else in it, it is kept beside the new one.
+pub fn save(config: &Config, known: Option<&Config>) -> io::Result<()> {
     let path = settings_file().ok_or(io::ErrorKind::NotFound)?;
     std::fs::create_dir_all(path.parent().unwrap_or(&path))?;
     let draft = path.with_extension("new");
@@ -42,7 +42,11 @@ pub fn save(config: &Config) -> io::Result<()> {
     // On the disk before it takes the place of the other.
     file.sync_all()?;
     drop(file);
-    if load().is_err() {
+    let ours = match load() {
+        Ok(there) => there.is_none() || there.as_ref() == known,
+        Err(_) => false,
+    };
+    if !ours {
         std::fs::rename(&path, path.with_extension("old"))?;
     }
     std::fs::rename(&draft, &path)?;

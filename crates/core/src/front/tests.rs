@@ -24,6 +24,12 @@ struct Fake {
     clicks: Vec<(TargetId, Click)>,
     notices: Vec<Notice>,
     labels: Vec<(String, TargetId)>,
+    /// What someone presses or lets go while the hook is being installed.
+    meanwhile_down: Option<u32>,
+    meanwhile_up: Option<u32>,
+    window: usize,
+    /// Someone used the keyboard or the mouse since the last click.
+    touched: bool,
 }
 
 impl Platform for Fake {
@@ -34,7 +40,17 @@ impl Platform for Fake {
     fn watch_escape(&mut self, on: bool) {
         self.escape = on;
     }
+    fn foreground(&mut self) -> usize {
+        self.window
+    }
+    fn hands_off(&mut self) -> bool {
+        !self.touched
+    }
     fn hook(&mut self) -> Result<(), Notice> {
+        self.held.extend(self.meanwhile_down.take());
+        if let Some(key) = self.meanwhile_up.take() {
+            self.held.remove(&key);
+        }
         self.hooked = !self.hook_fails;
         self.hooked
             .then_some(())
@@ -337,5 +353,99 @@ proptest! {
             f.handle(due, Event::Tick);
         }
         prop_assert!(f.is_idle() && !f.platform.hooked && !f.platform.escape);
+    }
+}
+
+/// Windows takes a moment to install the hook, and people keep typing.
+#[test]
+fn a_key_that_changes_while_the_hook_is_installed_is_not_taken_for_ours() {
+    // Down before the hook was there: the app below saw it, and sees it go up.
+    let mut f = front();
+    f.platform.meanwhile_down = Some(CTRL);
+    open(&mut f, 3);
+    f.key_down(50, CTRL, 0);
+    assert!(!f.key_up(60, CTRL), "Ctrl stays stuck below");
+
+    // A letter still being typed does not choose anything when it repeats.
+    let mut f = front();
+    f.platform.meanwhile_down = Some(u32::from('S'));
+    open(&mut f, 3);
+    f.key_down(50, u32::from('S'), 0);
+    assert_eq!(f.platform.clicks, []);
+    assert!(!f.key_up(60, u32::from('S')));
+
+    // The Alt of the shortcut came up: the next one is a new one.
+    let mut f = front();
+    f.platform.held.insert(ALT);
+    f.platform.meanwhile_up = Some(ALT);
+    open(&mut f, 3);
+    f.key_down(50, ALT, 0);
+    f.key_down(60, u32::from('S'), 0);
+    assert_eq!(f.platform.clicks, [(TargetId(0), Click::Double)]);
+}
+
+#[test]
+fn labels_do_not_stay_over_another_window_that_came_just_before_them() {
+    let mut f = front();
+    f.platform.window = 1;
+    f.activate(0, Activation::Labels(Scope::ActiveWindow), SCREEN);
+    let turn = *f.platform.pending.last().unwrap();
+    // It is in front already, and Windows tells us a little later.
+    f.platform.window = 2;
+    let found = |turn, count| Event::Found {
+        turn,
+        targets: targets(count),
+        last: true,
+    };
+    f.handle(40, found(turn, 3));
+    f.foreground_changed(41, false);
+    assert!(!f.platform.drawn && !f.platform.hooked);
+}
+
+#[test]
+fn a_window_that_was_read_does_not_close_its_own_labels() {
+    let mut f = front();
+    f.platform.window = 1;
+    f.activate(0, Activation::Grid, SCREEN);
+    f.foreground_changed(10, false);
+    assert!(f.platform.drawn);
+    f.platform.window = 2;
+    f.foreground_changed(20, false);
+    assert!(!f.platform.drawn);
+}
+
+#[test]
+fn an_excluded_program_that_comes_to_the_front_is_not_read() {
+    let mut f = front();
+    f.platform.window = 1;
+    f.activate(0, Activation::Labels(Scope::ActiveWindow), SCREEN);
+    f.platform.window = 2;
+    let asked = f.platform.pending.len();
+    f.foreground_changed(20, true);
+    assert_eq!(f.platform.pending.len(), asked);
+    assert!(f.is_idle());
+}
+
+#[test]
+fn a_key_for_the_menu_while_it_is_read_leaves_the_menu_alone() {
+    for touched in [false, true] {
+        let mut f = front();
+        open(&mut f, 3);
+        f.key_down(50, u32::from('S'), 0);
+        f.key_up(60, u32::from('S'));
+        let turn = *f.platform.pending.last().unwrap();
+        f.handle(70, Event::Clicked { turn });
+        f.handle(200, Event::MenuOpened { turn });
+        let turn = *f.platform.pending.last().unwrap();
+        f.platform.touched = touched;
+        f.handle(
+            260,
+            Event::Found {
+                turn,
+                targets: targets(3),
+                last: true,
+            },
+        );
+        assert_eq!(f.platform.drawn && f.platform.hooked, !touched);
     }
 }

@@ -77,6 +77,18 @@ impl Session {
         )
     }
 
+    /// The one that the last click opened, that nobody asked letters for.
+    pub fn reads_a_menu(&self) -> bool {
+        matches!(
+            self.state,
+            State::Reading {
+                scope: Scope::Opened,
+                keep_going: false,
+                ..
+            }
+        )
+    }
+
     pub fn is_idle(&self) -> bool {
         matches!(self.state, State::Idle)
     }

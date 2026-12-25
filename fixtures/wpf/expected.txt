@@ -21,6 +21,8 @@ Row 1
 Row 2
 Bold
 More options
+Tick 1
+Tick 2
 # after File
 New file
 Open file
@@ -29,5 +31,9 @@ Disabled
 Hidden
 Covered
 Row 10
+# known label
+Covered
+# known click
+Covered
 # scroll
 Long panel

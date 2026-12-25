@@ -461,8 +461,9 @@ pub fn run(eyes: Eyes) -> bool {
     scene("continuous", &|| continuous(&set, &fixture));
     scene("grid", &|| grid(&set, &fixture));
     scene("everywhere", &|| everywhere(&set, &fixture));
-    scene("tray", &|| tray(&set));
     scene("looks", &|| looks(&set, &fixture));
+    // Last: it leaves the shortcuts off.
+    scene("tray", &|| tray(&set));
     println!("{} films failed", report.failed);
     report.failed == 0
 }

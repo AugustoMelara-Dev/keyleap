@@ -3,11 +3,11 @@
 use keyleap_core::config::{ACTIVATIONS, Config, Theme};
 use keyleap_core::front::Front;
 use keyleap_core::paint::{DARK, LABEL_HEIGHT, LABEL_PADDING, LETTER_WIDTH, LIGHT, Mark};
-use keyleap_core::session::{Event, Settings};
+use keyleap_core::session::{Event, Settings, View};
 use keyleap_core::words::{self, MenuItem, Tongue};
 use keyleap_win::{
-    Desktop, Host, Look, high_contrast, is_the_only_one, language, load, now, prefers_dark, program_in_front,
-    quit, screen_under_foreground, screens, start_ours, taskbar_is_dark,
+    Desktop, Host, Look, SHOWING, high_contrast, is_the_only_one, language, load, now, prefers_dark,
+    program_in_front, quit, screen_under_foreground, screens, start_ours, taskbar_is_dark,
 };
 
 pub struct Resident {
@@ -177,7 +177,9 @@ impl Host for Resident {
         if self.paused {
             return 1;
         }
-        self.taken.iter().fold(0, |bits, i| bits | 2 << i)
+        let showing = !matches!(self.front.view(), View::Nothing);
+        let first = if showing { SHOWING } else { 0 };
+        self.taken.iter().fold(first, |bits, i| bits | 2 << i)
     }
 
     fn menu(&self) -> Vec<(MenuItem, &'static str)> {

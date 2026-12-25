@@ -172,6 +172,7 @@ pub fn all(language: &str) -> Vec<(&'static str, State)> {
             }),
         ),
         ("welcome-0", welcome(language, |_| {})),
+        ("welcome-labels", welcome(language, |s| s.showing = true)),
         ("welcome-1", welcome(language, done(1))),
         ("welcome-2", welcome(language, done(2))),
         ("welcome-3", welcome(language, done(3))),

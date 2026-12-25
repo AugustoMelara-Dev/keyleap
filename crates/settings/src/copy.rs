@@ -43,11 +43,14 @@ pub fn heading(section: Section) -> (Pair, Pair) {
         Section::Programs => (
             ("Programs.", "Programas."),
             (
-                "Check where the shortcuts stay off.",
-                "Marcá dónde no querés los atajos.",
+                "Tick the ones where shortcuts stay off.",
+                "Marcá los que quedan sin atajos.",
             ),
         ),
-        Section::Windows => (("Windows.", "Windows."), ("Two last things.", "Dos cosas más.")),
+        Section::Windows => (
+            ("Windows.", "Windows."),
+            ("Startup, language and privacy.", "Inicio, idioma y privacidad."),
+        ),
     }
 }
 
@@ -166,9 +169,10 @@ pub fn more_programs(tongue: Tongue, page: usize, pages: usize) -> String {
 }
 
 pub const START_UP: Pair = ("Start with Windows", "Iniciar con Windows");
-pub const START_UP_HELP: Pair = ("Ready as soon as you sign in.", "Lista apenas entrás.");
+pub const START_UP_HELP: Pair = ("It starts when you sign in.", "Arranca cuando iniciás sesión.");
 pub const LANGUAGE: Pair = ("Language", "Idioma");
-pub const PRIVACY: Pair = (
+pub const PRIVACY: Pair = ("Privacy", "Privacidad");
+pub const PRIVACY_HELP: Pair = (
     "What you type is never saved, and nothing leaves this PC.",
     "Lo que escribís no se guarda, y nada sale de esta PC.",
 );
@@ -213,6 +217,10 @@ pub const BY_HAND: Pair = (
     "Eso fue a mano. Presioná el atajo y escribí las letras.",
 );
 pub const PRACTICE: [Pair; 3] = [("Save", "Guardar"), ("Send", "Enviar"), ("Open", "Abrir")];
+pub const NOW_TYPE: Pair = (
+    "Now type the letter next to a button.",
+    "Ahora escribí la letra que está al lado de un botón.",
+);
 pub const REMEMBER: Pair = (
     "These are the keys to remember.",
     "Estas son las teclas para recordar.",

@@ -3,9 +3,10 @@
 use keyleap_core::config::Theme;
 use keyleap_core::geometry::Rect;
 use keyleap_core::labels::Labeler;
-use keyleap_core::raster::{Color, Font};
+use keyleap_core::paint::Palette;
+use keyleap_core::raster::{Canvas, Color, Font};
 
-use super::{LEFT, RIGHT, group, label_size, real_label};
+use super::{LEFT, RIGHT, group, label_size, over, real_label};
 use crate::copy::{self, SAMPLES, say};
 use crate::pen::Pen;
 use crate::state::State;
@@ -21,8 +22,10 @@ const PREVIEW: i32 = END + 24;
 
 /// The size and the theme share the width of the keyboard.
 fn cell(index: usize, count: i32, top: i32, height: i32) -> Rect {
-    let width = (END - LEFT + 8) / count - 8;
-    Rect::sized(LEFT + index as i32 * (width + 8), top, width, height)
+    // Whole pixels, and the last one ends where the keyboard does.
+    let edge = |i: i32| LEFT + (END - LEFT + 8) * i / count;
+    let index = index as i32;
+    Rect::new(edge(index), top, edge(index + 1) - 8, top + height)
 }
 
 pub fn controls(state: &State) -> Vec<Control> {
@@ -49,6 +52,10 @@ pub fn controls(state: &State) -> Vec<Control> {
     });
     let chosen = SIZE_CHOICES.iter().position(|size| *size == state.config.size);
     all.extend(Control::radios(sizes.collect(), chosen));
+    if state.system.contrast.is_some() {
+        // Nothing to choose: the theme of Windows has already chosen.
+        return all;
+    }
     let name = say(tongue, copy::THEME);
     let themes = THEMES.iter().enumerate().map(|(i, theme)| {
         let place = cell(i, THEMES.len() as i32, LOOKS + 28, 44);
@@ -78,7 +85,12 @@ pub fn draw(state: &State, pen: &mut Pen<'_, '_>) {
     };
     if let Some(help) = help {
         let quiet = pen.quiet();
-        let place = Rect::new(LEFT, 438, RIGHT, 458);
+        let top = if state.system.contrast.is_some() {
+            LOOKS + 24
+        } else {
+            LOOKS + 78
+        };
+        let place = Rect::new(LEFT, top, RIGHT, top + 20);
         pen.left(quiet, place, say(tongue, help));
     }
     preview(state, pen);
@@ -93,6 +105,34 @@ fn examples(alphabet: &str) -> Vec<String> {
     let mut chosen: Vec<String> = of(true).take(2).chain(of(false).take(1)).cloned().collect();
     chosen.swap(1, 2);
     chosen
+}
+
+/// The right half of a label, over another one.
+fn half_label(pen: &mut Pen<'_, '_>, at: (i32, i32), text: &str, palette: &Palette) {
+    let (width, height) = label_size(100);
+    let place = pen.place(Rect::sized(at.0, at.1, width, height));
+    let (width, height) = (place.width() + 2, place.height() + 2);
+    let mut pixels = vec![0; (width * height) as usize];
+    let mut canvas = Canvas {
+        width,
+        height,
+        pixels: &mut pixels,
+    };
+    let mut small = Pen {
+        canvas: &mut canvas,
+        origin: (0, 0),
+        scale: pen.scale,
+        colors: pen.colors,
+    };
+    real_label(&mut small, (0, 0), text, 0, 100, palette);
+    for (i, &pixel) in pixels.iter().enumerate() {
+        let (x, y) = (i as i32 % width, i as i32 / width);
+        if x >= place.width() / 2 && pixel != 0 {
+            let at = (place.top + y) * pen.canvas.width + place.left + x;
+            let below = &mut pen.canvas.pixels[at as usize];
+            *below = over(pixel, *below);
+        }
+    }
 }
 
 fn preview(state: &State, pen: &mut Pen<'_, '_>) {
@@ -157,14 +197,13 @@ pub fn draw_control(state: &State, pen: &mut Pen<'_, '_>, control: &Control, tou
             let style = pen.plain();
             let (width, height) = label_size(100);
             let left = place.left + (place.width() - width - 8 - style.width(name)) / 2;
-            real_label(
-                pen,
-                (left, place.center().y - height / 2),
-                &letters,
-                0,
-                100,
-                &palette,
-            );
+            let at = (left, place.center().y - height / 2);
+            real_label(pen, at, &letters, 0, 100, &palette);
+            if THEMES[i] == Theme::Auto {
+                // Either of the two: half of each.
+                let other = state.labels(state.other_theme());
+                half_label(pen, at, &letters, &other);
+            }
             let words = Rect {
                 left: left + width + 8,
                 ..place

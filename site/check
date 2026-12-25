@@ -225,23 +225,30 @@ test("the grid gets to the café, with keys and with taps", async () => {
     else await shortcut(page, ",");
     const goal = await page.locator("#cafe i").boundingBox();
     const [x, y] = [goal.x + goal.width / 2, goal.y + goal.height / 2];
-    // Twice: a square, then a smaller one inside it. A phone stops at the first,
-    // because the second has no room for letters.
-    for (let step = 0; step < (options.hasTouch ? 1 : 2); step++) {
-      const away = (l) => Math.hypot(l.left + l.width / 2 - x, l.top + l.height / 2 - y);
-      const [nearest] = (await labels(page)).sort((a, b) => away(a) - away(b));
-      for (const letter of nearest.text) {
-        if (options.hasTouch) await page.locator("#letters button", { hasText: new RegExp(`^${letter}$`, "i") }).tap();
-        else await page.keyboard.press(letter);
-      }
+    const press = async (letter) => {
+      if (options.hasTouch) await page.locator("#letters button", { hasText: new RegExp(`^${letter}$`, "i") }).tap();
+      else await page.keyboard.press(letter);
       await page.waitForTimeout(30);
-    }
+    };
+    // First the square with the café, by the letters in its middle.
+    const squares = (await labels(page)).map((l) => ({ ...l, x: l.left + l.width / 2, y: l.top + l.height / 2 }));
+    const away = (l) => Math.hypot(l.x - x, l.y - y);
+    const [square] = squares.sort((a, b) => away(a) - away(b));
+    const next = (side) => Math.min(...squares.map((l) => Math.abs(l[side] - square[side])).filter((gap) => gap > 5));
+    const [wide, high] = [next("x"), next("y")];
+    for (const letter of square.text) await press(letter);
+    // Then a cell inside it, where the enlarged picture shows the café.
+    const keys = (await page.evaluate(() => inside.labels(true))).filter((l) => l.text.length === 1);
+    assert.equal(keys.map((l) => l.text).sort().join(""), "acdefjklmpsw");
+    const lines = (side) => [...new Set(keys.map((l) => Math.round(l[side])))].sort((a, b) => a - b);
+    const part = (at, middle, size, all) => all[Math.min(Math.max(Math.floor(((at - middle) / size + 0.5) * all.length), 0), all.length - 1)];
+    const [column, row] = [part(x, square.x, wide, lines("left")), part(y, square.y, high, lines("top"))];
+    await press(keys.find((l) => Math.round(l.left) === column && Math.round(l.top) === row).text);
     if (options.hasTouch) await page.locator("#letters button", { hasText: "Enter" }).tap();
     else await page.keyboard.press("Enter");
     const dot = await page.locator(".dot").boundingBox().catch(() => null);
-    const reach = options.hasTouch ? 32 : 0;
     const missed = dot && Math.hypot(dot.x + dot.width / 2 - x, dot.y + dot.height / 2 - y);
-    if (!(await page.locator(".map.hit").count())) assert.ok(missed <= reach, `${missed} px away`);
+    assert.equal(await page.locator(".map.hit").count(), 1, `${missed} px away`);
     await close();
   }
 });
@@ -318,16 +325,22 @@ async function photograph() {
   address = server.address;
   browser = await chromium.launch();
   let failed = 0;
-  for (const { name, body } of tests) {
-    const start = Date.now();
-    try {
-      const note = await body();
-      console.log(`pass ${String(Date.now() - start).padStart(6)} ms  ${name}${note ? ` (${note})` : ""}`);
-    } catch (error) {
-      failed++;
-      console.log(`FAIL ${String(Date.now() - start).padStart(6)} ms  ${name}\n${error.message}`);
+  // Three at a time: each has its own page and none of them measures time.
+  const waiting = [...tests];
+  const run = async () => {
+    while (waiting.length) {
+      const { name, body } = waiting.shift();
+      const start = Date.now();
+      try {
+        const note = await body();
+        console.log(`pass ${String(Date.now() - start).padStart(6)} ms  ${name}${note ? ` (${note})` : ""}`);
+      } catch (error) {
+        failed++;
+        console.log(`FAIL ${String(Date.now() - start).padStart(6)} ms  ${name}\n${error.message}`);
+      }
     }
-  }
+  };
+  await Promise.all([run(), run(), run()]);
   if (pictures) await photograph();
   await browser.close();
   server.stop();

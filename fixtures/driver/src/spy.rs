@@ -27,6 +27,46 @@ pub struct Seen {
     pub since: Option<Instant>,
 }
 
+/// What reached the resident lately and when, to explain a failure. Only which
+/// kind of thing it was: never a key, a letter or a name.
+static HEARD: Mutex<Vec<(Instant, &'static str)>> = Mutex::new(Vec::new());
+
+fn hear(what: &'static str) {
+    const ENOUGH: usize = 24;
+    let mut heard = HEARD.lock().unwrap();
+    if heard.len() == ENOUGH {
+        heard.remove(0);
+    }
+    heard.push((Instant::now(), what));
+}
+
+/// Milliseconds before now, and what happened.
+pub fn heard() -> String {
+    let heard = HEARD.lock().unwrap();
+    let each = heard
+        .iter()
+        .map(|(at, what)| format!("-{} {what}", at.elapsed().as_millis()));
+    each.collect::<Vec<_>>().join(", ")
+}
+
+fn kind_of(event: &Event) -> &'static str {
+    match event {
+        Event::Activate { .. } => "activate",
+        Event::Found { last: true, .. } => "found, last",
+        Event::Found { .. } => "found",
+        Event::ReadFailed { .. } => "read failed",
+        Event::Key(_) => "key",
+        Event::ScreenChanged => "screen changed",
+        Event::WindowMoved => "window moved",
+        Event::Clicked { .. } => "clicked",
+        Event::MenuOpened { .. } => "menu opened",
+        Event::ClickRefused { .. } => "click refused",
+        Event::CaptureLost(_) => "capture lost",
+        Event::Tick => "tick",
+        Event::Stop => "stop",
+    }
+}
+
 #[derive(Clone, Default)]
 pub struct Eyes(Arc<Mutex<Seen>>);
 
@@ -87,15 +127,18 @@ impl Spy {
 
 impl Host for Spy {
     fn shortcut(&mut self, index: usize) {
+        hear("shortcut");
         self.resident.shortcut(index);
         self.look();
     }
     fn event(&mut self, event: Event) {
+        hear(kind_of(&event));
         self.resident.event(event);
         self.look();
     }
     fn key(&mut self, key: u32, scan: u32, up: bool) -> bool {
         let swallow = self.resident.key(key, scan, up);
+        hear(if up { "key up" } else { "key down" });
         self.look();
         swallow
     }
@@ -103,6 +146,7 @@ impl Host for Spy {
         self.resident.deadline()
     }
     fn foreground_changed(&mut self) {
+        hear("front");
         self.resident.foreground_changed();
         self.look();
     }
@@ -110,14 +154,17 @@ impl Host for Spy {
         self.resident.message_over();
     }
     fn desktop_switched(&mut self) {
+        hear("desktop");
         self.resident.desktop_switched();
         self.look();
     }
     fn reload(&mut self) {
+        hear("reload");
         self.resident.reload();
         self.look();
     }
     fn lend(&mut self) {
+        hear("lend");
         self.resident.lend();
     }
     fn status(&self) -> u32 {
@@ -134,6 +181,7 @@ impl Host for Spy {
         self.resident.taskbar_restarted();
     }
     fn display_changed(&mut self) {
+        hear("display");
         self.resident.display_changed();
         self.look();
     }

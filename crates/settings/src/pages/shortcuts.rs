@@ -10,7 +10,7 @@ use crate::pen::Pen;
 use crate::state::{State, spoken};
 use crate::view::{Control, Id, Touch};
 
-const TOP: i32 = 76;
+const TOP: i32 = 66;
 const ROW: i32 = 76;
 const KEYS: i32 = 256;
 const WORDS: i32 = LEFT + KEYS + 20;

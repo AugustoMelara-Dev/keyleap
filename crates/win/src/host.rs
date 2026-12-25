@@ -38,7 +38,8 @@ pub trait Host {
     fn reload(&mut self);
     /// Lets go of the shortcuts until `reload` or another window in front.
     fn lend(&mut self);
-    /// 1 when paused; otherwise a bit for each shortcut that is taken, from bit 1.
+    /// 1 when paused; otherwise a bit for each shortcut that is taken, from bit
+    /// 1, and `SHOWING`.
     fn status(&self) -> u32;
     fn menu(&self) -> Vec<(MenuItem, &'static str)>;
     fn chosen(&mut self, item: MenuItem);
@@ -72,6 +73,8 @@ pub(crate) const TRAY: u32 = WM_APP + 3;
 /// From the settings window, which is another process.
 pub(crate) const RELOAD: u32 = WM_APP + 4;
 pub(crate) const STATUS: u32 = WM_APP + 5;
+/// In the answer to `STATUS`: there are labels on screen.
+pub const SHOWING: u32 = 1 << 16;
 /// `NIN_SELECT | NINF_KEY`, which the bindings leave out.
 const NIN_KEYSELECT: u32 = NIN_SELECT | 1;
 /// The settings window wants to hear a shortcut.

@@ -112,6 +112,13 @@ pub fn search_hint(tongue: Tongue) -> &'static str {
     }
 }
 
+pub fn no_match(tongue: Tongue) -> &'static str {
+    match tongue {
+        Tongue::English => "Not found",
+        Tongue::Spanish => "No está",
+    }
+}
+
 pub fn scroll_hint(tongue: Tongue) -> &'static str {
     match tongue {
         Tongue::English => "J K to scroll, D U by half a page, Esc to stop",

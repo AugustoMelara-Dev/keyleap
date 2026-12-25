@@ -50,6 +50,21 @@ const CAPITAL: f32 = 0.668;
 
 /// Draws a label in `place`. `scale` in percent.
 pub fn label(canvas: &mut Canvas<'_>, place: Rect, text: &str, typed: usize, scale: i32, palette: &Palette) {
+    let clicks = text.chars().count() == typed + 1;
+    key(canvas, place, text, typed, clicks, scale, palette);
+}
+
+/// The same, for a letter that may lead to more letters: `clicks` says whether
+/// the next one is the last.
+pub fn key(
+    canvas: &mut Canvas<'_>,
+    place: Rect,
+    text: &str,
+    typed: usize,
+    clicks: bool,
+    scale: i32,
+    palette: &Palette,
+) {
     let s = scale as f32 / 100.0;
     let px = |value: f32| (value * s).round().max(1.0);
     let line = px(palette.line_width as f32);
@@ -81,15 +96,17 @@ pub fn label(canvas: &mut Canvas<'_>, place: Rect, text: &str, typed: usize, sca
         canvas.fill(&[block], palette.accent);
         canvas.fill(&[square], palette.accent);
     }
-    if remaining == 1 {
-        let leg = cut - px(2.0);
+    if clicks {
+        let leg = cut - px(0.5);
         let tip = vec![(left, top), (left + leg, top), (left, top + leg)];
         canvas.fill(&[tip], palette.accent);
     }
 
     let size = LETTER_SIZE * s;
     let capital = (size * CAPITAL).round();
-    let baseline = top + ((bottom - top - capital) / 2.0).floor() + capital;
+    // Away from the exact line, where rounding would draw the same letter in
+    // two ways depending on its place.
+    let baseline = top + ((bottom - top - capital) / 2.0).floor() + capital - 0.01;
     let mut letter = [0u8; 4];
     for (i, character) in text.chars().enumerate() {
         let character = character.to_ascii_uppercase().encode_utf8(&mut letter);
@@ -151,8 +168,21 @@ pub fn icon(canvas: &mut Canvas<'_>, size: i32, mark: Mark, palette: &Palette) {
         Mark::Problem => ("!", palette.on_accent),
         Mark::Paused => return,
     };
+    if mark == Mark::On && palette.line_width > 1 {
+        // A contrast theme may paint the wall behind with our own colour.
+        let inner = plate(
+            line,
+            line,
+            s - line,
+            s - line,
+            cut - line * 0.586,
+            (radius - line).max(0.0),
+        );
+        canvas.fill(&[plate(0.0, 0.0, s, s, cut, radius)], palette.line);
+        canvas.fill(&[inner], palette.plate);
+    }
     if mark == Mark::On {
-        let leg = cut - (1.5 * unit).round();
+        let leg = cut - (0.5 * unit).round();
         canvas.fill(&[vec![(0.0, 0.0), (leg, 0.0), (0.0, leg)]], palette.accent);
     }
     let letter = 14.0 * unit;
@@ -179,18 +209,19 @@ pub fn frame(canvas: &mut Canvas<'_>, rect: Rect, chosen: bool, scale: i32, pale
         sides(canvas, inner(line * 3), line, palette.plate);
     } else {
         sides(canvas, rect, line, palette.line);
-        sides(canvas, inner(line), line, palette.plate);
+        sides(canvas, inner(line), line * 2, palette.plate);
     }
 }
 
 /// The edges of a grid cell: a light and a dark pixel side by side, so that one
-/// of them shows on any background. Neighbours draw the other half.
-pub fn rule(canvas: &mut Canvas<'_>, r: Rect, palette: &Palette) {
+/// of them shows on any background. Neighbours draw the other half. `part` in
+/// percent: the lines guide, and what is below matters more.
+pub fn rule(canvas: &mut Canvas<'_>, r: Rect, part: i32, palette: &Palette) {
     let (light, dark) = (palette.letter, palette.plate);
-    canvas.fill_rect(Rect::new(r.left, r.top, r.right, r.top + 1), light);
-    canvas.fill_rect(Rect::new(r.left, r.bottom - 1, r.right, r.bottom), dark);
-    canvas.fill_rect(Rect::new(r.left, r.top, r.left + 1, r.bottom), light);
-    canvas.fill_rect(Rect::new(r.right - 1, r.top, r.right, r.bottom), dark);
+    canvas.tint(Rect::new(r.left, r.top, r.right, r.top + 1), light, part);
+    canvas.tint(Rect::new(r.left, r.bottom - 1, r.right, r.bottom), dark, part);
+    canvas.tint(Rect::new(r.left, r.top, r.left + 1, r.bottom), light, part);
+    canvas.tint(Rect::new(r.right - 1, r.top, r.right, r.bottom), dark, part);
 }
 
 /// One line of text in a box: the search line and the notices.
@@ -210,7 +241,9 @@ impl Bar<'_> {
         if !self.aside.is_empty() {
             width += 24.0 * s + Font::Text.width(self.aside, BAR_TEXT * s);
         }
-        (width.ceil() as i32, (40 * scale + 50) / 100)
+        // A place to write keeps its size: it does not dance with each letter.
+        let least = if self.cursor { 280.0 * s } else { 0.0 };
+        (width.max(least).ceil() as i32, (40 * scale + 50) / 100)
     }
 
     pub fn draw(&self, canvas: &mut Canvas<'_>, place: Rect, scale: i32, palette: &Palette) {

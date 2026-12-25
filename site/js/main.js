@@ -1,7 +1,7 @@
 import load, { Keyleap } from "./core/keyleap_page.js";
-import { Desktop, paint } from "./desktop.js";
+import { density, Desktop, paint } from "./desktop.js";
 import { Keyboard } from "./keyboard.js";
-import { listenToMap } from "./map.js";
+import { listenToMap, mapPicture } from "./map.js";
 import { notes } from "./notes.js";
 
 const byId = (id) => document.getElementById(id);
@@ -49,6 +49,10 @@ function start(what, polite = false) {
   desktop.measure();
   keyboard.started(what, polite);
   core.activate(what);
+  if (what === "grid") {
+    const { width, height, data } = mapPicture(density());
+    core.setUnder(width, height, data);
+  }
 }
 
 /** The letters that lead somewhere, one button for each. */

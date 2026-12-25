@@ -93,6 +93,8 @@ pub struct State {
     pub system: System,
     pub section: Section,
     pub resident: Resident,
+    /// There are labels on screen, over this window too.
+    pub showing: bool,
     /// The shortcut that waits for its new keys.
     pub recording: Option<usize>,
     pub note: Option<(usize, Note)>,
@@ -115,6 +117,7 @@ impl State {
             system,
             section: Section::Shortcuts,
             resident: Resident::NotRunning,
+            showing: false,
             recording: None,
             note: None,
             too_few: false,
@@ -155,6 +158,15 @@ impl State {
         };
         let ours = if dark { paint::DARK } else { paint::LIGHT };
         self.system.contrast.unwrap_or(ours)
+    }
+
+    /// The one that `Theme::Auto` did not choose.
+    pub fn other_theme(&self) -> Theme {
+        if self.system.dark {
+            Theme::Dark
+        } else {
+            Theme::Light
+        }
     }
 
     /// What is wrong with a shortcut, if anything is.

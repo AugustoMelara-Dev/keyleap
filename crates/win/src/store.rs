@@ -12,7 +12,7 @@ use windows::Win32::Foundation::*;
 use windows::Win32::UI::WindowsAndMessaging::*;
 use windows::core::{PCWSTR, w};
 
-use crate::host::{LEND, RELOAD, STATUS};
+use crate::host::{LEND, RELOAD, SHOWING, STATUS};
 
 pub fn settings_file() -> Option<PathBuf> {
     let folder = std::env::var_os("APPDATA").filter(|v| !v.is_empty())?;
@@ -85,6 +85,8 @@ pub enum Resident {
     /// `taken` has a bit for each shortcut that another program keeps.
     Running {
         taken: u32,
+        /// There are labels on screen.
+        showing: bool,
     },
 }
 
@@ -109,6 +111,9 @@ pub fn resident_status() -> Resident {
     match answer as u32 {
         _ if sent.0 == 0 => Resident::NotRunning,
         1 => Resident::Paused,
-        bits => Resident::Running { taken: bits >> 1 },
+        bits => Resident::Running {
+            taken: (bits & !SHOWING) >> 1,
+            showing: bits & SHOWING != 0,
+        },
     }
 }

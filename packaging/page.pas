@@ -2,6 +2,11 @@
   installs, so nothing jumps. The pages of Inno stay hidden below. Sizes are the
   ones at 100 %. }
 
+const
+  WM_CHANGEUISTATE = $0127;
+  UIS_SET = 1;
+  UISF_HIDEFOCUS = 1;
+
 var
   Heading, How, OrPress, JustYou, Installing: TNewStaticText;
   StartMenu: TNewCheckBox;
@@ -20,6 +25,13 @@ end;
 function IsUpdate: Boolean;
 begin
   Result := WizardForm.PrevAppDir <> '';
+end;
+
+{ The one that is here now, or nothing. }
+function OldVersion: String;
+begin
+  Result := '';
+  RegQueryStringValue(HKCU, 'Software\Microsoft\Windows\CurrentVersion\Uninstall\{#AppGuid}_is1', 'DisplayVersion', Result);
 end;
 
 function WantsStartMenu: Boolean;
@@ -42,9 +54,11 @@ begin
     I := I + 1;
   Image.BackColor := clNone;
   Theme := 'light';
+  if IsDarkInstallMode then
+    Theme := 'dark'
   { A contrast theme turns dark mode off, but its window can be black. }
-  if IsDarkInstallMode or (HighContrastActive and (GetSysColor(5) and $FF < $80)) then
-    Theme := 'dark';
+  else if HighContrastActive and (GetSysColor(5) and $FF < $80) then
+    Theme := 'contrast';
   Path := Format('%s-%s-%d.png', [Name, Theme, Scales[I]]);
   ExtractTemporaryFile(Path);
   Stream := TFileStream.Create(ExpandConstant('{tmp}\') + Path, fmOpenRead);
@@ -98,7 +112,11 @@ begin
 end;
 
 procedure InitializeWizard;
+var
+  Old: String;
 begin
+  { Windows shows the dotted lines of the focus once somebody uses Tab. }
+  SendMessage(WizardForm.Handle, WM_CHANGEUISTATE, UIS_SET or (UISF_HIDEFOCUS shl 16), 0);
   WizardForm.ClientWidth := Px(640);
   WizardForm.ClientHeight := Px(368);
   WizardForm.KeyPreview := True;
@@ -142,6 +160,19 @@ begin
   OrPress.Left := Px(196);
   OrPress.Width := Px(108);
   JustYou := Text(CustomMessage('JustYou'), 308, 14, True);
+  if IsUpdate then begin
+    Old := OldVersion;
+    Heading.Caption := CustomMessage('NewTitle');
+    How.Caption := CustomMessage('NewHow');
+    if (Old <> '') and (Old <> '{#AppVersion}') then
+      How.Caption := FmtMessage(CustomMessage('NewVersion'), [Old, '{#AppVersion}']) + #13#10 + How.Caption;
+    Heading.AdjustHeight;
+    How.AdjustHeight;
+    { Without the check box, the text goes down to the button. }
+    How.Top := Px(232) - How.Height;
+    Heading.Top := How.Top - Px(12) - Heading.Height;
+    JustYou.Visible := False;
+  end;
   Installing := Text(CustomMessage('Installing'), 256, 14, True);
   Installing.Visible := False;
   WizardForm.ProgressGauge.Parent := WizardForm;
@@ -169,7 +200,7 @@ begin
   KeyPanel.BringToFront;
   OrPress.Visible := Asking;
   StartMenu.Visible := Asking and not IsUpdate;
-  JustYou.Visible := Asking;
+  JustYou.Visible := Asking and not IsUpdate;
   Installing.Visible := not Asking;
   WizardForm.ProgressGauge.Visible := not Asking;
 end;

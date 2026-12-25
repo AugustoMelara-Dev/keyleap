@@ -27,8 +27,9 @@ window.inside = {
   },
 
   /** Every whole label on the overlay: its letters and where it is, in CSS
-   * pixels of the window. */
-  labels() {
+   * pixels of the window. With `anyTip`, also the ones that lead to more
+   * letters instead of a click: their corner has another colour. */
+  labels(anyTip = false) {
     const overlay = document.querySelector(".overlay");
     if (overlay.hidden) return [];
     const scale = Math.round(devicePixelRatio * 100);
@@ -46,7 +47,8 @@ window.inside = {
       const wanted = new Uint32Array(new Uint8ClampedArray(picture.bytes()).buffer);
       // Only solid pixels: the edges mix with what is under them.
       const solid = [];
-      for (let i = 0; i < wanted.length; i++) if (wanted[i] >>> 24 === 255) solid.push(i);
+      const tip = (i) => anyTip && (i % w) + Math.floor(i / w) < h / 2;
+      for (let i = 0; i < wanted.length; i++) if (wanted[i] >>> 24 === 255 && !tip(i)) solid.push(i);
       search: for (let y = 0; y + h <= height; y++) {
         next: for (let x = 0; x + w <= width; x++) {
           for (const i of solid) {

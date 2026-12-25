@@ -81,15 +81,14 @@ const EFFORT: [i64; SPOTS] = [0, 1, 3, 4, 5, 5, 6, 16, 16, 9];
 fn spots(target: Rect, (width, height): (i32, i32), screen: &Rect) -> [Rect; SPOTS] {
     let middle = target.top + (target.height() - height) / 2;
     let tuck = height / 4;
-    let gap = height / 10;
     let center = target.center().x - width / 2;
     [
-        (target.left - width - gap, middle),
+        (target.left - width, middle),
         (center, target.bottom - tuck),
         (target.left - tuck, target.bottom - tuck),
         (center, target.top - height + tuck),
         (target.left - tuck, target.top - height + tuck),
-        (target.right + gap, middle),
+        (target.right, middle),
         (target.left, target.bottom - height),
         (target.right - width / 2, target.bottom - height / 2),
         (target.right - width / 2, target.top - height / 2),
@@ -296,10 +295,7 @@ mod tests {
         let link = Rect::sized(200, 200, 120, 18);
         let label = place(&[link])[0];
         assert_eq!(label.intersect(&link).area(), 0);
-        assert!(
-            (1..=4).contains(&(link.left - label.right)),
-            "beside it and apart"
-        );
+        assert_eq!(label.right, link.left);
     }
 
     #[test]

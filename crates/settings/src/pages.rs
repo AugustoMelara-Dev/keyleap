@@ -89,7 +89,9 @@ pub fn draw_control(
     };
     let pen = &mut pen;
     if state.welcome.is_some() {
-        return welcome::draw_control(state, pen, control, touch);
+        // The next key goes to the labels, not to what has the focus.
+        let focus = touch.focus && !state.showing;
+        return welcome::draw_control(state, pen, control, Touch { focus, ..touch });
     }
     match control.id {
         Id::Heading => heading(state, pen, control.place),
@@ -148,7 +150,7 @@ fn heading(state: &State, pen: &mut Pen<'_, '_>, place: Rect) {
     let tongue = state.tongue();
     let (first, second) = sentence(state);
     let ink = pen.style(Font::Title, 22, pen.colors.ink);
-    let quiet = pen.style(Font::Title, 22, pen.colors.second);
+    let quiet = pen.style(quieter(pen), 22, pen.colors.second);
     let end = pen.left(ink, place, say(tongue, first));
     pen.left(
         quiet,
@@ -158,6 +160,15 @@ fn heading(state: &State, pen: &mut Pen<'_, '_>, place: Rect) {
         },
         say(tongue, second),
     );
+}
+
+/// Where every text has the same colour, the second sentence is lighter in weight.
+fn quieter(pen: &Pen<'_, '_>) -> Font {
+    if pen.colors.second == pen.colors.ink {
+        Font::Body
+    } else {
+        Font::Title
+    }
 }
 
 fn nav(pen: &mut Pen<'_, '_>, control: &Control, touch: Touch) {

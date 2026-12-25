@@ -129,11 +129,39 @@ pub(crate) fn choose(window: HWND, items: &[&str]) -> Option<usize> {
         for (i, item) in items.iter().enumerate() {
             let _ = AppendMenuW(menu, MF_STRING, i + 1, &HSTRING::from(*item));
         }
+        // No room at the left for marks that never come.
+        let plain = MENUINFO {
+            cbSize: size_of::<MENUINFO>() as u32,
+            fMask: MIM_STYLE,
+            dwStyle: MNS_NOCHECK,
+            ..Default::default()
+        };
+        let _ = SetMenuInfo(menu, &plain);
         let _ = GetCursorPos(&mut at);
+        // The menu goes above the icon, or beside it, never over it.
+        let who = NOTIFYICONIDENTIFIER {
+            cbSize: size_of::<NOTIFYICONIDENTIFIER>() as u32,
+            hWnd: window,
+            uID: 1,
+            ..Default::default()
+        };
+        let place = Shell_NotifyIconGetRect(&who).ok();
+        let around = TPMPARAMS {
+            cbSize: size_of::<TPMPARAMS>() as u32,
+            rcExclude: place.unwrap_or_default(),
+        };
+        if let Some(place) = place {
+            at = POINT {
+                x: (place.left + place.right) / 2,
+                y: place.top,
+            };
+        }
         // Without this the menu stays when the person clicks elsewhere.
         let _ = SetForegroundWindow(window);
-        let flags = TPM_RETURNCMD | TPM_NONOTIFY | TPM_RIGHTBUTTON;
-        let chosen = TrackPopupMenu(menu, flags, at.x, at.y, None, window, None);
+        let flags =
+            TPM_RETURNCMD | TPM_NONOTIFY | TPM_RIGHTBUTTON | TPM_CENTERALIGN | TPM_BOTTOMALIGN | TPM_VERTICAL;
+        let around = place.is_some().then_some(&raw const around);
+        let chosen = TrackPopupMenuEx(menu, flags.0, at.x, at.y, window, around);
         let _ = DestroyMenu(menu);
         (chosen.0 as usize).checked_sub(1)
     }

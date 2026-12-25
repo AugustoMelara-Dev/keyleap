@@ -255,7 +255,9 @@ impl Worker<'_> {
             }
             match self.automation.read(&window, &self.screens, purpose) {
                 Ok(mut reading) => {
-                    if let Some(all) = &mut together {
+                    if let Some(all) = &mut together
+                        && !reading.elements.is_empty()
+                    {
                         all.append(&mut reading.elements);
                         continue;
                     }

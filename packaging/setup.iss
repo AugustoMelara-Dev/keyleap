@@ -16,9 +16,11 @@
 #define RunKey "Software\Microsoft\Windows\CurrentVersion\Run"
 #define ApprovedKey "Software\Microsoft\Windows\CurrentVersion\Explorer\StartupApproved\Run"
 
+#define AppGuid "{6A0B0F5E-6C1D-4C39-9C2B-7B5B3C1E5D27}"
+
 [Setup]
 ; Never changes, not even with the name: an upgrade finds the old one by it.
-AppId={{6A0B0F5E-6C1D-4C39-9C2B-7B5B3C1E5D27}
+AppId={{#AppGuid}
 AppName={#AppName}
 AppVersion={#AppVersion}
 AppVerName={#AppName}
@@ -95,6 +97,12 @@ en.Install=Install
 es.Install=Instalar
 en.Update=Update
 es.Update=Actualizar
+en.NewTitle=A new version is ready
+es.NewTitle=Hay una versión nueva
+en.NewVersion=From %1 to %2.
+es.NewVersion=De la %1 a la %2.
+en.NewHow=Your shortcuts and settings stay as they are.
+es.NewHow=Tus atajos y ajustes quedan como están.
 en.OrPress=or press K
 es.OrPress=o apretá la K
 en.StartMenu=Add to the Start menu

@@ -19,7 +19,7 @@ mod verify;
 mod windows_list;
 
 pub use desktop::Desktop;
-pub use host::{Host, now, quit, run};
+pub use host::{Host, SHOWING, now, quit, run};
 pub use overlay::Look;
 pub use programs::*;
 pub use store::{Resident as ResidentStatus, borrow_shortcuts, load, resident_status, save, settings_file};

@@ -11,6 +11,7 @@ pub mod grid;
 pub mod keys;
 pub mod labels;
 pub mod layout;
+pub mod lens;
 pub mod name;
 pub mod paint;
 pub mod raster;

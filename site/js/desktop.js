@@ -4,7 +4,7 @@
 const CLICKABLE = "a[href], button, input:not([type=checkbox]), label, [data-scrolls]";
 
 /** Device pixels per CSS pixel. The core works in device pixels. */
-const density = () => window.devicePixelRatio || 1;
+export const density = () => window.devicePixelRatio || 1;
 
 /** The part of an element that shows, in device pixels from the top left of the
  * document, so that scrolling the page does not move anything. */

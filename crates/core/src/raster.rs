@@ -91,6 +91,23 @@ impl Canvas<'_> {
         }
     }
 
+    /// Lets some of what is below show. `part` in percent.
+    pub fn tint(&mut self, rect: Rect, color: Color, part: i32) {
+        let inside = rect.intersect(&Rect::new(0, 0, self.width, self.height));
+        for y in inside.top..inside.bottom {
+            for x in inside.left..inside.right {
+                self.blend(x, y, color, part as f32 / 100.0);
+            }
+        }
+    }
+
+    /// One pixel, `0x00RRGGBB`.
+    pub fn set(&mut self, x: i32, y: i32, color: u32) {
+        if (0..self.width).contains(&x) && (0..self.height).contains(&y) {
+            self.pixels[(y * self.width + x) as usize] = 0xFF00_0000 | color;
+        }
+    }
+
     /// Fills closed outlines. Where they overlap, they add up.
     pub fn fill(&mut self, outlines: &[Vec<(f32, f32)>], color: Color) {
         let edges: Vec<Edge> = outlines

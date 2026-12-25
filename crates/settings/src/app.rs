@@ -20,6 +20,8 @@ const RESIDENT: &str = "keyleap.exe";
 const SOON: u32 = 200;
 /// How often the first run asks how the resident is.
 const PULSE: u32 = 500;
+/// The same while it runs: the hint follows the labels.
+const QUICK_PULSE: u32 = 120;
 
 struct App {
     state: State,
@@ -45,11 +47,16 @@ fn resident_path() -> Option<PathBuf> {
 
 impl App {
     fn ask(&mut self) {
-        self.state.set_resident(match resident_status() {
+        self.state.showing = false;
+        let resident = match resident_status() {
             ResidentStatus::NotRunning => Resident::NotRunning,
             ResidentStatus::Paused => Resident::Paused,
-            ResidentStatus::Running { taken } => Resident::Running { taken },
-        });
+            ResidentStatus::Running { taken, showing } => {
+                self.state.showing = showing;
+                Resident::Running { taken }
+            }
+        };
+        self.state.set_resident(resident);
     }
 
     fn act(&mut self, effects: Vec<Effect>) {
@@ -209,7 +216,9 @@ impl Window for App {
         if self.asking {
             Some(SOON)
         } else {
-            self.state.welcome.is_some().then_some(PULSE)
+            let runs = matches!(self.state.resident, Resident::Running { .. });
+            let pulse = if runs { QUICK_PULSE } else { PULSE };
+            self.state.welcome.is_some().then_some(pulse)
         }
     }
 

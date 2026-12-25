@@ -18,7 +18,7 @@ pub struct Theme {
     pub labels: &'static Palette,
 }
 
-pub const THEMES: [Theme; 2] = [
+pub const THEMES: [Theme; 3] = [
     Theme {
         name: "light",
         background: Color(0xFCFCFD),
@@ -37,6 +37,17 @@ pub const THEMES: [Theme; 2] = [
         divider: Color(0x34363B),
         border: Color(0x7B7F88),
         field: Color(0x131416),
+        labels: &LIGHT,
+    },
+    // A contrast theme with a black window: every line in the colour of the text.
+    Theme {
+        name: "contrast",
+        background: Color(0x000000),
+        ink: Color(0xFFFFFF),
+        second: Color(0xFFFFFF),
+        divider: Color(0xFFFFFF),
+        border: Color(0xFFFFFF),
+        field: Color(0x000000),
         labels: &LIGHT,
     },
 ];

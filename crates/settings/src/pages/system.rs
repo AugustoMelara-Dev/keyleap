@@ -8,8 +8,9 @@ use crate::pen::Pen;
 use crate::state::State;
 use crate::view::{Control, Id, LANGUAGES, Touch};
 
-const START: i32 = 84;
-const LANGUAGE: i32 = 172;
+const START: i32 = 76;
+const LANGUAGE: i32 = 174;
+const PRIVACY: i32 = 304;
 
 pub fn controls(state: &State) -> Vec<Control> {
     let tongue = state.tongue();
@@ -34,8 +35,14 @@ pub fn draw(state: &State, pen: &mut Pen<'_, '_>) {
     let help = Rect::new(LEFT + 34, START + 32, RIGHT, START + 52);
     pen.left(quiet, help, say(tongue, copy::START_UP_HELP));
     group(state, pen, LANGUAGE, RIGHT, copy::LANGUAGE, "");
-    let place = Rect::new(LEFT, 436, RIGHT, 456);
-    pen.left(quiet, place, say(tongue, copy::PRIVACY));
+    group(state, pen, PRIVACY, RIGHT, copy::PRIVACY, "");
+    let help = Rect::new(LEFT, PRIVACY + 26, RIGHT, PRIVACY + 46);
+    pen.left(quiet, help, say(tongue, copy::PRIVACY_HELP));
+    // Between one thing and the next, like in the shortcuts.
+    for next in [LANGUAGE, PRIVACY] {
+        let divider = pen.colors.divider;
+        pen.rule(Rect::sized(LEFT, next - 24, RIGHT - LEFT, 0), divider);
+    }
 }
 
 pub fn draw_control(state: &State, pen: &mut Pen<'_, '_>, control: &Control, touch: Touch) {

@@ -3,7 +3,7 @@
 use keyleap_core::geometry::Rect;
 use keyleap_core::raster::Font;
 
-use super::SIZE;
+use super::{SIZE, quieter};
 use crate::copy::{self, PRACTICE, STEPS, say};
 use crate::keycaps;
 use crate::pen::Pen;
@@ -79,10 +79,10 @@ pub fn controls(state: &State) -> Vec<Control> {
         let place = Rect::sized(end + 24, KEYS + (KEYS_HEIGHT - 40) / 2, width, 40);
         all.push(Control::button(Id::Fix, place, name));
     }
-    let bottom = Rect::sized(LEFT, BOTTOM, 208, 44);
+    let bottom = Rect::sized(LEFT, BOTTOM, width, 44);
     if ready {
         all.push(Control::button(Id::Finish, bottom, say(tongue, copy::FINISH)));
-        let place = Rect::sized(bottom.right + 32, BOTTOM + 6, 240, 32);
+        let place = Rect::sized(bottom.right + GAP, BOTTOM + 6, 240, 32);
         let on = state.system.starts_with_windows;
         all.push(Control::check(
             Id::StartUp,
@@ -91,7 +91,9 @@ pub fn controls(state: &State) -> Vec<Control> {
             on,
         ));
     } else {
-        let place = Rect::sized(LEFT, BOTTOM, 96, 44);
+        // The word starts where everything else does.
+        let word = Font::Text.width(say(tongue, copy::SKIP), 14.0).ceil() as i32;
+        let place = Rect::sized(LEFT - 12, BOTTOM + 6, word + 24, 32);
         all.push(Control::button(Id::Skip, place, say(tongue, copy::SKIP)));
     }
     all
@@ -112,7 +114,11 @@ pub fn draw(state: &State, pen: &mut Pen<'_, '_>) {
     } else if trouble == Some(Trouble::Starting) {
         pen.left(quiet, row(LEFT), say(tongue, copy::STARTING));
     } else {
-        let help = if ready { copy::REMEMBER } else { copy::THEN_TYPE };
+        let help = match (ready, state.showing) {
+            (true, _) => copy::REMEMBER,
+            (false, true) => copy::NOW_TYPE,
+            (false, false) => copy::THEN_TYPE,
+        };
         pen.left(quiet, row(after_keys(state)), say(tongue, help));
     }
     if welcome.by_hand {
@@ -133,16 +139,17 @@ pub fn draw_control(state: &State, pen: &mut Pen<'_, '_>, control: &Control, tou
             let below = Rect::new(place.left, place.top + 48, place.right, place.top + 96);
             let ink = pen.style(Font::Title, 40, c.ink);
             pen.left(ink, top, say(tongue, first));
-            let quiet = pen.style(Font::Title, 40, c.second);
+            let quiet = pen.style(quieter(pen), 40, c.second);
             pen.left(quiet, below, say(tongue, second));
         }
         Id::Practice(i) if welcome.done[i] => {
-            pen.solid(place, c.ink);
-            let style = pen.style(Font::Text, 20, c.background);
+            // Done is behind: what is left to press weighs more.
+            pen.outlined(place, c.background, c.divider, 1);
+            let style = pen.style(Font::Text, 20, c.second);
             let wide = style.width(&control.name) + 32;
             let left = place.left + (place.width() - wide) / 2;
             let middle = place.center().y;
-            pen.check_mark(Rect::sized(left, middle - 11, 22, 22), c.background);
+            pen.check_mark(Rect::sized(left, middle - 11, 22, 22), c.second);
             let words = Rect {
                 left: left + 32,
                 ..place
@@ -158,6 +165,6 @@ pub fn draw_control(state: &State, pen: &mut Pen<'_, '_>, control: &Control, tou
         Id::StartUp => {
             pen.check_box(place, control.checked, &control.name, touch);
         }
-        _ => pen.button(place, &control.name, touch),
+        _ => pen.link(place, &control.name, touch),
     }
 }

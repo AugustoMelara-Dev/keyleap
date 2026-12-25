@@ -7,6 +7,7 @@ mod picture;
 use keyleap_core::config::Config;
 use keyleap_core::geometry::{Point, Rect, Screen};
 use keyleap_core::keys::{Code, Key, Modifiers};
+use keyleap_core::lens::Picture as Under;
 use keyleap_core::paint::{DARK, LABEL_HEIGHT, LABEL_PADDING, LETTER_WIDTH, LIGHT, Palette};
 use keyleap_core::raster::Color;
 use keyleap_core::scene::Scene;
@@ -57,6 +58,8 @@ pub struct Keyleap {
     palette: Palette,
     /// The one element whose label the page draws by itself, larger.
     apart: Option<TargetId>,
+    /// What the page shows where the grid goes, to enlarge a part of it.
+    under: Option<(Rect, Vec<u32>)>,
 }
 
 fn settings(alphabet: &str) -> Settings {
@@ -85,6 +88,7 @@ impl Keyleap {
             tongue: Tongue::choose(config.language, language),
             palette: DARK,
             apart: None,
+            under: None,
         }
     }
 
@@ -130,10 +134,21 @@ impl Keyleap {
             _ => Activation::Labels(Scope::ActiveWindow),
         };
         self.apart = None;
+        self.under = None;
         self.handle(Event::Activate {
             what,
             screen: self.screen.area,
         });
+    }
+
+    /// What is in sight, as `ImageData` has it: call it after opening the grid.
+    #[wasm_bindgen(js_name = setUnder)]
+    pub fn set_under(&mut self, width: i32, height: i32, bytes: &[u8]) {
+        let place = Rect::sized(self.screen.area.left, self.screen.area.top, width, height);
+        let pixel = |p: &[u8]| u32::from_be_bytes([0, p[0], p[1], p[2]]);
+        let pixels: Vec<u32> = bytes.chunks_exact(4).map(pixel).collect();
+        let whole = pixels.len() == width.max(0) as usize * height.max(0) as usize;
+        self.under = whole.then_some((place, pixels));
     }
 
     /// Four numbers and a name for each element; its place in the list is its
@@ -242,7 +257,11 @@ impl Keyleap {
             view => view,
         };
         let scene = Scene::of(&view, &screens, self.tongue).into_iter().next()?;
-        Some(Picture::of(&scene, &self.palette))
+        let under = self
+            .under
+            .as_ref()
+            .map(|(area, pixels)| Under { area: *area, pixels });
+        Some(Picture::of(&scene, &self.palette, under))
     }
 
     /// The label of the element set apart, as it is after the letters typed.
@@ -263,7 +282,7 @@ impl Keyleap {
 
     /// A notice, where the app puts them.
     pub fn message(&self, text: &str) -> Picture {
-        Picture::of(&Scene::message(text, self.screen), &self.palette)
+        Picture::of(&Scene::message(text, self.screen), &self.palette, None)
     }
 }
 

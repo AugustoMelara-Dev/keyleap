@@ -9,7 +9,7 @@ use windows::Win32::UI::Input::KeyboardAndMouse::*;
 use crate::expected::percentile;
 use crate::hands::*;
 use crate::modes;
-use crate::spy::{Eyes, Seen};
+use crate::spy::{Eyes, Seen, heard};
 
 pub const DOT: VIRTUAL_KEY = VK_OEM_PERIOD;
 
@@ -25,6 +25,7 @@ impl Report {
             Err(why) => {
                 self.failed += 1;
                 println!("FAIL  {name}: {why}");
+                println!("      before that: {}", heard());
             }
         }
     }

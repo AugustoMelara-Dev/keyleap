@@ -1,6 +1,7 @@
 //! Pixels on their way to a canvas of the page.
 
 use keyleap_core::geometry::Rect;
+use keyleap_core::lens::Picture as Under;
 use keyleap_core::paint::{self, LABEL_HEIGHT, LABEL_PADDING, LETTER_WIDTH, Mark, Palette};
 use keyleap_core::raster::Canvas;
 use keyleap_core::scene::Scene;
@@ -51,10 +52,10 @@ impl Picture {
         }
     }
 
-    pub fn of(scene: &Scene, palette: &Palette) -> Self {
+    pub fn of(scene: &Scene, palette: &Palette, under: Option<Under<'_>>) -> Self {
         let place = scene.bounds();
         Picture::new(place, |canvas| {
-            scene.draw(canvas, (place.left, place.top), palette)
+            scene.draw(canvas, (place.left, place.top), palette, under)
         })
     }
 

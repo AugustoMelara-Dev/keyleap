@@ -50,11 +50,11 @@ pub(crate) fn unchanged(
         if moved(&element.reported, &rect_of(rect)) {
             return Err(Refusal::Moved);
         }
-        let still = match &element.row {
-            Some(row) => is_the_same_row(automation, element, row, others),
-            None => has_the_same_neighbours(automation, element, others),
-        };
-        if !still {
+        let row = element.row.as_ref();
+        let still = row.is_none_or(|row| is_the_same_row(automation, element, row, others));
+        // The cell of a table, or a row with the name of another, may say
+        // nothing. What is around it does.
+        if !still || !has_the_same_neighbours(automation, element, others) {
             return Err(Refusal::Gone);
         }
         Ok(now)
@@ -74,7 +74,7 @@ unsafe fn is_the_same_row(automation: &Automation, element: &Element, row: &Row,
     };
     let namesake = |other: &Element| other.is_row() && other.name == row.name && !itself(other);
     let tells_apart = !row.name.as_str().is_empty() && !others.iter().any(namesake);
-    if tells_apart && element.is_row() && element.name == row.name {
+    if tells_apart && element.is_row() {
         // Its own name, already compared.
         return true;
     }
@@ -136,7 +136,8 @@ type Around = Vec<Vec<ForeignText>>;
 
 /// To each side.
 const NEIGHBOURS: usize = 2;
-const LEVELS: usize = 4;
+/// From a button to its cell, its line, its table and the item that holds it.
+const LEVELS: usize = 6;
 /// Elements to look at inside a neighbour without a name, like a paragraph.
 const INSIDE: usize = 12;
 
@@ -156,7 +157,7 @@ impl Near {
         let names: Vec<_> = elements.iter().map(|e| (e.kind.0, e.name.clone())).collect();
         let around = |who: usize, level: usize| {
             let element: &Element = &elements[who];
-            if element.row.is_some() || element.writes {
+            if element.writes {
                 return Around::new();
             }
             let mut spot = spots[who].as_ref();
@@ -175,7 +176,7 @@ impl Near {
         };
         let known = tell_apart(&names, LEVELS, around);
         for (element, levels) in elements.iter_mut().zip(known) {
-            let needed = !levels.is_empty() && element.row.is_none() && !element.writes;
+            let needed = !levels.is_empty() && !element.writes;
             element.near = needed.then(|| Arc::new(Near(levels)));
         }
     }

@@ -16,7 +16,8 @@ use crate::kinds::*;
 use crate::same::{Near, Spot};
 use crate::windows_list::{Visible, class_of, rect_of};
 
-/// The item of a list that an element is in, or is.
+/// The closest item that an element is in, or is: one of a list or, in a
+/// table, the cell.
 pub(crate) struct Row {
     /// With everything inside it cached.
     pub reference: IUIAutomationElement,
@@ -41,7 +42,7 @@ pub(crate) struct Element {
     pub name: ForeignText,
     pub window: HWND,
     pub row: Option<Arc<Row>>,
-    /// For the ones outside of rows with a name that others have too.
+    /// For the ones with a name that others have too.
     pub near: Option<Arc<Near>>,
     /// What holds the tiny field of an editor. What is around its text is still
     /// the place to write in.
@@ -306,7 +307,6 @@ impl Walk<'_> {
     unsafe fn visit(&mut self, root: &IUIAutomationElement) {
         let start = Place {
             row: None,
-            in_line: false,
             spot: None,
             clip: self.visible.area,
             holder: None,
@@ -322,19 +322,11 @@ impl Walk<'_> {
                     .GetCachedChildren()
                     .and_then(|all| (0..all.Length()?).map(|i| all.GetElement(i)).collect())
                     .unwrap_or_default();
-                // The cells of a table are items too, but it is the line that says
-                // what a button in one of them is for.
-                let cell = place.in_line && kind == UIA_DataItemControlTypeId;
-                if is_item(kind) && !cell {
+                if is_item(kind) {
                     place.row = Some(Arc::new(Row {
                         reference: element.clone(),
                         name: name_of(&element),
                     }));
-                }
-                if kind == UIA_DataItemControlTypeId {
-                    place.in_line = true;
-                } else if [UIA_TableControlTypeId, UIA_DataGridControlTypeId].contains(&kind) {
-                    place.in_line = false;
                 }
                 let _ = self.consider(&element, kind, &place, &children);
                 if kind == UIA_DocumentControlTypeId {
@@ -451,8 +443,6 @@ impl Walk<'_> {
 #[derive(Clone)]
 struct Place {
     row: Option<Arc<Row>>,
-    /// That row is a line of a table, and no other table is in between.
-    in_line: bool,
     spot: Option<Rc<Spot>>,
     /// What the panels around it let see.
     clip: Rect,

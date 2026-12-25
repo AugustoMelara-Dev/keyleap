@@ -37,7 +37,10 @@ pub fn controls(state: &State) -> Vec<Control> {
     });
     let mut all: Vec<Control> = Control::radios(places.collect(), Some(state.section as usize)).collect();
     let (first, second) = sentence(state);
-    let name = format!("{} {}", say(tongue, first), say(tongue, second));
+    let mut name = format!("{} {}", say(tongue, first), say(tongue, second));
+    if state.section == Section::Windows {
+        name = format!("{name} {}", system::spoken(state));
+    }
     all.push(Control::text(Id::Heading, Rect::new(LEFT, 24, RIGHT, 56), name));
     all.extend(match state.section {
         Section::Shortcuts => shortcuts::controls(state),

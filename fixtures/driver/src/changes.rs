@@ -11,12 +11,16 @@ use crate::tries::{Asking, Landing, label_named, land};
 
 /// The name on the label, and what the page says that a click on it reached.
 /// Of several with one name, the first.
-const CASES: [(&str, &str); 7] = [
+const CASES: [(&str, &str); 11] = [
     ("Buy now", "Buy now"),
     ("Letter", "Letter"),
     ("Song", "Song"),
     ("Delete", "Delete Ana"),
     ("Archive", "Archive Ana"),
+    ("Undo", "Undo Ana"),
+    ("Share", "Share Ana"),
+    ("Cancel", "Cancel Ana"),
+    ("Book", "Book Mon 3"),
     ("report.docx", "report first"),
     ("Remove", "Remove Cid"),
 ];

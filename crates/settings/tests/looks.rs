@@ -79,6 +79,28 @@ fn every_state_draws_and_nothing_is_cut() {
     }
 }
 
+/// The ring of the focus goes around what the control says, not over it.
+#[test]
+fn the_focus_hides_nothing() {
+    for language in TONGUES {
+        for (name, state) in all(language) {
+            for c in pages::controls(&state).iter().filter(|c| c.role != Role::Text) {
+                let draw = |focus| {
+                    let touch = Touch {
+                        focus,
+                        ..Touch::default()
+                    };
+                    control(&state, &LIGHT, 100, c, touch)
+                };
+                let (without, with) = (draw(false), draw(true));
+                let inside = (6..with.height - 6).flat_map(|y| (6..with.width - 6).map(move |x| (x, y)));
+                let changed = inside.filter(|&(x, y)| with.at(x, y) != without.at(x, y)).count();
+                assert!(changed < 20, "{name} {language} {:?} lost {changed} pixels", c.id);
+            }
+        }
+    }
+}
+
 #[test]
 fn nothing_hides_behind_a_control_or_leaves_the_window() {
     let inside =
@@ -102,6 +124,16 @@ fn nothing_hides_behind_a_control_or_leaves_the_window() {
                 }
             }
         }
+    }
+}
+
+#[test]
+fn a_screen_reader_can_say_the_version() {
+    for language in TONGUES {
+        let windows = all(language).into_iter().find(|(name, _)| *name == "windows");
+        let controls = pages::controls(&windows.unwrap().1);
+        let version = env!("CARGO_PKG_VERSION");
+        assert!(controls.iter().any(|c| c.name.contains(version)), "{language}");
     }
 }
 

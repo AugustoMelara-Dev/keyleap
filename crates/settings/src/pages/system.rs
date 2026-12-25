@@ -62,6 +62,18 @@ pub fn draw(state: &State, pen: &mut Pen<'_, '_>) {
     }
 }
 
+/// What the page says without a control, for who cannot see it.
+pub fn spoken(state: &State) -> String {
+    let tongue = state.tongue();
+    let version = copy::version(tongue);
+    let said = [
+        say(tongue, copy::PRIVACY_HELP),
+        &version,
+        say(tongue, copy::VERSION_HELP),
+    ];
+    said.join(" ").replacen(&version, &format!("{version}."), 1)
+}
+
 fn name_and_help(pen: &mut Pen<'_, '_>, top: i32, name: &str, help: &str) {
     pen.left(pen.plain(), Rect::new(LEFT, top + 14, RIGHT, top + 36), name);
     pen.left(pen.quiet(), Rect::new(LEFT, top + 40, RIGHT, top + 60), help);
@@ -70,9 +82,10 @@ fn name_and_help(pen: &mut Pen<'_, '_>, top: i32, name: &str, help: &str) {
 pub fn draw_control(state: &State, pen: &mut Pen<'_, '_>, control: &Control, touch: Touch) {
     match control.id {
         Id::StartUp => {
+            // First, because its ring paints what it goes around.
+            pen.switch(control.place, control.checked, touch);
             let help = say(state.tongue(), copy::START_UP_HELP);
             name_and_help(pen, row(0).top, &control.name, help);
-            pen.switch(control.place, control.checked, touch);
         }
         Id::Language(i) => {
             pen.choice(control.place, control.checked, touch);

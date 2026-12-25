@@ -19,6 +19,11 @@
   [role=combobox] { position: absolute; width: 300px; height: 36px; border: 1px solid; }
   [role=combobox] button { position: absolute; top: 4px; left: 120px; width: 60px; height: 28px; padding: 0; }
   td { width: 90px; height: 30px; }
+  .far { position: absolute; left: 850px; top: 20px; }
+  .far section { width: 330px; }
+  .far li { height: 34px; }
+  .far li button { width: auto; height: auto; }
+  .far li table { display: inline-table; }
   .side { position: absolute; left: 480px; top: 20px; }
   #switch { position: fixed; right: 0; top: 0; width: 200px; height: 100vh; background: gainsboro; }
 </style>
@@ -34,6 +39,12 @@
   <section style="height:220px" id="feed"></section>
   <section><div role="combobox" tabindex="0" aria-label="Team" aria-expanded="false" data-says="Team"><button aria-label="Drop Norway" data-says="Drop Norway">x</button></div></section>
   <section><ul style="margin:0;padding:0"><li><a href="#lamp">Blue lamp</a> <span id="clock">0</span></li></ul></section>
+</div>
+<div class="far">
+  <section style="height:80px"><table role="treegrid" aria-label="Branches" id="branches"></table></section>
+  <section style="height:80px"><ul style="margin:0;padding:0" id="nested"></ul></section>
+  <section style="height:80px"><table id="orders"></table></section>
+  <section><table role="grid" aria-label="Rooms"><tr aria-label="Room A" id="rooms"></tr></table></section>
 </div>
 <div id="switch"></div>
 <script>
@@ -61,6 +72,21 @@
       row.cells[0].textContent = people[i] ?? "";
       row.cells[1].firstChild.dataset.says = `Archive ${people[i]}`;
     });
+    for (const [id, what] of [["branches", "Undo"], ["nested", "Share"], ["orders", "Cancel"]]) {
+      [...find(`#${id}`).querySelectorAll("tr:has(button), li")].forEach((line, i, all) => {
+        const at = id === "nested" ? Math.floor(i / 2) : i;
+        line.hidden = at >= people.length;
+        const who = line.querySelector("[data-who]");
+        if (who) who.textContent = people[at] ?? "";
+        line.querySelector("button").dataset.says = `${what} ${people[at]}`;
+      });
+    }
+    // The line stays the same and only what is in its cells changes.
+    [...find("#rooms").cells].forEach((cell, i) => {
+      const day = `${["Mon", "Tue"][i]} ${(changed ? 10 : 3) + i}`;
+      cell.firstChild.textContent = day;
+      cell.lastChild.dataset.says = `Book ${day}`;
+    });
     const feed = ["Cid", "Dan", "Eva", "Fay", "Gus"].slice(changed ? 1 : 0);
     [...find("#feed").children].forEach((post, i) => {
       post.firstChild.textContent = feed[i];
@@ -70,6 +96,10 @@
   for (let i = 0; i < 2; i++) {
     find("#cards").insertAdjacentHTML("beforeend", `<div class="card"><span></span> <button>Delete</button></div>`);
     find("#table").insertAdjacentHTML("beforeend", `<tr><td></td><td><button>Archive</button></td></tr>`);
+    find("#branches").insertAdjacentHTML("beforeend", `<tr><td role="gridcell" data-who></td><td role="gridcell"><button>Undo</button></td></tr>`);
+    find("#nested").insertAdjacentHTML("beforeend", `<li><span data-who></span> <table><tr><td><button>Share</button></td></tr></table></li>`);
+    find("#orders").insertAdjacentHTML("beforeend", `<tr aria-label="Order"><td data-who></td><td><button>Cancel</button></td></tr>`);
+    find("#rooms").insertAdjacentHTML("beforeend", `<td role="gridcell"><span></span><button>Book</button></td>`);
     find("#files").insertAdjacentHTML("beforeend", `<div role="treeitem" tabindex="0" aria-label="report.docx"><span></span></div>`);
   }
   for (let i = 0; i < 4; i++) {

@@ -111,6 +111,8 @@ impl Automation {
             let subtree = request(&uia)?;
             subtree.SetTreeScope(TreeScope_Subtree)?;
             let seen = uia.CreatePropertyCondition(UIA_IsOffscreenPropertyId, &VARIANT::from(false))?;
+            // Without what an app does not call a control: a third of a long page.
+            let seen = uia.CreateAndCondition(&seen, &uia.ControlViewCondition()?)?;
             subtree.SetTreeFilter(&seen)?;
             let in_sight = uia.CreateTreeWalker(&seen)?;
             let panels = subtree.Clone()?;
@@ -163,12 +165,20 @@ impl Automation {
             x: center.x,
             y: center.y,
         };
+        let started = std::time::Instant::now();
         // SAFETY: as in `read`.
         let hit = unsafe {
             self.uia
                 .ElementFromPointBuildCache(point, &self.single)
                 .and_then(|hit| hit.CachedBoundingRectangle())
         };
+        eprintln!(
+            "HIT {:?} kind {} page {} {:?} -> {hit:?}",
+            started.elapsed(),
+            element.kind.0,
+            element.in_page,
+            element.reported
+        );
         hit.ok().map(rect_of)
     }
 

@@ -164,6 +164,9 @@ if ($question) {
     Start-Sleep 3
     Test-That 'Enter keeps it' ((Test-Path $resident) -and (Get-Ours))
     Set-Look 'dark'
+    # Another window, which would come to the front between one of ours and the next.
+    $other = Start-Process notepad -PassThru
+    Start-Sleep 2
     Start-Process "$app\unins000.exe"
     $question = Find-Window $name 'Remove'
     Test-That 'it asks again, in dark' $question
@@ -180,6 +183,7 @@ if ($window) {
     Save-Picture $window "$Evidence\uninstall-3.png"
     Send-Key $window '{ENTER}'
 }
+if ($other) { $other | Stop-Process -ErrorAction SilentlyContinue }
 Test-NothingLeft
 
 '--- Silently, from start to end'

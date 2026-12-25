@@ -2,27 +2,12 @@
 
 **Ola:** 6 · Todo lo que se puede hacer sin Augusto está hecho. La app, la página, el instalador y los borradores del lanzamiento están en la rama `claude/compassionate-cerf-hb4w7p`. Nada se publicó.
 
-**Siguiente paso exacto:** Augusto prueba en su laptop (`PROBAR-EN-MI-LAPTOP.md`), elige el nombre y sigue `LANZAR.md`.
+**Siguiente paso exacto:** Augusto prueba en su laptop (`PROBAR-EN-MI-LAPTOP.md`), renombra el repo a `tagleap` y sigue `LANZAR.md`.
 
 **Dónde está todo:** instalador y versión portable, artefacto `package` de la última corrida de `package`; video y capturas, artefacto `films` de la última de `windows`. Duran 7 días. Los números, en `mediciones.md`.
 
 ## Bloqueado por Augusto
-1. **El nombre.** Mientras tanto sigue Keyleap, que está libre en crates.io y winget. Tiene dos repos chicos con el mismo nombre en GitHub y se parece a keyhop, un rival. Las diez opciones, de mejor a peor:
-
-| Nombre | Cómo suena | GitHub | crates.io | winget |
-|---|---|---|---|---|
-| **TagLeap** (la que recomiendo) | tag-lip | 0 | libre | libre |
-| TagHop | tag-jop | 1, plugin de Neovim, 0 estrellas | libre | libre |
-| HintTap | jint-tap | 0 | libre | libre |
-| LetterTag | léter-tag | 0 | libre | libre |
-| TapHint | tap-jint | 0 | libre | libre |
-| TagReach | tag-rich | 0 | libre | libre |
-| LetterHop | léter-jop | 0 exactos, una app probable | libre | libre |
-| HandTap | jand-tap | 0 | libre | libre |
-| TapReach | tap-rich | 1, 0 estrellas | libre | libre |
-| LetterTap | léter-tap | 1, 0 estrellas | libre | libre |
-
-   Nadie buscó en registros de marcas: hay que hacerlo antes de publicar.
+1. **El nombre es TagLeap** (Augusto pidió que lo eligiera yo). Todo el código, la página y el instalador ya lo usan. Faltan dos cosas que son suyas: renombrar el repo en GitHub a `tagleap`, porque los enlaces ya apuntan ahí, y buscarlo en TMview y la USPTO, incluida la marca LEAPTAG de 2007. Está libre en crates.io, winget, npm y PyPI; el dominio tagleap.com es de un revendedor.
 2. **La laptop:** dos monitores, teclado en español, apps con sesión y los tiempos de verdad.
 3. **GitHub:** encender *Private vulnerability reporting* y confirmar la verificación en dos pasos, que SignPath pide.
 4. **Publicar:** unir a `main`, la página, la versión, winget, SignPath y los anuncios.

@@ -77,3 +77,8 @@
 | 2026-12-25 | La prueba del auditor queda en `packaging/newcomer.ps1` y corre con el instalador | Hace lo que haría alguien que solo leyó el README |
 | 2026-12-25 | El desinstalador borra también el aviso de inicio que anota Windows (`RunNotification`) | Apareció en ARM64 y la app promete no dejar nada |
 | 2026-12-25 | Los jueces visuales pararon en la cuarta ronda, sin llegar a 9 en todas las superficies | Es el límite puesto. Notas en ESTADO.md. Después de esa ronda solo se arregló la letra tapada de la barra de tareas |
+| 2026-12-25 | El nombre es TagLeap | Augusto pidió que lo eligiera yo. Dice lo que hace, y era el más libre de los diez |
+| 2026-12-25 | Las etiquetas de una barra apretada van en una sola línea, corridas solo hacia los lados | En 14 ventanas reales se tapaban entre sí: Firefox 40 veces, ahora 0; VS Code 97, ahora 12; Explorador 98, ahora 88 |
+| 2026-12-25 | En la cuadrícula, las letras respetan el tamaño elegido aunque tapen algo | Un juez pidió achicarlas a 175 %. Quien agranda la pantalla necesita letras grandes |
+| 2026-12-25 | La barra del instalador se dibuja a mano, y el desinstalador no tiene barra | La de Windows es verde, un color que acá no dice nada, y quitar tarda un instante |
+| 2026-12-25 | En la página, el mapa muestra cuadros sin letras hasta que se abre la cuadrícula | Letras que todavía no responden engañarían |

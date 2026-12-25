@@ -236,6 +236,12 @@ pub fn frame(canvas: &mut Canvas<'_>, rect: Rect, chosen: bool, scale: i32, pale
         .min(rect.height() / 2)
         .max(1);
     let thick = (2 * scale / 100).max(1) + line * 2;
+    // In a contrast theme the borders of every button are like its letters.
+    let (halo, ink) = if palette.line_width > 1 {
+        (palette.plate, palette.accent)
+    } else {
+        (palette.line, palette.plate)
+    };
     for (x, y) in [(0, 0), (1, 0), (0, 1), (1, 1)] {
         let corner = |by: i32| {
             let (long, thick) = (long + line - by, thick - by * 2);
@@ -258,10 +264,10 @@ pub fn frame(canvas: &mut Canvas<'_>, rect: Rect, chosen: bool, scale: i32, pale
             [across, down]
         };
         for part in corner(0) {
-            canvas.fill_rect(part, palette.plate);
+            canvas.fill_rect(part, halo);
         }
         for part in corner(line) {
-            canvas.fill_rect(part, palette.line);
+            canvas.fill_rect(part, ink);
         }
     }
 }

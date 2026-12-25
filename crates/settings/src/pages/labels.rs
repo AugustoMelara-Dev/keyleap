@@ -179,7 +179,11 @@ pub fn draw_control(state: &State, pen: &mut Pen<'_, '_>, control: &Control, tou
     let letters: String = state.config.alphabet.chars().take(2).collect();
     match control.id {
         Id::Letter(_) => {
-            let color = if control.checked { c.ink } else { c.second };
+            // Full, like every other thing that is on.
+            if control.checked {
+                pen.solid(place, if touch.pressed { c.second } else { c.ink });
+            }
+            let color = if control.checked { c.background } else { c.second };
             let font = if control.checked { Font::Title } else { Font::Body };
             let style = pen.style(font, 16, color);
             pen.centered(style, place, &control.name);

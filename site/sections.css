@@ -117,6 +117,10 @@ main > section + section {
     stroke: GrayText;
   }
 
+  .map .water {
+    stroke: color-mix(in srgb, Canvas 70%, GrayText);
+  }
+
   .map .street {
     stroke: GrayText;
     stroke-width: 1;

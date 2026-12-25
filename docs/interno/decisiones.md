@@ -61,3 +61,5 @@
 | 2026-12-25 | Cuando no hay lugar para todas las etiquetas, todas van al mismo punto de su elemento | Con 984 celdas a 200 % quedaban 12 escondidas |
 | 2026-12-25 | Los ajustes guardan una copia si el archivo cambió por fuera, y siempre devuelven los atajos | Un disco lleno dejaba la app sin atajos |
 | 2026-12-25 | Límite conocido: una hoja de cientos de celdas muy chicas que el navegador entrega en dos partes puede mostrar etiquetas sobre la celda vecina | Escribirlas toca la celda correcta. Corregirlo empeoraba otros casos |
+| 2026-12-25 | Antes de un clic en una página se pregunta tres veces, con 25 ms entre una y otra, qué hay en el punto | Chromium contesta al instante con lo que sabía y recién después busca. En Edge un clic llegó a lo que tapaba el botón (corrida 51714220701). Cuesta unos 50 ms por clic |
+| 2026-12-25 | Un menú recibe letras cuando sus entradas llevan 75 ms quietas, y 300 ms si todavía esconde alguna | En la película, el menú «New» del Explorador se leyó a medio abrir y tres entradas quedaron sin letra |

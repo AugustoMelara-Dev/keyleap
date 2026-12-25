@@ -76,6 +76,16 @@ jobs:
         with:
           name: package
           path: out
+      # This machine opens the welcome of Windows itself over everything.
+      - name: Get past the first screen of Windows
+        shell: pwsh
+        run: |
+          Get-Process WWAHost, UserOOBEBroker, CloudExperienceHost* -ErrorAction SilentlyContinue |
+            ForEach-Object { "closing $($_.ProcessName)"; $_ | Stop-Process -Force }
+          Start-Sleep 3
+          if (-not (Get-Process explorer -ErrorAction SilentlyContinue)) { Start-Process explorer }
+          Start-Sleep 5
+          Get-Process | Where-Object MainWindowTitle | Format-Table ProcessName, MainWindowTitle
       - name: Install, use, update and remove it
         timeout-minutes: 8
         shell: pwsh

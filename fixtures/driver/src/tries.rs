@@ -138,6 +138,33 @@ pub fn tick_from_behind(eyes: &Eyes, opened: &Opened) -> Result<String, String> 
     }
 }
 
+/// Browsers may answer late what is on a point. Each round goes from a button
+/// that is completely covered to one that is not, which leaves the wrong answer
+/// ready for the next.
+pub fn half_covered(asking: Asking, app: &Opened) -> Result<String, String> {
+    const TIMES: usize = 8;
+    let mut landings = Landings::default();
+    for _ in 0..TIMES {
+        for name in ["Covered", "Half covered"] {
+            face(app.window);
+            asking.labels()?;
+            let named = |seen: &Seen| label_named(seen, name, asking.area).is_some();
+            let seen = asking.eyes.wait(1500, named).ok_or("no label on it")?;
+            let label = label_named(&seen, name, asking.area).ok_or("no label on it")?;
+            landings.count(name, land(app, name, &label));
+            asking.close()?;
+        }
+    }
+    let refused = landings.nowhere.iter().filter(|name| name.starts_with("Covered"));
+    match (landings.right, refused.count()) {
+        (TIMES, TIMES) if landings.wrong.is_empty() => Ok(format!("{TIMES} times")),
+        _ => Err(format!(
+            "{} right, wrong {:?}, nothing {:?}",
+            landings.right, landings.wrong, landings.nowhere
+        )),
+    }
+}
+
 #[derive(Default)]
 pub struct Landings {
     pub right: usize,

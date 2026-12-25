@@ -112,7 +112,8 @@ unsafe fn texts(row: &IUIAutomationElement) -> Vec<ForeignText> {
     found
 }
 
-const ASK_AGAIN: Duration = Duration::from_millis(15);
+/// Longer than the pages of these tests take to say what is on a point.
+const ASK_AGAIN: Duration = Duration::from_millis(25);
 
 /// A point where a click reaches this element and nothing else.
 pub(crate) fn safe_point(
@@ -120,23 +121,30 @@ pub(crate) fn safe_point(
     element: &Element,
     others: &[Element],
 ) -> Result<Point, Refusal> {
-    let ours = |&point: &Point| under(automation, element, others, point, true) == Under::Ours;
-    let mut points = click_points(&element.area);
-    if element.in_page && element.kind == UIA_HyperlinkControlTypeId {
-        let of_link = link_points(&element.area);
-        // Chromium answers with what it knew, and looks for the truth meanwhile.
-        // On two lines it matters: other points may be between them.
-        if of_link != points {
-            for _ in 0..3 {
-                if ours(&of_link[0]) {
-                    return Ok(of_link[0]);
-                }
-                std::thread::sleep(ASK_AGAIN);
-            }
+    let ours = |point: Point| under(automation, element, others, point, true) == Under::Ours;
+    let points = if element.in_page && element.kind == UIA_HyperlinkControlTypeId {
+        link_points(&element.area)
+    } else {
+        click_points(&element.area)
+    };
+    // Chromium answers at once with what it knew, or with a guess from the
+    // rectangles, and only then asks the page. The first answer may miss what
+    // covers the element, or say that there is something where there is not.
+    let settled = |point: Point| {
+        ours(point);
+        (0..2).all(|_| {
+            std::thread::sleep(ASK_AGAIN);
+            ours(point)
+        })
+    };
+    let reaches = |&point: &Point| {
+        if element.in_page {
+            settled(point)
+        } else {
+            ours(point)
         }
-        points = of_link;
-    }
-    points.into_iter().find(ours).ok_or(Refusal::Covered)
+    };
+    points.into_iter().find(reaches).ok_or(Refusal::Covered)
 }
 
 /// A point where the wheel turns this panel and not one inside it. Some apps

@@ -343,6 +343,10 @@ fn measure(app: &mut App, eyes: &Eyes, out: &Path, report: &mut Report, row: &mu
         let result = tries::tick_from_behind(eyes, &opened);
         report.check("a box that moves with the focus, from behind", result);
     }
+    if app.name == "edge" || app.name == "chrome" {
+        let result = tries::half_covered(asking, &opened);
+        report.check("a button half covered, again and again", result);
+    }
     case.click(report, row, &places);
     row.write(app.name, out);
     case.rest(report, row);

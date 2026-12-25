@@ -223,8 +223,9 @@ fn pieces(view: &View<'_>, screen: Screen, screens: &[Screen], tongue: Tongue) -
             .max_by_key(|s| (shared(s, rect), std::cmp::Reverse(s.area.left)));
         most.is_some_and(|most| most.area == screen.area)
     };
-    let grown = |rect: &Rect| {
-        let by = (4 * screen.scale / 100).max(1);
+    // The marks of one match stay clear of the marks of the next.
+    let grown = |rect: &Rect, chosen: bool| {
+        let by = (if chosen { 4 } else { 1 } * screen.scale / 100).max(1);
         let rect = Rect::new(rect.left - by, rect.top - by, rect.right + by, rect.bottom + by);
         rect.intersect(&screen.area)
     };
@@ -256,9 +257,10 @@ fn pieces(view: &View<'_>, screen: Screen, screens: &[Screen], tongue: Tongue) -
             for (order, &index) in query.matches.iter().enumerate().rev() {
                 let rect = &entries[index].target.rect;
                 if here(rect) && !query.is_blank() {
+                    let chosen = order == query.selected;
                     pieces.push(Piece::Frame {
-                        rect: grown(rect),
-                        chosen: order == query.selected,
+                        rect: grown(rect, chosen),
+                        chosen,
                     });
                 }
             }

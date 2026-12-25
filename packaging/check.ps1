@@ -175,6 +175,8 @@ if ($window) { Save-Picture $window "$Evidence\uninstall-2.png" }
 $window = Find-Window $name 'Nothing was left behind.' 30
 Test-That 'it says that it is done' $window
 if ($window) {
+    $handle = [IntPtr]$window.Current.NativeWindowHandle
+    Test-That 'in front of the rest' (Wait-Until -Seconds 2 { [Native.User]::GetForegroundWindow() -eq $handle })
     Save-Picture $window "$Evidence\uninstall-3.png"
     Send-Key $window '{ENTER}'
 }

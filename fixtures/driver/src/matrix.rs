@@ -343,7 +343,6 @@ fn measure(app: &mut App, eyes: &Eyes, out: &Path, report: &mut Report, row: &mu
     let speed = speed.map(|(half, most)| format!("p50 {half:.0} ms, p95 {most:.0} ms, {ROUNDS} times"));
     report.check("speed", speed);
     row.write(app.name, out);
-    crate::probe::run(opened.window);
     if app.name == "wpf" {
         let result = tries::tick_from_behind(eyes, &opened);
         report.check("a box that moves with the focus, from behind", result);

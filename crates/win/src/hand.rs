@@ -21,7 +21,7 @@ use crate::verify::{safe_point, unchanged, wheel_point, window_at};
 use crate::windows_list::{is_above_us, on_screen};
 
 /// How long after a click a menu may take to show up.
-const MENU_LIMIT: Duration = Duration::from_millis(900);
+const MENU_LIMIT: Duration = Duration::from_millis(2000);
 const MENU_PAUSE: Duration = Duration::from_millis(25);
 
 pub(crate) enum Job {

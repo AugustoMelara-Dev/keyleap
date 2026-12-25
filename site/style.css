@@ -191,6 +191,13 @@ kbd {
   height: 28px;
 }
 
+/* The theme already has its own accent, on every label. */
+@media (forced-colors: active) {
+  .brand img {
+    filter: grayscale(1);
+  }
+}
+
 .hero {
   padding-block: 28px 0;
 }
@@ -281,9 +288,7 @@ html:not(.ready) :is(.caption, .notes),
 /* It leaves: not one more letter. */
 .letters button:last-child {
   grid-column-end: -1;
-  border-color: transparent;
   background: none;
-  color: var(--second);
   font-weight: 600;
 }
 

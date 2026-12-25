@@ -17,8 +17,9 @@
   background: none;
 }
 
+/* As close to its label as the boxes of the list to theirs. */
 .notes .bar button {
-  padding: 0 8px;
+  padding: 0 4px;
 }
 
 .notes button:hover {
@@ -35,8 +36,8 @@
   grid-column: 1 / -1;
   display: flex;
   align-items: center;
-  gap: 30px;
-  padding: 8px 16px 8px 24px;
+  gap: 38px;
+  padding: 8px 16px 8px 28px;
   border-bottom: 1px solid var(--divider);
 }
 

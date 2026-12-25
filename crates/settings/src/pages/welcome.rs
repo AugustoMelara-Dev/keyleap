@@ -130,11 +130,7 @@ pub fn draw(state: &State, pen: &mut Pen<'_, '_>) {
             (false, true) => copy::NOW_TYPE,
             (false, false) => copy::THEN_TYPE,
         };
-        let style = if state.showing && !ready {
-            pen.plain()
-        } else {
-            quiet
-        };
+        let style = if ready { quiet } else { pen.plain() };
         pen.left(style, row(after_keys(state)), say(tongue, help));
     }
     if welcome.by_hand {
@@ -162,15 +158,10 @@ pub fn draw_control(state: &State, pen: &mut Pen<'_, '_>, control: &Control, tou
             // Done is behind: what is left to press weighs more.
             pen.outlined(place, c.background, c.divider, 1);
             let style = pen.style(Font::Text, 20, c.second);
-            let wide = style.width(&control.name) + 32;
-            let left = place.left + (place.width() - wide) / 2;
-            let middle = place.center().y;
-            pen.check_mark(Rect::sized(left, middle - 11, 22, 22), c.second);
-            let words = Rect {
-                left: left + 32,
-                ..place
-            };
-            pen.left(style, words, &control.name);
+            // The word stays where it was.
+            let left = place.center().x - style.width(&control.name) / 2 - 32;
+            pen.check_mark(Rect::sized(left, place.center().y - 11, 22, 22), c.second);
+            pen.centered(style, place, &control.name);
         }
         Id::Practice(_) => {
             pen.choice(place, false, touch);

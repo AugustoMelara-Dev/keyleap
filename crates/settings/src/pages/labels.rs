@@ -141,12 +141,13 @@ fn preview(state: &State, pen: &mut Pen<'_, '_>) {
     let (width, height) = label_size(state.config.size);
     let column = (RIGHT - PREVIEW) / 2;
     let quiet = pen.quiet();
-    for (i, caption) in [copy::AT_FIRST, copy::AFTER_ONE].into_iter().enumerate() {
+    let labels = examples(&state.config.alphabet);
+    let after = copy::after_typing(tongue, &labels[0][..1].to_uppercase());
+    for (i, caption) in [say(tongue, copy::AT_FIRST), &after].into_iter().enumerate() {
         let left = PREVIEW + 12 + i as i32 * column;
         let place = Rect::new(left, LETTERS, RIGHT, LETTERS + 20);
-        pen.left(quiet, place, say(tongue, caption));
+        pen.left(quiet, place, caption);
     }
-    let labels = examples(&state.config.alphabet);
     let line = pen.colors.divider;
     let backgrounds = [
         (Color(0xFFFFFF), Color(0x16171A)),

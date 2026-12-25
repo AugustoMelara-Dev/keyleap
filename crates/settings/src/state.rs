@@ -209,6 +209,9 @@ impl State {
     /// How to call a program: by its name, or by its file when it has none that
     /// we can write, or another one is called the same.
     pub fn title_of(&self, file: &str) -> String {
+        if file.eq_ignore_ascii_case("explorer.exe") {
+            return say(self.tongue(), copy::EXPLORER).to_owned();
+        }
         let title = self.titles.get(file).filter(|title| {
             let same = self.titles.values().filter(|other| other == title).count();
             same == 1 && !title.is_empty() && Font::Text.can_write(title)

@@ -131,7 +131,10 @@ pub fn draw_control(state: &State, pen: &mut Pen<'_, '_>, control: &Control, tou
                     if touch.hover {
                         pen.outlined(place, c.field, c.ink, 1);
                     }
-                    pen.centered(style, place, say(tongue, copy::OFF));
+                    // Its end is in line with the keys above and below.
+                    let word = say(tongue, copy::OFF);
+                    let left = place.right - style.width(word);
+                    pen.left(style, Rect { left, ..place }, word);
                 }
             }
         }

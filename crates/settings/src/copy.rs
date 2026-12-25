@@ -121,7 +121,14 @@ pub fn note(tongue: Tongue, note: Note) -> String {
 }
 
 pub const AT_FIRST: Pair = ("At first", "Al aparecer");
-pub const AFTER_ONE: Pair = ("After one key", "Con una tecla");
+pub fn after_typing(tongue: Tongue, letter: &str) -> String {
+    match tongue {
+        Tongue::English => format!("After typing {letter}"),
+        Tongue::Spanish => format!("Al escribir {letter}"),
+    }
+}
+/// Windows gives its file name in English in every language.
+pub const EXPLORER: Pair = ("File Explorer", "Explorador de archivos");
 /// Short words that any app has.
 pub const SAMPLES: [Pair; 3] = [("Save", "Abrir"), ("Send", "Copiar"), ("Open", "Pegar")];
 
@@ -211,8 +218,8 @@ pub const STEPS: [(Pair, Pair); 4] = [
 ];
 
 pub const THEN_TYPE: Pair = (
-    "Press this. A letter appears next to each button.",
-    "Presioná esto. Aparece una letra al lado de cada botón.",
+    "Press them together. A letter appears next to each button.",
+    "Presionalas juntas. Aparece una letra al lado de cada botón.",
 );
 pub const BY_HAND: Pair = (
     "That was by hand. Press the shortcut, then type the letters.",

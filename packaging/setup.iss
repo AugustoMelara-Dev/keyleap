@@ -154,3 +154,4 @@ Type: dirifempty; Name: "{app}"
 [Code]
 #include "close.pas"
 #include "page.pas"
+#include "remove.pas"

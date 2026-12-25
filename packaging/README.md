@@ -7,7 +7,8 @@
 | `look/` | Draws the icon and the pictures with the core, and writes them into the programs |
 | `setup.iss` | What gets installed, and every text |
 | `page.pas` | The only page |
-| `close.pas` | Closes the app before an update, and leaves nothing behind when removed |
+| `close.pas` | Closes the app before an update |
+| `remove.pas` | Asks once, removes everything and says so |
 | `desktop.ps1` | Hands and eyes for `check.ps1` |
 
 A program of ours gets its icon, version and manifest with a `build.rs` of one line, and `packaging` and `keyleap-core` as build dependencies:
@@ -31,4 +32,4 @@ fn main() {
 | One page of our own | Yes, in its script | Yes, with a plugin | Needs a program of our own around it |
 | Licence | Free, also for commercial use | zlib | MS-RL |
 
-Inno Setup leaves the copy of itself that uninstalls in the temporary folder until another installer runs. `close.pas` removes it.
+Inno Setup leaves the copy of itself that uninstalls in the temporary folder until another installer runs. `remove.pas` takes it away.

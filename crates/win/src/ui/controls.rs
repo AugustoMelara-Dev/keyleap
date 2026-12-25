@@ -20,6 +20,7 @@ thread_local! {
     /// Changing a control can bring us back here. The second time waits.
     static BUSY: Cell<bool> = const { Cell::new(false) };
     static HOVERED: Cell<isize> = const { Cell::new(0) };
+    static POINTER: Cell<Option<(i32, i32)>> = const { Cell::new(None) };
     static BY_HAND: Cell<bool> = const { Cell::new(false) };
 }
 
@@ -197,6 +198,15 @@ fn touch(window: HWND) -> Touch {
     }
 }
 
+/// Windows also says that the mouse moved when a window opens under it.
+fn has_moved() -> bool {
+    let mut now = POINT::default();
+    // SAFETY: the structure outlives the call.
+    let known = unsafe { GetCursorPos(&mut now) }.is_ok();
+    let before = POINTER.replace(Some((now.x, now.y)));
+    known && before.is_some_and(|before| before != (now.x, now.y))
+}
+
 fn hover(window: HWND, on: bool) {
     if (HOVERED.get() == window.0 as isize) == on {
         return;
@@ -255,7 +265,7 @@ unsafe extern "system" fn on_control(
                 return result;
             }
         }
-        WM_MOUSEMOVE => hover(window, true),
+        WM_MOUSEMOVE => hover(window, HOVERED.get() != 0 || has_moved()),
         WM_MOUSELEAVE => hover(window, false),
         WM_LBUTTONUP | WM_KEYUP => BY_HAND.set(from_this_computer()),
         _ => {}

@@ -160,6 +160,14 @@ if (-not $question) { Save-Picture ([Windows.Automation.AutomationElement]::Root
 if ($question) {
     Save-Picture $question "$Evidence\uninstall-1.png"
     Send-Key $question '{ENTER}'
+    Start-Sleep 3
+    Test-That 'Enter keeps it' ((Test-Path $resident) -and (Get-Ours))
+    Set-Look 'dark'
+    Start-Process "$app\unins000.exe"
+    $question = Find-Window $name 'Remove'
+    Test-That 'it asks again, in dark' $question
+    Save-Picture $question "$Evidence\uninstall-1-dark.png"
+    Send-Key $question '{TAB}{ENTER}'
 }
 $window = Find-Window $name "Removing $name" 5
 if ($window) { Save-Picture $window "$Evidence\uninstall-2.png" }

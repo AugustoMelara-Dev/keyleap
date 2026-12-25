@@ -7,10 +7,10 @@
 
 use std::path::Path;
 
-use keyleap_core::geometry::Rect;
-use keyleap_core::paint::{DARK, LIGHT, label};
-use keyleap_core::raster::{Color, Font};
-use keyleap_page::Picture;
+use tagleap_core::geometry::Rect;
+use tagleap_core::paint::{DARK, LIGHT, label};
+use tagleap_core::raster::{Color, Font};
+use tagleap_page::Picture;
 
 const BACKGROUND: Color = Color(0xFCFCFD);
 const INK: Color = Color(0x16171A);

@@ -1,3 +1,3 @@
 fn main() {
-    packaging::dress("keyleap.exe", keyleap_core::name::APP_NAME);
+    packaging::dress("tagleap.exe", tagleap_core::name::APP_NAME);
 }

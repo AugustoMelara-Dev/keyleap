@@ -17,8 +17,8 @@ const site = __dirname;
 const root = path.dirname(site);
 const target = path.resolve(root, process.env.CARGO_TARGET_DIR ?? "target");
 const out = path.join(root, "target", "site");
-const REPO = "https://github.com/AugustoMelara-Dev/keyleap";
-const HOME = "https://augustomelara-dev.github.io/keyleap/";
+const REPO = "https://github.com/AugustoMelara-Dev/tagleap";
+const HOME = "https://augustomelara-dev.github.io/tagleap/";
 
 const run = (program, ...args) =>
   execFileSync(program, args, {
@@ -53,8 +53,8 @@ function png(width, height, pixels) {
 }
 
 function core() {
-  run("cargo", "build", "--release", "--locked", "-p", "keyleap-page", "--lib", "--target", "wasm32-unknown-unknown");
-  const wasm = path.join(target, "wasm32-unknown-unknown", "release", "keyleap_page.wasm");
+  run("cargo", "build", "--release", "--locked", "-p", "tagleap-page", "--lib", "--target", "wasm32-unknown-unknown");
+  const wasm = path.join(target, "wasm32-unknown-unknown", "release", "tagleap_page.wasm");
   const flags = ["--target", "web", "--no-typescript", "--remove-name-section", "--remove-producers-section"];
   run("wasm-bindgen", ...flags, "--out-dir", path.join(out, "js", "core"), wasm);
 }
@@ -62,7 +62,7 @@ function core() {
 function art() {
   const folder = path.join(out, "art");
   fs.mkdirSync(folder, { recursive: true });
-  run("cargo", "run", "--quiet", "--locked", "-p", "keyleap-page", "--example", "art", "--", folder);
+  run("cargo", "run", "--quiet", "--locked", "-p", "tagleap-page", "--example", "art", "--", folder);
   for (const file of fs.readdirSync(folder)) {
     const [, name, width, height] = file.match(/^(.+)-(\d+)x(\d+)\.rgba$/);
     const pixels = fs.readFileSync(path.join(folder, file));

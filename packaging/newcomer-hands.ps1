@@ -164,12 +164,12 @@ function Get-Mine {
     foreach ($w in [Audit.Os]::All()) {
         if ($known[[string]$w.Handle] -or $w.W -lt 100 -or $w.H -lt 40) { continue }
         $p = Get-Process -Id $w.Pid -ErrorAction Ignore
-        if ($p -and ($p.ProcessName -eq $installerName -or $p.ProcessName -match '(?i)keyleap|setup|unins|\.tmp$')) { $w }
+        if ($p -and ($p.ProcessName -eq $installerName -or $p.ProcessName -match '(?i)tagleap|setup|unins|\.tmp$')) { $w }
     }
 }
 function Get-App {
     Get-Process -ErrorAction Ignore | Where-Object {
-        $_.ProcessName -match '(?i)^keyleap' -and $_.ProcessName -notmatch '(?i)setup|install|\.tmp$' -and $_.ProcessName -ne $installerName
+        $_.ProcessName -match '(?i)^tagleap' -and $_.ProcessName -notmatch '(?i)setup|install|\.tmp$' -and $_.ProcessName -ne $installerName
     }
 }
 $any = [Windows.Automation.Condition]::TrueCondition

@@ -2,7 +2,7 @@
 
 use std::cell::{Cell, RefCell};
 
-use keyleap_core::geometry::{Rect, next_row};
+use tagleap_core::geometry::{Rect, next_row};
 use windows::Win32::Foundation::*;
 use windows::Win32::Graphics::Gdi::*;
 use windows::Win32::System::LibraryLoader::GetModuleHandleW;

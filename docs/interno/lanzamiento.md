@@ -6,13 +6,13 @@ Borradores para que los reescribas con tus palabras. Nada de pedir ni comprar es
 
 | Qué | Dónde |
 |---|---|
-| GIF de 10 segundos | `docs/media/keyleap.gif` |
+| GIF de 10 segundos | `docs/media/tagleap.gif` |
 | Video de 30 segundos | artefacto `films` de la corrida que dice `ESTADO.md` |
-| Página para probarla sin instalar | https://augustomelara-dev.github.io/keyleap/ |
+| Página para probarla sin instalar | https://augustomelara-dev.github.io/tagleap/ |
 
 ## Show HN
 
-**Title:** Show HN: Keyleap – click anything in Windows by typing the letter on it
+**Title:** Show HN: TagLeap – click anything in Windows by typing the letter on it
 
 > Hi, I'm a student in Honduras. I wanted to stop reaching for the touchpad, so I made this.
 >
@@ -22,7 +22,7 @@ Borradores para que los reescribas con tus palabras. Nada de pedir ni comprar es
 >
 > It reads the keyboard, so I tried to earn that: the hook only exists while labels are on screen, there's no network code, and SECURITY.md says in which file to check each claim.
 >
-> You can try it in the browser first; the page runs the same Rust code compiled to WASM: https://augustomelara-dev.github.io/keyleap/
+> You can try it in the browser first; the page runs the same Rust code compiled to WASM: https://augustomelara-dev.github.io/tagleap/
 >
 > It isn't signed yet, so Windows warns you. It's MIT. Similar tools exist (Homerow on the Mac, mousemaster, Neru, hunt-and-peck) and I learned a lot from what their users ask for. I'd love to know in which programs it fails for you.
 

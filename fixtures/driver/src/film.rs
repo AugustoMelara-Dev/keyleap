@@ -8,8 +8,8 @@ use std::io::Write;
 use std::path::{Path, PathBuf};
 use std::process::{Child, Command, Stdio};
 
-use keyleap_core::config::Config;
-use keyleap_core::geometry::Rect;
+use tagleap_core::config::Config;
+use tagleap_core::geometry::Rect;
 use windows::Win32::Foundation::*;
 use windows::Win32::UI::Input::KeyboardAndMouse::*;
 use windows::Win32::UI::WindowsAndMessaging::*;
@@ -22,7 +22,7 @@ use crate::spy::{Eyes, Seen};
 use demo::demo;
 use tray::{tray, tray_menu};
 
-const SETTINGS: &str = "KeyleapSettings";
+const SETTINGS: &str = "TagLeapSettings";
 
 /// Records the screen until it goes away.
 struct Camera(Child);
@@ -265,7 +265,7 @@ fn everywhere(set: &Set, fixture: &Fixture) -> Result<String, String> {
 fn settings(arguments: &[&str]) -> Result<(KillOnDrop, HWND), String> {
     let exe = std::env::current_exe()
         .unwrap()
-        .with_file_name("keyleap-settings.exe");
+        .with_file_name("tagleap-settings.exe");
     let process = spawn(Command::new(exe).args(arguments));
     let window = wait(8000, || windows(|w| class_of(w) == SETTINGS).first().copied())
         .ok_or("the settings window never showed up")?;
@@ -346,7 +346,7 @@ fn preferences(set: &Set) -> Result<String, String> {
     pause(600);
     tap(VK_ESCAPE);
     idle(set.eyes)?;
-    keyleap_win::save(&film_config(), None).map_err(|e| e.to_string())?;
+    tagleap_win::save(&film_config(), None).map_err(|e| e.to_string())?;
     if after * 2 != before * 3 {
         return Err(format!("labels went from {before} to {after} pixels high"));
     }
@@ -426,7 +426,7 @@ pub fn run(eyes: Eyes) -> bool {
     let only = std::env::args().nth(3);
     let _ = std::fs::create_dir_all(&out);
     let set = Set { eyes: &eyes, out };
-    keyleap_win::save(&film_config(), None).expect("the settings were not saved");
+    tagleap_win::save(&film_config(), None).expect("the settings were not saved");
     let mut report = Report::default();
     let mut scene = |name: &str, act: &dyn Fn() -> Result<String, String>| {
         if only.as_deref().is_none_or(|wanted| wanted == name) {

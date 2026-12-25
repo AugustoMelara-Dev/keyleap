@@ -1,7 +1,7 @@
 //! What the person already told Windows about language and colours.
 
-use keyleap_core::paint::Palette;
-use keyleap_core::raster::Color;
+use tagleap_core::paint::Palette;
+use tagleap_core::raster::Color;
 use windows::Win32::Globalization::GetUserDefaultLocaleName;
 use windows::Win32::Graphics::Gdi::*;
 use windows::Win32::System::Registry::*;

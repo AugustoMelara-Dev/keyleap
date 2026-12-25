@@ -4,7 +4,7 @@ Borradores en inglés, para abrir como issues con las etiquetas `good first issu
 
 ## 1. Add Portuguese
 Texts live in two files: `crates/core/src/words.rs` (notices, menu, tray) and `crates/settings/src/copy.rs` (settings and first run). Today every text is a pair, English and Spanish. Turn the pair into something that takes a third language and add Portuguese.
-**Done when:** the settings offer Português, `Language::Auto` picks it when Windows is in Portuguese, and `cargo test -p keyleap-core -p keyleap-settings` passes. The tests in `crates/settings/tests/looks.rs` already fail if a text does not fit at some scale.
+**Done when:** the settings offer Português, `Language::Auto` picks it when Windows is in Portuguese, and `cargo test -p tagleap-core -p tagleap-settings` passes. The tests in `crates/settings/tests/looks.rs` already fail if a text does not fit at some scale.
 **Help:** start with `Tongue` in `words.rs` and let the compiler show you the rest.
 
 ## 2. Translate the page to another language
@@ -23,7 +23,7 @@ After choosing a panel, a line at the bottom names some of the keys that move it
 **Help:** the keys are in `crates/core/src/session/scroll.rs`, and `View::Scroll` in `crates/core/src/scene.rs` draws the line.
 
 ## 5. Tell us how it does in a program you use
-Pick a program that is not in `docs/compatibility.md`, use it for ten minutes with Keyleap and write down what got no label, what got one that did nothing and what felt slow. No code needed.
+Pick a program that is not in `docs/compatibility.md`, use it for ten minutes with TagLeap and write down what got no label, what got one that did nothing and what felt slow. No code needed.
 **Done when:** there is an issue with the "It does not work in a program" form, or a row for the table.
 **Help:** check that nothing private shows in your pictures.
 
@@ -50,4 +50,4 @@ The settings draw their own text and carry only the letters of Western European 
 ## 10. Check the first run with a screen reader
 We test that every control has a name and can be reached with the keyboard, but nobody has used the first run with NVDA or Narrator from beginning to end and told us how it feels.
 **Done when:** there is an issue that says, step by step, what was read, what was missing and what was too much.
-**Help:** no code needed. The first run opens with `keyleap-settings --welcome`.
+**Help:** no code needed. The first run opens with `tagleap-settings --welcome`.

@@ -7,9 +7,9 @@ license.workspace = true
 publish.workspace = true
 
 [dependencies]
-keyleap = { path = "../../crates/app" }
-keyleap-core = { path = "../../crates/core" }
-keyleap-win = { path = "../../crates/win" }
+tagleap = { path = "../../crates/app" }
+tagleap-core = { path = "../../crates/core" }
+tagleap-win = { path = "../../crates/win" }
 
 [target.'cfg(windows)'.dependencies]
 png = "0.18"

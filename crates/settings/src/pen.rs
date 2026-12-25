@@ -1,8 +1,8 @@
 //! Draws in the coordinates of the page at 100 %, wherever the canvas starts
 //! and whatever the scale is.
 
-use keyleap_core::geometry::Rect;
-use keyleap_core::raster::{Canvas, Color, Font, plate};
+use tagleap_core::geometry::Rect;
+use tagleap_core::raster::{Canvas, Color, Font, plate};
 
 use crate::colors::Colors;
 use crate::view::Touch;

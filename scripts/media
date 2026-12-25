@@ -4,7 +4,7 @@
 # The films are the artifact of the "windows" workflow. Needs ffmpeg.
 set -euo pipefail
 films=$1 video=$2
-gif=$(dirname "$0")/../docs/media/keyleap.gif
+gif=$(dirname "$0")/../docs/media/tagleap.gif
 
 ffmpeg -v error -y -ss 0.6 -i "$films/demo.mp4" -vf "crop=1200:675:160:130,fps=12,scale=960:-1:flags=lanczos,split[a][b];[a]palettegen=max_colors=160:stats_mode=diff[p];[b][p]paletteuse=dither=none:diff_mode=rectangle" "$gif"
 

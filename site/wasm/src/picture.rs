@@ -1,10 +1,10 @@
 //! Pixels on their way to a canvas of the page.
 
-use keyleap_core::geometry::Rect;
-use keyleap_core::lens::Picture as Under;
-use keyleap_core::paint::{self, LABEL_HEIGHT, LABEL_PADDING, LETTER_WIDTH, Mark, Palette};
-use keyleap_core::raster::Canvas;
-use keyleap_core::scene::Scene;
+use tagleap_core::geometry::Rect;
+use tagleap_core::lens::Picture as Under;
+use tagleap_core::paint::{self, LABEL_HEIGHT, LABEL_PADDING, LETTER_WIDTH, Mark, Palette};
+use tagleap_core::raster::Canvas;
+use tagleap_core::scene::Scene;
 use wasm_bindgen::Clamped;
 use wasm_bindgen::prelude::wasm_bindgen;
 
@@ -78,7 +78,7 @@ impl Picture {
 #[cfg(test)]
 mod tests {
     use super::*;
-    use keyleap_core::raster::Color;
+    use tagleap_core::raster::Color;
 
     #[test]
     fn half_covered_pixels_keep_their_colour() {

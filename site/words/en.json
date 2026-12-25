@@ -2,7 +2,7 @@
   "lang": "en",
   "path": "",
   "root": "./",
-  "title": "Keyleap: click anything in Windows from the keyboard",
+  "title": "TagLeap: click anything in Windows from the keyboard",
   "description": "Press a shortcut and every button on screen gets a letter. Type it and it's clicked. Free and open source, for Windows.",
   "skip": "Skip to how it works",
   "show": "Show labels",
@@ -14,7 +14,7 @@
   "hero": {
     "first": "Every button gets a letter.",
     "second": "Type it and it’s clicked.",
-    "text": "Keyleap labels everything you can click in Windows. Your hands stay on the keyboard.",
+    "text": "TagLeap labels everything you can click in Windows. Your hands stay on the keyboard.",
     "download": "Download for Windows",
     "terms": "Free. Open source.",
     "send": "Send it to your PC",
@@ -91,7 +91,7 @@
   "rule": {
     "first": "It clicks what showed the letter.",
     "second": "Or it clicks nothing.",
-    "text": "If the window moved, the button is gone or something covers it, Keyleap cancels and tells you.",
+    "text": "If the window moved, the button is gone or something covers it, TagLeap cancels and tells you.",
     "proof": "We made it click a thousand times in a row on Windows Server 2025. Every click landed on its button.",
     "link": "See that run"
   },
@@ -99,7 +99,7 @@
     "first": "It reads your keys only",
     "second": "while there are letters on screen.",
     "before": "You’re typing",
-    "before_text": "Keyleap can’t see it. Windows only tells it when you press its shortcut.",
+    "before_text": "TagLeap can’t see it. Windows only tells it when you press its shortcut.",
     "now": "Letters on screen",
     "now_text": "Now it reads the keys, to know which button you want.",
     "after": "You go on typing",
@@ -110,9 +110,9 @@
   "limits": {
     "title": "Where it doesn’t work yet",
     "admin": "Programs running as administrator",
-    "admin_text": "Windows doesn’t let a normal program click on them. Keyleap tells you when that happens.",
+    "admin_text": "Windows doesn’t let a normal program click on them. TagLeap tells you when that happens.",
     "sign": "Windows will warn you the first time",
-    "sign_text": "Keyleap isn’t signed yet, so Windows says it doesn’t know who made it. Choose “More info” and then “Run anyway”. Or build it yourself from the code."
+    "sign_text": "TagLeap isn’t signed yet, so Windows says it doesn’t know who made it. Choose “More info” and then “Run anyway”. Or build it yourself from the code."
   },
   "open": {
     "first": "The code is yours too.",

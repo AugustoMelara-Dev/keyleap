@@ -28,7 +28,7 @@ jobs:
       # No cache: what people download comes only from this code.
       - name: Test the core with a hundred thousand cases
         shell: bash
-        run: PROPERTY_CASES=100000 PROPTEST_CASES=100000 cargo test --release -p keyleap-core
+        run: PROPERTY_CASES=100000 PROPTEST_CASES=100000 cargo test --release -p tagleap-core
       - name: Build
         shell: pwsh
         run: packaging/build.ps1

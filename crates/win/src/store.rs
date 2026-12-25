@@ -6,8 +6,8 @@
 use std::io::{self, Write};
 use std::path::PathBuf;
 
-use keyleap_core::config::Config;
-use keyleap_core::name::APP_NAME;
+use tagleap_core::config::Config;
+use tagleap_core::name::APP_NAME;
 use windows::Win32::Foundation::*;
 use windows::Win32::UI::WindowsAndMessaging::*;
 use windows::core::{PCWSTR, w};
@@ -79,7 +79,7 @@ fn tell(message: u32) {
 
 pub(crate) fn resident() -> Option<HWND> {
     // SAFETY: static strings.
-    unsafe { FindWindowW(w!("KeyleapHost"), PCWSTR::null()) }.ok()
+    unsafe { FindWindowW(w!("TagLeapHost"), PCWSTR::null()) }.ok()
 }
 
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]

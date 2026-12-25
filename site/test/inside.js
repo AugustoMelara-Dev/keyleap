@@ -8,10 +8,10 @@ window.inside = {
 
   /** Keeps the core within reach and stops clicks right after noting them. */
   async watch(script, stop) {
-    const { Keyleap } = await import(script);
+    const { TagLeap } = await import(script);
     for (const name of ["setScreen", "activate"]) {
-      const original = Keyleap.prototype[name];
-      Keyleap.prototype[name] = function (...values) {
+      const original = TagLeap.prototype[name];
+      TagLeap.prototype[name] = function (...values) {
         inside.core = this;
         return original.apply(this, values);
       };

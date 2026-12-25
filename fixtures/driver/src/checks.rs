@@ -3,7 +3,7 @@
 use std::path::{Path, PathBuf};
 use std::time::{Duration, Instant};
 
-use keyleap_core::geometry::Rect;
+use tagleap_core::geometry::Rect;
 use windows::Win32::UI::Input::KeyboardAndMouse::*;
 
 use crate::expected::percentile;

@@ -126,10 +126,10 @@ dependencies = [
 name = "driver"
 version = "0.1.0"
 dependencies = [
- "keyleap",
- "keyleap-core",
- "keyleap-win",
  "png",
+ "tagleap",
+ "tagleap-core",
+ "tagleap-win",
  "windows",
 ]
 
@@ -217,47 +217,6 @@ dependencies = [
 ]
 
 [[package]]
-name = "keyleap"
-version = "0.1.0"
-dependencies = [
- "keyleap-core",
- "keyleap-win",
- "packaging",
-]
-
-[[package]]
-name = "keyleap-core"
-version = "0.1.0"
-dependencies = [
- "proptest",
-]
-
-[[package]]
-name = "keyleap-page"
-version = "0.1.0"
-dependencies = [
- "keyleap-core",
- "wasm-bindgen",
-]
-
-[[package]]
-name = "keyleap-settings"
-version = "0.1.0"
-dependencies = [
- "keyleap-core",
- "keyleap-win",
- "packaging",
-]
-
-[[package]]
-name = "keyleap-win"
-version = "0.1.0"
-dependencies = [
- "keyleap-core",
- "windows",
-]
-
-[[package]]
 name = "libc"
 version = "0.2.192"
 source = "registry+https://github.com/rust-lang/crates.io-index"
@@ -314,8 +273,8 @@ checksum = "9f7c3e4beb33f85d45ae3e3a1792185706c8e16d043238c593331cc7cd313b50"
 name = "packaging"
 version = "0.1.0"
 dependencies = [
- "keyleap-core",
  "miniz_oxide 0.8.9",
+ "tagleap-core",
 ]
 
 [[package]]
@@ -508,6 +467,47 @@ dependencies = [
  "proc-macro2",
  "quote",
  "unicode-ident",
+]
+
+[[package]]
+name = "tagleap"
+version = "0.1.0"
+dependencies = [
+ "packaging",
+ "tagleap-core",
+ "tagleap-win",
+]
+
+[[package]]
+name = "tagleap-core"
+version = "0.1.0"
+dependencies = [
+ "proptest",
+]
+
+[[package]]
+name = "tagleap-page"
+version = "0.1.0"
+dependencies = [
+ "tagleap-core",
+ "wasm-bindgen",
+]
+
+[[package]]
+name = "tagleap-settings"
+version = "0.1.0"
+dependencies = [
+ "packaging",
+ "tagleap-core",
+ "tagleap-win",
+]
+
+[[package]]
+name = "tagleap-win"
+version = "0.1.0"
+dependencies = [
+ "tagleap-core",
+ "windows",
 ]
 
 [[package]]

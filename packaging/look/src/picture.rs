@@ -1,10 +1,10 @@
 //! What the installer shows: the outline of a window with our labels on it. Not
 //! a picture of any app: only shapes, and the same labels the app draws.
 
-use keyleap_core::geometry::Rect;
-use keyleap_core::name::initial;
-use keyleap_core::paint::{DARK, LABEL_HEIGHT, LABEL_PADDING, LETTER_WIDTH, LIGHT, Palette, label};
-use keyleap_core::raster::{Canvas, Color, plate};
+use tagleap_core::geometry::Rect;
+use tagleap_core::name::initial;
+use tagleap_core::paint::{DARK, LABEL_HEIGHT, LABEL_PADDING, LETTER_WIDTH, LIGHT, Palette, label};
+use tagleap_core::raster::{Canvas, Color, plate};
 
 /// The colours of "Settings and page" in docs/design.md.
 pub struct Theme {

@@ -1,10 +1,10 @@
 # Security
 
-Keyleap reads your keyboard, so you should not have to trust it blindly. This page says what it does and where to check it. If you find a line of code that does something else, that is a security problem: please report it.
+TagLeap reads your keyboard, so you should not have to trust it blindly. This page says what it does and where to check it. If you find a line of code that does something else, that is a security problem: please report it.
 
 ## What happens with your keys
 
-| Moment | What Keyleap can see | Where to check |
+| Moment | What TagLeap can see | Where to check |
 |---|---|---|
 | Nothing on screen | Only its own shortcuts. Windows tells it that one was pressed, and nothing about any other key | `RegisterHotKey`, through [`keyboard.rs`](crates/win/src/keyboard.rs) and [`host.rs`](crates/win/src/host.rs) |
 | Labels, search, grid or scrolling on screen | Every key, because your next letters are for it. They do not reach the program below | `Hook` in [`keyboard.rs`](crates/win/src/keyboard.rs): the hook lives exactly as long as that value |
@@ -22,7 +22,7 @@ Keyleap reads your keyboard, so you should not have to trust it blindly. This pa
 
 - **After a click it does not listen for the next key.** To know whether a menu that shows up is yours, it asks Windows when the last key or mouse movement was. Windows gives a time, never which key: `last_input` in [`hand.rs`](crates/win/src/hand.rs).
 
-It writes one file, `%APPDATA%\Keyleap\settings.txt`, which is text and can be read. If that file is ever damaged, it is kept next to the new one as `settings.old`. While saving, `settings.new` exists for an instant. If you ask it to start with Windows, it also writes one value in the registry, where Windows keeps the list of programs that do.
+It writes one file, `%APPDATA%\TagLeap\settings.txt`, which is text and can be read. If that file is ever damaged, it is kept next to the new one as `settings.old`. While saving, `settings.new` exists for an instant. If you ask it to start with Windows, it also writes one value in the registry, where Windows keeps the list of programs that do.
 
 ## What it cannot do
 
@@ -34,6 +34,6 @@ Windows warns that it does not know who made it. Each release comes with its SHA
 
 ## Reporting a problem
 
-Please do not open a public issue for something that can harm people. Use **Report a vulnerability** in the [Security tab](https://github.com/AugustoMelara-Dev/keyleap/security). Say which version, what you did and what happened. This is a one-person project, so there is no promised response time, but these reports go first.
+Please do not open a public issue for something that can harm people. Use **Report a vulnerability** in the [Security tab](https://github.com/AugustoMelara-Dev/tagleap/security). Say which version, what you did and what happened. This is a one-person project, so there is no promised response time, but these reports go first.
 
 Only the latest version gets fixes.

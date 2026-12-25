@@ -1,6 +1,6 @@
 //! What has to do with Windows: starting with it and the language.
 
-use keyleap_core::geometry::Rect;
+use tagleap_core::geometry::Rect;
 
 use super::{LEFT, RIGHT, group};
 use crate::copy::{self, say};

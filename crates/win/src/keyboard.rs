@@ -1,7 +1,7 @@
 //! The keyboard: system shortcuts at rest, and a hook only while labels show.
 
-use keyleap_core::config::Shortcut;
-use keyleap_core::keys::{Code, Meaning, Modifier, Modifiers};
+use tagleap_core::config::Shortcut;
+use tagleap_core::keys::{Code, Meaning, Modifier, Modifiers};
 use windows::Win32::Foundation::*;
 use windows::Win32::System::LibraryLoader::GetModuleHandleW;
 use windows::Win32::UI::Input::KeyboardAndMouse::*;

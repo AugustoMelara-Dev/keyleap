@@ -4,7 +4,7 @@ use std::path::Path;
 use std::process::{Child, Command, Stdio};
 use std::time::{Duration, Instant};
 
-use keyleap_core::geometry::{Point, Rect};
+use tagleap_core::geometry::{Point, Rect};
 use windows::Win32::Foundation::*;
 use windows::Win32::Graphics::Gdi::*;
 use windows::Win32::System::ProcessStatus::*;
@@ -134,7 +134,7 @@ impl Fixture {
             .with_file_name("fixture-win32.exe");
         let process = spawn(&mut Command::new(exe));
         let find = || {
-            let mut all = windows(|window| class_of(window) == "KeyleapFixture").into_iter();
+            let mut all = windows(|window| class_of(window) == "TagLeapFixture").into_iter();
             all.find(|window| !others.contains(window))
         };
         let window = wait(10_000, find).expect("no fixture window");
@@ -233,7 +233,7 @@ pub fn windows(wanted: impl Fn(HWND) -> bool) -> Vec<HWND> {
 
 /// The sentence the app has on screen, as a screen reader finds it.
 pub fn message() -> String {
-    let shown = windows(|window| class_of(window) == "KeyleapLabels");
+    let shown = windows(|window| class_of(window) == "TagLeapLabels");
     let mut texts = shown.into_iter().map(title_of);
     texts.find(|text| !text.is_empty()).unwrap_or_default()
 }

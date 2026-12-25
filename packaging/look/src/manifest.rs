@@ -1,6 +1,6 @@
 //! What Windows has to know about a program before it starts.
 
-use keyleap_core::name::APP_NAME;
+use tagleap_core::name::APP_NAME;
 
 /// Four numbers, as Windows wants them: `0.1.0` is `0.1.0.0`.
 pub fn numbers(version: &str) -> [u16; 4] {

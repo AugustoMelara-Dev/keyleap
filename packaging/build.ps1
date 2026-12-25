@@ -23,8 +23,8 @@ if (-not (Test-Path $iscc)) { throw 'Inno Setup 6.7 is missing: https://jrsoftwa
 
 # The settings window is another program; until it exists, go on without it.
 $known = (cargo metadata --no-deps --format-version 1 | ConvertFrom-Json).packages.name
-$programs = @('keyleap', 'keyleap-settings') | Where-Object { $_ -in $known }
-if ('keyleap-settings' -notin $programs) { Write-Warning 'There is no keyleap-settings yet: packing the resident alone.' }
+$programs = @('tagleap', 'tagleap-settings') | Where-Object { $_ -in $known }
+if ('tagleap-settings' -notin $programs) { Write-Warning 'There is no tagleap-settings yet: packing the resident alone.' }
 $packages = $programs | ForEach-Object { '-p', $_ }
 
 cargo run --release -p packaging -- "$work\look"

@@ -7,10 +7,10 @@ use std::sync::atomic::Ordering;
 use std::sync::mpsc::Receiver;
 use std::time::{Duration, Instant};
 
-use keyleap_core::geometry::{Point, Rect};
-use keyleap_core::patience::Patience;
-use keyleap_core::session::{Amount, Click, Direction, Event, Refusal, Turn};
-use keyleap_core::target::TargetId;
+use tagleap_core::geometry::{Point, Rect};
+use tagleap_core::patience::Patience;
+use tagleap_core::session::{Amount, Click, Direction, Event, Refusal, Turn};
+use tagleap_core::target::TargetId;
 use windows::Win32::Foundation::HWND;
 use windows::Win32::UI::Accessibility::*;
 use windows::Win32::UI::Input::KeyboardAndMouse::{GetLastInputInfo, LASTINPUTINFO};

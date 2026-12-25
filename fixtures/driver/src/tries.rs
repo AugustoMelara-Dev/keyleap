@@ -3,7 +3,7 @@
 
 use std::path::Path;
 
-use keyleap_core::geometry::{Point, Rect};
+use tagleap_core::geometry::{Point, Rect};
 use windows::Win32::Foundation::HWND;
 use windows::Win32::UI::Input::KeyboardAndMouse::*;
 

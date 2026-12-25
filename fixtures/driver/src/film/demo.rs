@@ -1,7 +1,7 @@
 //! The film at the top of the README: a new folder, named and opened, without
 //! touching the mouse.
 
-use keyleap_core::geometry::Rect;
+use tagleap_core::geometry::Rect;
 use windows::Win32::UI::Input::KeyboardAndMouse::*;
 use windows::Win32::UI::WindowsAndMessaging::*;
 

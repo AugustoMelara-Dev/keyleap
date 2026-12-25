@@ -4,19 +4,19 @@
 
 mod picture;
 
-use keyleap_core::config::Config;
-use keyleap_core::geometry::{Point, Rect, Screen};
-use keyleap_core::keys::{Code, Key, Modifiers};
-use keyleap_core::lens::Picture as Under;
-use keyleap_core::paint::{DARK, LABEL_HEIGHT, LABEL_PADDING, LETTER_WIDTH, LIGHT, Palette};
-use keyleap_core::raster::Color;
-use keyleap_core::scene::Scene;
-use keyleap_core::session::{
+use tagleap_core::config::Config;
+use tagleap_core::geometry::{Point, Rect, Screen};
+use tagleap_core::keys::{Code, Key, Modifiers};
+use tagleap_core::lens::Picture as Under;
+use tagleap_core::paint::{DARK, LABEL_HEIGHT, LABEL_PADDING, LETTER_WIDTH, LIGHT, Palette};
+use tagleap_core::raster::Color;
+use tagleap_core::scene::Scene;
+use tagleap_core::session::{
     Activation, Amount, Click, Direction, Effect, Entry, Event, Notice, Purpose, Refusal, Scope, Session,
     Settings, Turn, View,
 };
-use keyleap_core::target::{ForeignText, Target, TargetId};
-use keyleap_core::words::{self, Tongue};
+use tagleap_core::target::{ForeignText, Target, TargetId};
+use tagleap_core::words::{self, Tongue};
 use wasm_bindgen::prelude::*;
 
 pub use picture::Picture;
@@ -24,7 +24,7 @@ pub use picture::Picture;
 #[wasm_bindgen]
 extern "C" {
     /// What `Platform` is in the app. A method must not call back into
-    /// `Keyleap` before it returns: the answers come later, as events.
+    /// `TagLeap` before it returns: the answers come later, as events.
     pub type Page;
 
     #[wasm_bindgen(method)]
@@ -49,7 +49,7 @@ extern "C" {
 const NOW: u64 = 0;
 
 #[wasm_bindgen]
-pub struct Keyleap {
+pub struct TagLeap {
     page: Page,
     session: Session,
     alphabet: String,
@@ -72,7 +72,7 @@ fn settings(alphabet: &str) -> Settings {
 }
 
 #[wasm_bindgen]
-impl Keyleap {
+impl TagLeap {
     #[wasm_bindgen(constructor)]
     pub fn new(page: Page, language: &str) -> Self {
         let mut config = Config::default();
@@ -83,7 +83,7 @@ impl Keyleap {
             area: Rect::default(),
             scale: 100,
         };
-        Keyleap {
+        TagLeap {
             page,
             session: Session::new(settings(&config.alphabet), vec![screen]),
             alphabet: config.alphabet,
@@ -289,7 +289,7 @@ impl Keyleap {
     }
 }
 
-impl Keyleap {
+impl TagLeap {
     fn handle(&mut self, event: Event) {
         for effect in self.session.handle(NOW, event) {
             self.carry_out(effect);
@@ -378,7 +378,7 @@ fn code_of(key: &str, code: &str) -> Option<Code> {
 #[cfg(test)]
 mod tests {
     use super::*;
-    use keyleap_core::config::ACTIVATIONS;
+    use tagleap_core::config::ACTIVATIONS;
 
     #[test]
     fn a_letter_is_the_one_typed_or_else_the_one_on_the_key() {

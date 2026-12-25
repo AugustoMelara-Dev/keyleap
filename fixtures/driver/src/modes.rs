@@ -4,8 +4,8 @@
 use std::os::windows::fs::OpenOptionsExt;
 use std::path::Path;
 
-use keyleap_core::geometry::Rect;
-use keyleap_core::paint::LABEL_HEIGHT;
+use tagleap_core::geometry::Rect;
+use tagleap_core::paint::LABEL_HEIGHT;
 use windows::Win32::UI::Input::KeyboardAndMouse::*;
 
 use crate::checks::{DOT, Report, idle, label_of, open_labels};
@@ -157,22 +157,22 @@ fn scaled(eyes: &Eyes, fixture: &Fixture, percent: i32, out: &Path) -> Result<St
 
 /// The settings window borrows the shortcuts, and then its file is in use.
 fn settings_in_use(eyes: &Eyes) -> Result<String, String> {
-    let config = keyleap_core::config::Config::parse("shortcut.search = Ctrl+Alt+F");
-    keyleap_win::save(&config, None).map_err(|e| e.to_string())?;
-    let file = keyleap_win::settings_file().ok_or("no settings file")?;
+    let config = tagleap_core::config::Config::parse("shortcut.search = Ctrl+Alt+F");
+    tagleap_win::save(&config, None).map_err(|e| e.to_string())?;
+    let file = tagleap_win::settings_file().ok_or("no settings file")?;
     let busy = std::fs::OpenOptions::new().read(true).share_mode(0).open(file);
     let busy = busy.map_err(|e| e.to_string())?;
     pause(300);
-    keyleap_win::borrow_shortcuts();
+    tagleap_win::borrow_shortcuts();
     pause(300);
-    if keyleap_win::save(&config, Some(&config)).is_ok() {
+    if tagleap_win::save(&config, Some(&config)).is_ok() {
         return Err("it was saved: this check checks nothing".into());
     }
     pause(300);
     let back = open_labels(eyes).map(|_| "the shortcuts are back".to_owned());
     tap(VK_ESCAPE);
     drop(busy);
-    keyleap_win::save(&config, None).map_err(|e| e.to_string())?;
+    tagleap_win::save(&config, None).map_err(|e| e.to_string())?;
     pause(300);
     idle(eyes)?;
     back

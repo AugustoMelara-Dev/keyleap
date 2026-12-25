@@ -5,7 +5,7 @@
 //! set, known for years and used by several open tools. If one day they stop
 //! working, this says so and the check is skipped, never passed.
 
-use keyleap_core::geometry::Screen;
+use tagleap_core::geometry::Screen;
 use windows::Win32::Devices::Display::*;
 
 use crate::hands::wait;
@@ -79,7 +79,7 @@ fn display() -> Option<DISPLAYCONFIG_DEVICE_INFO_HEADER> {
 }
 
 fn main_scale() -> Option<i32> {
-    let screens: Vec<Screen> = keyleap_win::screens(100);
+    let screens: Vec<Screen> = tagleap_win::screens(100);
     screens.first().map(|screen| screen.scale)
 }
 

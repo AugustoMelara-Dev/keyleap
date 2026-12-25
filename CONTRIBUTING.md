@@ -1,22 +1,22 @@
 # Contributing
 
-Thanks for wanting to help. A good report of a program where Keyleap fails is worth as much as code.
+Thanks for wanting to help. A good report of a program where TagLeap fails is worth as much as code.
 
 ## Build and run
 
 You need Windows 10 (1809) or later, [Git](https://git-scm.com) and [Rust](https://rustup.rs). The installer of Rust offers the C++ build tools of Visual Studio, which it also needs: accept them. The right version of Rust installs itself the first time.
 
 ```bash
-git clone https://github.com/AugustoMelara-Dev/keyleap
+git clone https://github.com/AugustoMelara-Dev/tagleap
 ```
 ```bash
-cd keyleap
+cd tagleap
 ```
 ```bash
-cargo build --release -p keyleap -p keyleap-settings
+cargo build --release -p tagleap -p tagleap-settings
 ```
 ```bash
-target/release/keyleap
+target/release/tagleap
 ```
 
 Its icon appears next to the clock. Press `Alt+.` and type two letters. To stop it, choose **Exit** on that icon.
@@ -56,7 +56,7 @@ Dependencies go one way: `app` → `win` → `core`.
 
 ## The rule that comes first
 
-A click lands on the element that showed the label, or it does not land. If the window moved, the element is gone or something covers it, Keyleap cancels and says so. A change that makes it faster or finds more buttons, but can miss, does not go in.
+A click lands on the element that showed the label, or it does not land. If the window moved, the element is gone or something covers it, TagLeap cancels and says so. A change that makes it faster or finds more buttons, but can miss, does not go in.
 
 ## A pull request
 

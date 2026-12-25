@@ -6,8 +6,8 @@ use std::sync::mpsc::{Receiver, Sender, channel};
 use std::sync::{Arc, OnceLock};
 use std::time::Instant;
 
-use keyleap_core::session::Event;
-use keyleap_core::words::MenuItem;
+use tagleap_core::session::Event;
+use tagleap_core::words::MenuItem;
 use windows::Win32::Foundation::*;
 use windows::Win32::System::LibraryLoader::GetModuleHandleW;
 use windows::Win32::UI::Accessibility::{HWINEVENTHOOK, SetWinEventHook, UnhookWinEvent};
@@ -112,13 +112,13 @@ pub(crate) fn open_mailbox() -> Result<Mailbox> {
         let class = WNDCLASSW {
             lpfnWndProc: Some(window_proc),
             hInstance: instance,
-            lpszClassName: w!("KeyleapHost"),
+            lpszClassName: w!("TagLeapHost"),
             ..Default::default()
         };
         RegisterClassW(&class);
         CreateWindowExW(
             WS_EX_TOOLWINDOW | WS_EX_NOACTIVATE,
-            w!("KeyleapHost"),
+            w!("TagLeapHost"),
             PCWSTR::null(),
             WS_POPUP,
             0,
@@ -303,7 +303,7 @@ unsafe extern "system" fn on_front(_: HWINEVENTHOOK, _: u32, _: HWND, _: i32, _:
 unsafe extern "system" fn window_proc(window: HWND, message: u32, wparam: WPARAM, lparam: LPARAM) -> LRESULT {
     match message {
         WM_HOTKEY if wparam.0 >= ESCAPE_ID as usize => tell_host(|host| {
-            use keyleap_core::keys::{Code, Key};
+            use tagleap_core::keys::{Code, Key};
             host.event(Event::Key(Key::of(Code::Escape)));
         }),
         WM_HOTKEY => tell_host(move |host| host.shortcut(wparam.0)),

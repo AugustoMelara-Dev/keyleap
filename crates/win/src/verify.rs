@@ -3,10 +3,10 @@
 
 use std::time::Duration;
 
-use keyleap_core::geometry::Point;
-use keyleap_core::hit::{Layer, Under, whose};
-use keyleap_core::session::Refusal;
-use keyleap_core::target::{click_points, fills, link_points};
+use tagleap_core::geometry::Point;
+use tagleap_core::hit::{Layer, Under, whose};
+use tagleap_core::session::Refusal;
+use tagleap_core::target::{click_points, fills, link_points};
 use windows::Win32::Foundation::*;
 use windows::Win32::UI::Accessibility::*;
 use windows::Win32::UI::WindowsAndMessaging::*;

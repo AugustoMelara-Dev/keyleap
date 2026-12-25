@@ -1,14 +1,14 @@
 //! Every state the window can be in, and how to draw one without Windows.
 #![allow(dead_code)]
 
-use keyleap_core::config::{Config, Language, Shortcut, Theme};
-use keyleap_core::geometry::Rect;
-use keyleap_core::paint::Palette;
-use keyleap_core::raster::{Canvas, Color};
-use keyleap_settings::colors::Colors;
-use keyleap_settings::pages;
-use keyleap_settings::state::{Note, Resident, State, System};
-use keyleap_settings::view::{Control, SECTIONS, Section, Touch};
+use tagleap_core::config::{Config, Language, Shortcut, Theme};
+use tagleap_core::geometry::Rect;
+use tagleap_core::paint::Palette;
+use tagleap_core::raster::{Canvas, Color};
+use tagleap_settings::colors::Colors;
+use tagleap_settings::pages;
+use tagleap_settings::state::{Note, Resident, State, System};
+use tagleap_settings::view::{Control, SECTIONS, Section, Touch};
 
 /// The usual ones, and two that come out when the window has to shrink to fit.
 pub const SCALES: [i32; 6] = [83, 100, 125, 150, 174, 200];

@@ -41,7 +41,7 @@ async function open(language, options = {}, { stop = false } = {}) {
   page.on("console", (message) => message.type() === "error" && strangers.push(message.text()));
   page.on("response", (response) => response.status() >= 400 && strangers.push(`${response.status()} ${response.url()}`));
   await page.addInitScript({ path: path.join(__dirname, "test/inside.js") });
-  await page.addInitScript(`inside.ready = inside.watch("${address}${script}/core/keyleap_page.js", ${stop})`);
+  await page.addInitScript(`inside.ready = inside.watch("${address}${script}/core/tagleap_page.js", ${stop})`);
   await page.goto(address + (language === "es" ? "es/" : ""));
   await page.waitForFunction(() => !document.querySelector(".overlay")?.hidden && inside.core?.isShowing);
   const close = async () => {

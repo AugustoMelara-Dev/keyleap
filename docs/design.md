@@ -68,7 +68,7 @@ Atkinson Hyperlegible Next for text (400, 600, 700) and Atkinson Hyperlegible Mo
 - **Search:** one line at the bottom centre, 40 px high. It says which match of how many, and shows Enter as a key. Matches get marks at their corners; the one that Enter clicks gets the pink frame.
 - **Grid:** each line is one light and one dark pixel, so it shows on any background. Cells carry normal labels in their top left corner. The first letter names a block of twelve and the second a cell in it, always in the same order. From the second step on, a panel shows the chosen part enlarged. It stays in its place with the same size, its cells are equal, a dot marks where each click would land, and the rest of the screen goes 30 % darker.
 - **Menus:** a menu that a click opens gets its labels by itself, and only the menu does, so they have one letter.
-- **Tray:** on is a solid key with a K and its pink corner. Paused is an outline with two bars. Problem is a solid amber key (`#FFB224`) with "!". They differ in shape and fill, not only in colour. In its menu, Exit sits apart.
+- **Tray:** on is a solid key with a T and its pink corner. Paused is an outline with two bars. Problem is a solid amber key (`#FFB224`) with "!". They differ in shape and fill, not only in colour. In its menu, Exit sits apart.
 - **Settings:** one window, one left edge for every control, letters shown as separate cells, and a preview that shows labels both when they appear and after the first letter. A tick always means "it works here".
 - **First run:** the window has only the button that closes it, so the letters are on what you practise with.
 - **Web page:** the main button carries a large real label, and the product works on the page itself.

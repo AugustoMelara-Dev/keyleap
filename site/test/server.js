@@ -19,13 +19,13 @@ exports.serve = (folder) =>
   new Promise((resolve) => {
     const server = http.createServer((request, response) => {
       const { pathname } = new URL(request.url, "http://localhost");
-      let file = path.join(folder, path.normalize(pathname.replace(/^\/keyleap\//, "/")));
+      let file = path.join(folder, path.normalize(pathname.replace(/^\/tagleap\//, "/")));
       if (file.endsWith(path.sep)) file += "index.html";
-      const known = pathname.startsWith("/keyleap/") && file.startsWith(folder) && fs.existsSync(file);
+      const known = pathname.startsWith("/tagleap/") && file.startsWith(folder) && fs.existsSync(file);
       response.writeHead(known ? 200 : 404, { "content-type": TYPES[path.extname(file)] ?? "text/plain" });
       response.end(known ? fs.readFileSync(file) : "not here");
     });
     server.listen(0, "127.0.0.1", () =>
-      resolve({ address: `http://127.0.0.1:${server.address().port}/keyleap/`, stop: () => server.close() }),
+      resolve({ address: `http://127.0.0.1:${server.address().port}/tagleap/`, stop: () => server.close() }),
     );
   });

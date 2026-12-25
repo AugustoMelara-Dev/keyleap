@@ -2,7 +2,7 @@
   "lang": "es",
   "path": "es/",
   "root": "../",
-  "title": "Keyleap: hacé clic en todo Windows desde el teclado",
+  "title": "TagLeap: hacé clic en todo Windows desde el teclado",
   "description": "Presionás un atajo y cada botón de la pantalla recibe una letra. La escribís y hacés clic. Gratis y de código abierto, para Windows.",
   "skip": "Ir a cómo funciona",
   "show": "Mostrar etiquetas",
@@ -14,14 +14,14 @@
   "hero": {
     "first": "Cada botón tiene su letra.",
     "second": "La escribís y hacés clic.",
-    "text": "Keyleap le pone una etiqueta a todo lo que se puede tocar en Windows. Tus manos no salen del teclado.",
+    "text": "TagLeap le pone una etiqueta a todo lo que se puede tocar en Windows. Tus manos no salen del teclado.",
     "download": "Descargar para Windows",
     "terms": "Gratis. Código abierto.",
     "send": "Mandátelo a tu PC",
     "copied": "Enlace copiado. Abrilo en tu PC."
   },
   "say": {
-    "start": "Esto ya es Keyleap funcionando. <b>Escribí cualquier letra que veas.</b>",
+    "start": "Esto ya es TagLeap funcionando. <b>Escribí cualquier letra que veas.</b>",
     "start_touch": "Una app de Windows, funcionando acá. <b>Tocá una letra.</b>",
     "left": "Hiciste clic en “{name}” sin el mouse.",
     "left_touch": "Esa letra hizo clic en “{name}”. En tu PC, la escribís.",
@@ -91,7 +91,7 @@
   "rule": {
     "first": "Hace clic en lo que mostraba la letra.",
     "second": "O no hace clic.",
-    "text": "Si la ventana se movió, el botón ya no está o algo lo tapa, Keyleap cancela y te avisa.",
+    "text": "Si la ventana se movió, el botón ya no está o algo lo tapa, TagLeap cancela y te avisa.",
     "proof": "Lo pusimos a hacer mil clics seguidos en Windows Server 2025. Los mil cayeron en su botón.",
     "link": "Ver esa corrida"
   },
@@ -99,7 +99,7 @@
     "first": "Lee tus teclas solo",
     "second": "mientras hay letras en pantalla.",
     "before": "Estás escribiendo",
-    "before_text": "Keyleap no lo ve. Windows solo le avisa cuando presionás su atajo.",
+    "before_text": "TagLeap no lo ve. Windows solo le avisa cuando presionás su atajo.",
     "now": "Letras en pantalla",
     "now_text": "Ahora sí lee las teclas, para saber qué botón querés.",
     "after": "Seguís escribiendo",
@@ -110,9 +110,9 @@
   "limits": {
     "title": "Dónde todavía no funciona",
     "admin": "Programas abiertos como administrador",
-    "admin_text": "Windows no deja que un programa normal haga clic en ellos. Cuando pasa, Keyleap te avisa.",
+    "admin_text": "Windows no deja que un programa normal haga clic en ellos. Cuando pasa, TagLeap te avisa.",
     "sign": "La primera vez, Windows te va a advertir",
-    "sign_text": "Keyleap todavía no tiene firma, así que Windows dice que no sabe quién lo hizo. Elegí “Más información” y después “Ejecutar de todas formas”. O compilalo vos desde el código."
+    "sign_text": "TagLeap todavía no tiene firma, así que Windows dice que no sabe quién lo hizo. Elegí “Más información” y después “Ejecutar de todas formas”. O compilalo vos desde el código."
   },
   "open": {
     "first": "El código también es tuyo.",

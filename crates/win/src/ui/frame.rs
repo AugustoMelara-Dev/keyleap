@@ -2,7 +2,7 @@
 
 use std::cell::{Cell, RefCell};
 
-use keyleap_core::paint::{DARK, Mark};
+use tagleap_core::paint::{DARK, Mark};
 use windows::Win32::Foundation::*;
 use windows::Win32::Graphics::Dwm::*;
 use windows::Win32::Graphics::Gdi::*;
@@ -25,7 +25,7 @@ thread_local! {
     static FOCUS: Cell<HWND> = const { Cell::new(HWND(std::ptr::null_mut())) };
 }
 
-const CLASS: PCWSTR = w!("KeyleapSettings");
+const CLASS: PCWSTR = w!("TagLeapSettings");
 const REFRESH: u32 = WM_APP + 1;
 const TIMER: usize = 1;
 const STYLE: WINDOW_STYLE = WINDOW_STYLE(WS_CAPTION.0 | WS_SYSMENU.0 | WS_MINIMIZEBOX.0 | WS_CLIPCHILDREN.0);
@@ -179,7 +179,7 @@ fn resize(window: HWND, corner: Option<(i32, i32)>) {
 pub fn bring_to_front() -> bool {
     // SAFETY: static names. The handle is left open on purpose.
     unsafe {
-        let first = CreateMutexW(None, false, w!("Local\\KeyleapSettings"));
+        let first = CreateMutexW(None, false, w!("Local\\TagLeapSettings"));
         if first.is_ok() && GetLastError() != ERROR_ALREADY_EXISTS {
             return false;
         }

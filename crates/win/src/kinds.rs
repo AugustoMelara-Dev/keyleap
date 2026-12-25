@@ -1,7 +1,7 @@
 //! What each thing that UI Automation tells about is for us.
 
-use keyleap_core::geometry::Rect;
-use keyleap_core::target::{ForeignText, fills};
+use tagleap_core::geometry::Rect;
+use tagleap_core::target::{ForeignText, fills};
 use windows::Win32::UI::Accessibility::*;
 use windows::Win32::UI::WindowsAndMessaging::{HTCAPTION, HTTOP, HTTOPLEFT};
 

@@ -1,7 +1,7 @@
 //! Which windows are on screen, in what order, and on which monitors.
 
-use keyleap_core::geometry::{Rect, Screen};
-use keyleap_core::session::{Rights, Scope};
+use tagleap_core::geometry::{Rect, Screen};
+use tagleap_core::session::{Rights, Scope};
 use windows::Win32::Foundation::*;
 use windows::Win32::Graphics::Dwm::*;
 use windows::Win32::Graphics::Gdi::*;

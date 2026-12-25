@@ -2,7 +2,7 @@
 //! code of its own, to know what kind of thing each label is on and what an
 //! app says can be used but got none. It keeps kinds and places, never names.
 
-use keyleap_core::geometry::Rect;
+use tagleap_core::geometry::Rect;
 use windows::Win32::Foundation::*;
 use windows::Win32::System::Com::*;
 use windows::Win32::System::Variant::VARIANT;

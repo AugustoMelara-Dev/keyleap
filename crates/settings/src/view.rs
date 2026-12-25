@@ -1,7 +1,7 @@
 //! What the window is made of, before Windows knows about it.
 
-use keyleap_core::config::{Language, Theme};
-use keyleap_core::geometry::Rect;
+use tagleap_core::config::{Language, Theme};
+use tagleap_core::geometry::Rect;
 
 /// Room around each control for the ring that shows the focus, at 100 %.
 pub const RING: i32 = 4;

@@ -7,7 +7,7 @@
 use std::collections::BTreeMap;
 use std::path::{Path, PathBuf};
 
-use keyleap_core::geometry::Rect;
+use tagleap_core::geometry::Rect;
 use windows::Win32::UI::Input::KeyboardAndMouse::VK_ESCAPE;
 
 use crate::apps::{self, App, Opened};

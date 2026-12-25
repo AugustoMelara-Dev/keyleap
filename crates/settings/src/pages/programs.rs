@@ -1,7 +1,7 @@
 //! In which programs the shortcuts work: a tick says that they do.
 
-use keyleap_core::geometry::Rect;
-use keyleap_core::raster::Font;
+use tagleap_core::geometry::Rect;
+use tagleap_core::raster::Font;
 
 use super::{LEFT, RIGHT};
 use crate::copy::{self, say};

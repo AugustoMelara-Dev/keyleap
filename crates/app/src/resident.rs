@@ -1,12 +1,12 @@
 //! The resident process: joins the core with Windows and waits.
 
-use keyleap_core::config::{ACTIVATIONS, Config, Theme};
-use keyleap_core::front::Front;
-use keyleap_core::paint::{DARK, LABEL_HEIGHT, LABEL_PADDING, LETTER_WIDTH, LIGHT, Mark};
-use keyleap_core::session::{Event, Settings, View};
-use keyleap_core::words::{self, MenuItem, Tongue};
-use keyleap_win::ui::key_sign;
-use keyleap_win::{
+use tagleap_core::config::{ACTIVATIONS, Config, Theme};
+use tagleap_core::front::Front;
+use tagleap_core::paint::{DARK, LABEL_HEIGHT, LABEL_PADDING, LETTER_WIDTH, LIGHT, Mark};
+use tagleap_core::session::{Event, Settings, View};
+use tagleap_core::words::{self, MenuItem, Tongue};
+use tagleap_win::ui::key_sign;
+use tagleap_win::{
     Desktop, Host, Look, SHOWING, high_contrast, is_the_only_one, language, load, now, prefers_dark,
     program_in_front, quit, screen_under_foreground, screens, start_ours, taskbar_is_dark,
 };
@@ -214,7 +214,7 @@ impl Host for Resident {
 }
 
 fn open_settings(arguments: &[&str]) {
-    let _ = start_ours("keyleap-settings.exe", arguments);
+    let _ = start_ours("tagleap-settings.exe", arguments);
 }
 
 pub fn run() -> Result<(), Box<dyn std::error::Error>> {
@@ -231,6 +231,6 @@ pub fn run() -> Result<(), Box<dyn std::error::Error>> {
     if !welcomed {
         open_settings(&["--welcome"]);
     }
-    keyleap_win::run(Box::new(resident));
+    tagleap_win::run(Box::new(resident));
     Ok(())
 }

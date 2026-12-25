@@ -1,5 +1,5 @@
 [package]
-name = "keyleap-win"
+name = "tagleap-win"
 version.workspace = true
 edition.workspace = true
 rust-version.workspace = true
@@ -7,7 +7,7 @@ license.workspace = true
 publish.workspace = true
 
 [dependencies]
-keyleap-core = { path = "../core" }
+tagleap-core = { path = "../core" }
 
 [target.'cfg(windows)'.dependencies]
 windows = { version = "0.101", features = [

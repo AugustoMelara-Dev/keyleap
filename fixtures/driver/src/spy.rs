@@ -3,13 +3,13 @@
 use std::sync::{Arc, Mutex};
 use std::time::{Duration, Instant};
 
-use keyleap::resident::Resident;
-use keyleap_core::config::Config;
-use keyleap_core::geometry::Rect;
-use keyleap_core::session::{Entry, Event, View};
-use keyleap_core::target::ForeignText;
-use keyleap_core::words::MenuItem;
-use keyleap_win::Host;
+use tagleap::resident::Resident;
+use tagleap_core::config::Config;
+use tagleap_core::geometry::Rect;
+use tagleap_core::session::{Entry, Event, View};
+use tagleap_core::target::ForeignText;
+use tagleap_core::words::MenuItem;
+use tagleap_win::Host;
 
 #[derive(Clone, Default)]
 pub struct Seen {
@@ -201,5 +201,5 @@ pub fn start(test: fn(Eyes) -> bool) {
         let passed = std::panic::catch_unwind(|| test(eyes)).unwrap_or(false);
         std::process::exit(if passed { 0 } else { 1 });
     });
-    keyleap_win::run(Box::new(spy));
+    tagleap_win::run(Box::new(spy));
 }

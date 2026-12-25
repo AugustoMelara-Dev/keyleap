@@ -2,7 +2,7 @@
 //! says its type, its number and its language. The layout is RESOURCEHEADER and
 //! VS_VERSIONINFO in the Windows documentation.
 
-use keyleap_core::name::APP_NAME;
+use tagleap_core::name::APP_NAME;
 
 use crate::{VERSION, icon, manifest};
 

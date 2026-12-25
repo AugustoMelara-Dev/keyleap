@@ -2,8 +2,8 @@
 
 use std::cell::{Cell, RefCell};
 
-use keyleap_core::paint::{Mark, Palette, icon};
-use keyleap_core::raster::Canvas;
+use tagleap_core::paint::{Mark, Palette, icon};
+use tagleap_core::raster::Canvas;
 use windows::Win32::Foundation::*;
 use windows::Win32::Graphics::Gdi::*;
 use windows::Win32::UI::Shell::*;

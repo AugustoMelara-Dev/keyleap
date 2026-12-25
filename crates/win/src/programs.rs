@@ -3,8 +3,8 @@
 use std::os::windows::process::CommandExt;
 use std::path::Path;
 
-use keyleap_core::name::APP_NAME;
-use keyleap_core::session::Scope;
+use tagleap_core::name::APP_NAME;
+use tagleap_core::session::Scope;
 use windows::Win32::Foundation::*;
 use windows::Win32::Storage::FileSystem::*;
 use windows::Win32::System::Registry::*;
@@ -119,7 +119,7 @@ pub fn start_ours(name: &str, arguments: &[&str]) -> std::io::Result<()> {
 pub fn is_the_only_one() -> bool {
     // SAFETY: a static name. The handle is left open on purpose.
     unsafe {
-        match CreateMutexW(None, false, w!("Local\\KeyleapResident")) {
+        match CreateMutexW(None, false, w!("Local\\TagLeapResident")) {
             Ok(_) => GetLastError() != ERROR_ALREADY_EXISTS,
             Err(_) => false,
         }

@@ -1,13 +1,13 @@
 //! Labels on screen: click-through windows that never take the focus. They
 //! exist only while there is something to show.
 
-use keyleap_core::geometry::{Rect, Screen};
-use keyleap_core::lens::Picture;
-use keyleap_core::paint::Palette;
-use keyleap_core::raster::Canvas;
-use keyleap_core::scene::Scene;
-use keyleap_core::session::View;
-use keyleap_core::words::Tongue;
+use tagleap_core::geometry::{Rect, Screen};
+use tagleap_core::lens::Picture;
+use tagleap_core::paint::Palette;
+use tagleap_core::raster::Canvas;
+use tagleap_core::scene::Scene;
+use tagleap_core::session::View;
+use tagleap_core::words::Tongue;
 use windows::Win32::Foundation::*;
 use windows::Win32::Graphics::Gdi::*;
 use windows::Win32::System::LibraryLoader::GetModuleHandleW;
@@ -93,14 +93,14 @@ fn create() -> Result<HWND> {
         let class = WNDCLASSW {
             lpfnWndProc: Some(window_proc),
             hInstance: instance,
-            lpszClassName: w!("KeyleapLabels"),
+            lpszClassName: w!("TagLeapLabels"),
             ..Default::default()
         };
         // Fails after the first time: the class is already there.
         RegisterClassW(&class);
         CreateWindowExW(
             WS_EX_LAYERED | WS_EX_TRANSPARENT | WS_EX_NOACTIVATE | WS_EX_TOPMOST | WS_EX_TOOLWINDOW,
-            w!("KeyleapLabels"),
+            w!("TagLeapLabels"),
             PCWSTR::null(),
             WS_POPUP,
             0,

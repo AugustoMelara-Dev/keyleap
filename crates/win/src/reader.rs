@@ -7,10 +7,10 @@ use std::sync::mpsc::{Receiver, Sender, channel};
 use std::sync::{Arc, Mutex};
 use std::time::{Duration, Instant};
 
-use keyleap_core::geometry::{Point, Rect};
-use keyleap_core::patience::Patience;
-use keyleap_core::session::{Amount, Click, Direction, Event, Purpose, Refusal, Scope, Turn};
-use keyleap_core::target::{Target, TargetId};
+use tagleap_core::geometry::{Point, Rect};
+use tagleap_core::patience::Patience;
+use tagleap_core::session::{Amount, Click, Direction, Event, Purpose, Refusal, Scope, Turn};
+use tagleap_core::target::{Target, TargetId};
 use windows::Win32::Foundation::{HWND, LPARAM, WPARAM};
 use windows::Win32::UI::WindowsAndMessaging::{
     IsHungAppWindow, SMTO_ABORTIFHUNG, SendMessageTimeoutW, WM_NULL,

@@ -1,7 +1,7 @@
 //! The colours of the window, from docs/design.md.
 
-use keyleap_core::paint::Palette;
-use keyleap_core::raster::Color;
+use tagleap_core::paint::Palette;
+use tagleap_core::raster::Color;
 
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
 pub struct Colors {

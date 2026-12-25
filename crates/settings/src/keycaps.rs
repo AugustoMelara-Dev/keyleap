@@ -1,9 +1,9 @@
 //! A shortcut as the keys of a keyboard, one box each.
 
-use keyleap_core::config::Shortcut;
-use keyleap_core::geometry::Rect;
-use keyleap_core::raster::Font;
-use keyleap_core::words::{self, Tongue};
+use tagleap_core::config::Shortcut;
+use tagleap_core::geometry::Rect;
+use tagleap_core::raster::Font;
+use tagleap_core::words::{self, Tongue};
 
 use crate::copy::say;
 use crate::pen::Pen;

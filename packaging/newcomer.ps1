@@ -1,5 +1,5 @@
 #Requires -Version 7
-# A newcomer's first minutes with Keyleap, written from the README alone.
+# A newcomer's first minutes with TagLeap, written from the README alone.
 # Real key presses and mouse only. Windows is asked (UI Automation, pictures)
 # just to see what a person would see. Always ends within 6 minutes.
 #   pwsh newcomer.ps1 -Installer <setup.exe> -Evidence <folder>
@@ -46,7 +46,7 @@ Section 'installer' {
     Save-Shot 'installer'
     Note "it says: $(Short $first)"
     $buttons = Get-Parts $w.Handle | Where-Object { $_.Type -eq 'Button' -and $_.On -and -not $_.Off } | ForEach-Object Name
-    Note "buttons: $($buttons -join ', '). README says K or Enter"
+    Note "buttons: $($buttons -join ', '). README says T or Enter"
     $null = Set-Front $w
 
     $key = $clock.ElapsedMilliseconds
@@ -354,7 +354,7 @@ Remove-Item $long -ErrorAction Ignore
 function Get-Entry {
     Get-ItemProperty 'HKCU:\Software\Microsoft\Windows\CurrentVersion\Uninstall\*', 'HKLM:\Software\Microsoft\Windows\CurrentVersion\Uninstall\*',
         'HKLM:\Software\WOW6432Node\Microsoft\Windows\CurrentVersion\Uninstall\*' -ErrorAction Ignore |
-        Where-Object { $_.PSObject.Properties['DisplayName'] -and $_.DisplayName -match 'Keyleap' } | Select-Object -First 1
+        Where-Object { $_.PSObject.Properties['DisplayName'] -and $_.DisplayName -match 'TagLeap' } | Select-Object -First 1
 }
 Section 'uninstall' -NotAfter 310 {
     $t = $clock.ElapsedMilliseconds
@@ -400,16 +400,16 @@ Section 'uninstall' -NotAfter 310 {
         if (Get-Entry) { 'entry in installed apps' }
         $folders | Where-Object { Test-Path $_ } | ForEach-Object { "folder $_" }
         foreach ($base in $env:APPDATA, $env:LOCALAPPDATA, "$env:LOCALAPPDATA\Programs", $env:ProgramData, $env:ProgramFiles, ${env:ProgramFiles(x86)}) {
-            if ($base) { Get-ChildItem $base -Filter '*keyleap*' -Force -ErrorAction Ignore | ForEach-Object { "left $($_.FullName)" } }
+            if ($base) { Get-ChildItem $base -Filter '*tagleap*' -Force -ErrorAction Ignore | ForEach-Object { "left $($_.FullName)" } }
         }
         foreach ($base in 'Programs', 'CommonPrograms', 'DesktopDirectory', 'CommonDesktopDirectory', 'Startup') {
             $dir = [Environment]::GetFolderPath($base)
-            if ($dir) { Get-ChildItem $dir -Filter '*keyleap*' -Recurse -Force -ErrorAction Ignore | ForEach-Object { "shortcut $($_.FullName)" } }
+            if ($dir) { Get-ChildItem $dir -Filter '*tagleap*' -Recurse -Force -ErrorAction Ignore | ForEach-Object { "shortcut $($_.FullName)" } }
         }
         foreach ($hive in 'HKCU:', 'HKLM:') {
             $run = Get-Item "$hive\Software\Microsoft\Windows\CurrentVersion\Run" -ErrorAction Ignore
-            if ($run) { $run.Property | Where-Object { "$_ $($run.GetValue($_))" -match 'keyleap' } | ForEach-Object { "starts with Windows: $_" } }
-            Get-ChildItem "$hive\Software" -ErrorAction Ignore | Where-Object PSChildName -Match 'keyleap' | ForEach-Object { "registry $($_.Name)" }
+            if ($run) { $run.Property | Where-Object { "$_ $($run.GetValue($_))" -match 'tagleap' } | ForEach-Object { "starts with Windows: $_" } }
+            Get-ChildItem "$hive\Software" -ErrorAction Ignore | Where-Object PSChildName -Match 'tagleap' | ForEach-Object { "registry $($_.Name)" }
         }
     }
     $null = Until { -not (Get-Left) } 8000

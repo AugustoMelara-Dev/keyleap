@@ -1,7 +1,7 @@
 //! The first run: three real clicks on this very window.
 
-use keyleap_core::geometry::Rect;
-use keyleap_core::raster::Font;
+use tagleap_core::geometry::Rect;
+use tagleap_core::raster::Font;
 
 use super::{SIZE, quieter};
 use crate::copy::{self, PRACTICE, STEPS, say};

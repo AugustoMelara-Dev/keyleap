@@ -1,6 +1,6 @@
 # Compatibility
 
-What happens in real programs, failures included. A workflow opens each one on Windows Server 2025, asks for labels twenty times, clicks with them and writes this down. The numbers are from [this run](https://github.com/AugustoMelara-Dev/keyleap/actions/runs/51727605175), with the window at its usual size.
+What happens in real programs, failures included. A workflow opens each one on Windows Server 2025, asks for labels twenty times, clicks with them and writes this down. The numbers are from [this run](https://github.com/AugustoMelara-Dev/tagleap/actions/runs/51727605175), with the window at its usual size.
 
 | Program | Labels | Of what can be clicked | Shortcut to labels, half of the times / 95 % | First time ever, first label / all | Clicks that reached their element | Labels on a menu | Scrolls |
 |---|---|---|---|---|---|---|---|
@@ -40,14 +40,14 @@ No click in this table landed on another element. The two that are missing were 
 - **WinForms and WPF take longer than 100 ms** on these machines, and Explorer and the browsers do some times. They answer slowly when asked for their buttons.
 - **A button hidden under something else in the same window can get a label.** Programs do not say it is hidden. Typing the label clicks nothing and says "Something covers it".
 - **In WPF, that hidden button is pressed.** A picture laid over it does not show up in anything Windows can tell us. It is still the element that showed the label, but you could not see it.
-- **A web page with only one "Delete"** that starts talking about something else under the label still gets the click: it is the same button. When there are several alike, Keyleap compares what is written around each one and refuses if it changed.
+- **A web page with only one "Delete"** that starts talking about something else under the label still gets the click: it is the same button. When there are several alike, TagLeap compares what is written around each one and refuses if it changed.
 - **Two buttons called the same beside a clock** are refused for that same reason: what is around them keeps changing. The grid reaches them.
 - **A web page that freezes and then changes** can get a click meant for what it had. While it does not answer, the browser answers for it with what it last knew. A mouse has the same problem.
 - **A picture laid over a code editor** in the same page may take the click: editors say very little about where their text is.
 - **The three window buttons of VS Code** have no label. Like other programs that draw their own title bar, it does not report them. `Alt+Space` opens the window menu with the same actions.
 - **The small arrows that open a branch** in the side panel of Explorer have no label. The branch itself does, and the arrow keys open it.
-- **Programs that run as administrator** cannot be clicked. Keyleap says so.
+- **Programs that run as administrator** cannot be clicked. TagLeap says so.
 - **Games, maps and drawings** say nothing about what they contain. Use the grid: `Alt+,`.
 - **Two monitors with different scales** have only been tried as one monitor at each scale: the machines of GitHub have one.
 
-If something fails for you, [tell us in which program](https://github.com/AugustoMelara-Dev/keyleap/issues/new/choose).
+If something fails for you, [tell us in which program](https://github.com/AugustoMelara-Dev/tagleap/issues/new/choose).

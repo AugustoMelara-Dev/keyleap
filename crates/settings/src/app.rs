@@ -2,11 +2,11 @@
 
 use std::path::PathBuf;
 
-use keyleap_core::config::Shortcut;
-use keyleap_core::geometry::Rect;
-use keyleap_core::raster::Canvas;
-use keyleap_win::ui::{self, Pressed, TitleBar, Window, Wish};
-use keyleap_win::{
+use tagleap_core::config::Shortcut;
+use tagleap_core::geometry::Rect;
+use tagleap_core::raster::Canvas;
+use tagleap_win::ui::{self, Pressed, TitleBar, Window, Wish};
+use tagleap_win::{
     ResidentStatus, borrow_shortcuts, high_contrast, language, load, prefers_dark, resident_status, save,
 };
 
@@ -15,7 +15,7 @@ use crate::pages;
 use crate::state::{Effect, Resident, State, System};
 use crate::view::{Control, Role, Touch};
 
-const RESIDENT: &str = "keyleap.exe";
+const RESIDENT: &str = "tagleap.exe";
 /// The resident reads the file as soon as it hears about it.
 const SOON: u32 = 200;
 /// How often the first run asks how the resident is.
@@ -47,7 +47,7 @@ fn resident_path() -> Option<PathBuf> {
 }
 
 fn starts_with_windows() -> bool {
-    resident_path().is_some_and(|path| keyleap_win::starts_with_windows(&path))
+    resident_path().is_some_and(|path| tagleap_win::starts_with_windows(&path))
 }
 
 impl App {
@@ -80,17 +80,17 @@ impl App {
                     borrow_shortcuts();
                 }
                 Effect::LookForPrograms => {
-                    let open = keyleap_win::programs_with_windows().into_iter();
+                    let open = tagleap_win::programs_with_windows().into_iter();
                     self.state.set_programs(open.map(|p| (p.file, p.title)).collect());
                 }
                 Effect::StartWithWindows(on) => {
                     if let Some(path) = resident_path() {
-                        keyleap_win::set_starts_with_windows(on, &path);
+                        tagleap_win::set_starts_with_windows(on, &path);
                     }
                     self.state.system.starts_with_windows = starts_with_windows();
                 }
                 Effect::StartResident => {
-                    let _ = keyleap_win::start_ours(RESIDENT, &[]);
+                    let _ = tagleap_win::start_ours(RESIDENT, &[]);
                 }
                 Effect::Focus(id) => self.wishes.push(Wish::Focus(id.code())),
                 Effect::Say(text) => self.wishes.push(Wish::Say(text)),

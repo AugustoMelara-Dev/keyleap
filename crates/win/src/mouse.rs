@@ -1,7 +1,7 @@
 //! Simulated input: the click itself, in one piece that nothing can split.
 
-use keyleap_core::geometry::Point;
-use keyleap_core::session::{Amount, Click, Direction};
+use tagleap_core::geometry::Point;
+use tagleap_core::session::{Amount, Click, Direction};
 use windows::Win32::UI::Input::KeyboardAndMouse::*;
 use windows::Win32::UI::WindowsAndMessaging::*;
 

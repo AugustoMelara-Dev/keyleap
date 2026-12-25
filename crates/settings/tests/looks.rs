@@ -1,7 +1,7 @@
 //! Draws every state at every scale, in both languages and in every set of
 //! colours. Text that does not fit, or is too small, stops the drawing itself.
 //!
-//! `PICTURES=<folder> cargo test -p keyleap-settings --test looks` also leaves
+//! `PICTURES=<folder> cargo test -p tagleap-settings --test looks` also leaves
 //! each state there as an image.
 
 mod common;
@@ -9,11 +9,11 @@ mod common;
 use std::io::Write;
 
 use common::{SCALES, TONGUES, all, background, contrast_palette, control, state, window};
-use keyleap_core::geometry::Rect;
-use keyleap_core::raster::Color;
-use keyleap_settings::colors::{Colors, DARK, LIGHT, contrast};
-use keyleap_settings::pages;
-use keyleap_settings::view::{Control, Role, Section, Touch};
+use tagleap_core::geometry::Rect;
+use tagleap_core::raster::Color;
+use tagleap_settings::colors::{Colors, DARK, LIGHT, contrast};
+use tagleap_settings::pages;
+use tagleap_settings::view::{Control, Role, Section, Touch};
 
 const TOUCHES: [Touch; 4] = [
     Touch {

@@ -10,8 +10,8 @@ Bajá el artefacto `package` de la corrida que dice `ESTADO.md` (en GitHub, con 
 
 | Hacé | Tenés que ver |
 |---|---|
-| Doble clic en `Keyleap-…-setup.exe` | El aviso azul de Windows. **Más información** y después **Ejecutar de todas formas** |
-| Presioná `K` o el botón | Se instala sin pedir administrador y abre el primer uso |
+| Doble clic en `TagLeap-…-setup.exe` | El aviso azul de Windows. **Más información** y después **Ejecutar de todas formas** |
+| Presioná `T` o el botón | Se instala sin pedir administrador y abre el primer uso |
 | Hacé los tres clics de práctica con el teclado | Cada botón queda marcado y al final dice que ya sabés usarla |
 
 Tomá el tiempo desde el doble clic hasta el primer clic de práctica. La meta es menos de 60 segundos.
@@ -65,6 +65,6 @@ La primera vez, las que son una página por dentro (Discord, Spotify) pueden tar
 
 ## 6. Consumo y despedida (1 min)
 
-En el Administrador de tareas, `Keyleap` en reposo: 0 % de procesador y menos de 15 MB. Después desinstalá desde Configuración: no tiene que quedar nada en `%LOCALAPPDATA%\Programs\Keyleap`.
+En el Administrador de tareas, `TagLeap` en reposo: 0 % de procesador y menos de 15 MB. Después desinstalá desde Configuración: no tiene que quedar nada en `%LOCALAPPDATA%\Programs\TagLeap`.
 
 Mandame lo que anotaste y las tablas. Con eso se completa `docs/compatibility.md`.

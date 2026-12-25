@@ -4,15 +4,8 @@ Lo que hacés vos, en orden. Nada de esto está hecho y nada se publica solo.
 
 ## Una semana antes
 
-1. **Elegí el nombre.** Las diez opciones están en `ESTADO.md`. Antes, buscá el elegido en [TMview](https://www.tmdn.org/tmview/) y en la [USPTO](https://tmsearch.uspto.gov): nadie revisó marcas.
-2. Si no es Keyleap, primero renombrá el repo en GitHub (**Settings → General**) y después, en la rama:
-```bash
-scripts/rename TagLeap
-```
-```bash
-scripts/verify
-```
-   El GIF y los textos de `docs/interno/lanzamiento.md` llevan el nombre viejo: hay que rehacerlos.
+1. **El nombre es TagLeap.** Antes de publicar, buscalo en [TMview](https://www.tmdn.org/tmview/) y en la [USPTO](https://tmsearch.uspto.gov). Mirá también LEAPTAG, serie 77217349, una marca de software de 2007: hay que ver si sigue viva. Si algo choca, `scripts/rename OtroNombre` lo cambia en todo.
+2. **Renombrá el repo en GitHub** a `tagleap` (**Settings → General**). Los enlaces ya usan esa dirección y no abren hasta entonces. GitHub redirige la vieja.
 3. Hacé `PROBAR-EN-MI-LAPTOP.md` y arreglá lo que salga. Poné los tiempos de tu laptop en `docs/compatibility.md`.
 4. Activá la verificación en dos pasos de tu cuenta: https://github.com/settings/security
    Y en el repo, **Settings → Security → Private vulnerability reporting → Enable**: `SECURITY.md` manda a usar ese botón y hoy está apagado.
@@ -30,7 +23,7 @@ git rm -r docs/interno
 ## La página
 
 8. **Settings → Pages → Source: GitHub Actions**.
-9. **Actions → pages → Run workflow**. Queda en https://augustomelara-dev.github.io/keyleap/. Abrila en la PC y en el teléfono.
+9. **Actions → pages → Run workflow**. Queda en https://augustomelara-dev.github.io/tagleap/. Abrila en la PC y en el teléfono.
 10. En la portada del repo, al lado de **About**, poné la descripción («Every button gets a letter. Type it and it's clicked.»), la dirección de la página y los temas `windows`, `accessibility`, `keyboard`, `rust`, `productivity`.
 
 ## La versión
@@ -40,7 +33,7 @@ git rm -r docs/interno
 13. En **Releases**, abrí el borrador, bajá el instalador, instalalo en tu laptop y leé el texto. Si está bien, **Publish release**.
 14. Comprobá el origen de lo que bajaste:
 ```bash
-gh attestation verify Keyleap-0.1.0-setup.exe --repo AugustoMelara-Dev/keyleap
+gh attestation verify TagLeap-0.1.0-setup.exe --repo AugustoMelara-Dev/tagleap
 ```
 
 ## winget
@@ -49,7 +42,7 @@ gh attestation verify Keyleap-0.1.0-setup.exe --repo AugustoMelara-Dev/keyleap
 ```bash
 winget validate .
 ```
-16. Hacé un fork de https://github.com/microsoft/winget-pkgs, copiá los tres archivos en `manifests/a/AugustoMelara/Keyleap/0.1.0/` y abrí el pull request. La revisión puede tardar días.
+16. Hacé un fork de https://github.com/microsoft/winget-pkgs, copiá los tres archivos en `manifests/a/AugustoMelara/TagLeap/0.1.0/` y abrí el pull request. La revisión puede tardar días.
 17. Hasta que lo acepten, `winget install` no anda. Si lanzás antes, sacá ese comando de los dos README y dejá solo la descarga.
 
 ## El día

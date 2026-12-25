@@ -3,9 +3,9 @@
 use std::rc::Rc;
 use std::sync::{Arc, Mutex};
 
-use keyleap_core::geometry::Rect;
-use keyleap_core::session::Purpose;
-use keyleap_core::target::{ForeignText, fills, is_reachable, is_taken};
+use tagleap_core::geometry::Rect;
+use tagleap_core::session::Purpose;
+use tagleap_core::target::{ForeignText, fills, is_reachable, is_taken};
 use windows::Win32::Foundation::{HWND, POINT};
 use windows::Win32::System::Com::*;
 use windows::Win32::System::Variant::VARIANT;

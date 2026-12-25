@@ -38,7 +38,7 @@ jobs:
         with:
           shared-key: app
       - name: Build
-        run: cargo build --release -p keyleap -p keyleap-settings -p driver -p fixture-win32
+        run: cargo build --release -p tagleap -p tagleap-settings -p driver -p fixture-win32
       - name: Use the app on a desktop
         timeout-minutes: 10
         shell: pwsh
@@ -47,7 +47,7 @@ jobs:
           Set-DisplayResolution -Width 1920 -Height 1080 -Force -ErrorAction Continue
           # The runner's own console window would sit under everything we test.
           (New-Object -ComObject Shell.Application).MinimizeAll()
-          Get-Item target\release\keyleap.exe, target\release\keyleap-settings.exe | ForEach-Object { "$($_.Name): $($_.Length) bytes" } | Tee-Object evidence\size.txt
+          Get-Item target\release\tagleap.exe, target\release\tagleap-settings.exe | ForEach-Object { "$($_.Name): $($_.Length) bytes" } | Tee-Object evidence\size.txt
           target\release\driver.exe evidence 1000 2>&1 | Tee-Object evidence\driver.txt
           exit $LASTEXITCODE
       - uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
@@ -69,7 +69,7 @@ jobs:
           shared-key: app
           save-if: false
       - name: Build
-        run: cargo build --release -p keyleap -p keyleap-settings -p driver -p fixture-win32
+        run: cargo build --release -p tagleap -p tagleap-settings -p driver -p fixture-win32
       - name: Install ffmpeg
         run: choco install ffmpeg-full -y --no-progress | Select-Object -Last 3
       - name: Film each function

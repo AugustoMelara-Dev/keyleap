@@ -1,10 +1,10 @@
 //! Which letters, how big and in which colours, next to labels that show it.
 
-use keyleap_core::config::Theme;
-use keyleap_core::geometry::Rect;
-use keyleap_core::labels::Labeler;
-use keyleap_core::paint::Palette;
-use keyleap_core::raster::{Canvas, Color, Font};
+use tagleap_core::config::Theme;
+use tagleap_core::geometry::Rect;
+use tagleap_core::labels::Labeler;
+use tagleap_core::paint::Palette;
+use tagleap_core::raster::{Canvas, Color, Font};
 
 use super::{LEFT, RIGHT, group, label_size, over, real_label};
 use crate::copy::{self, SAMPLES, say};

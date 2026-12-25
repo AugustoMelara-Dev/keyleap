@@ -134,7 +134,7 @@ pub fn run() -> Result<()> {
         let class = WNDCLASSW {
             lpfnWndProc: Some(on_window),
             hInstance: instance,
-            lpszClassName: w!("KeyleapFixture"),
+            lpszClassName: w!("TagLeapFixture"),
             hbrBackground: GetSysColorBrush(COLOR_BTNFACE),
             hCursor: LoadCursorW(None, IDC_ARROW)?,
             ..Default::default()
@@ -142,7 +142,7 @@ pub fn run() -> Result<()> {
         RegisterClassW(&class);
         let window = CreateWindowExW(
             WINDOW_EX_STYLE(0),
-            w!("KeyleapFixture"),
+            w!("TagLeapFixture"),
             w!("0 none 0"),
             WS_OVERLAPPEDWINDOW | WS_VISIBLE,
             200,

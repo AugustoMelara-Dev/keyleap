@@ -5,9 +5,9 @@ use std::fmt::Write as _;
 use std::path::PathBuf;
 use std::{env, fs, io};
 
-use keyleap_core::name::APP_NAME;
 use packaging::picture::{Picture, SCALES, THEMES, key, window};
 use packaging::{VERSION, icon};
+use tagleap_core::name::APP_NAME;
 
 fn main() -> io::Result<()> {
     let Some(folder) = env::args_os().nth(1).map(PathBuf::from) else {

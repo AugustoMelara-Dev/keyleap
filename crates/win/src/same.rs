@@ -4,10 +4,10 @@
 use std::rc::Rc;
 use std::sync::Arc;
 
-use keyleap_core::geometry::Rect;
-use keyleap_core::hit::tell_apart;
-use keyleap_core::session::Refusal;
-use keyleap_core::target::ForeignText;
+use tagleap_core::geometry::Rect;
+use tagleap_core::hit::tell_apart;
+use tagleap_core::session::Refusal;
+use tagleap_core::target::ForeignText;
 use windows::Win32::UI::Accessibility::*;
 use windows::Win32::UI::WindowsAndMessaging::IsWindow;
 

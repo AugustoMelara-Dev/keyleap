@@ -7,10 +7,10 @@ mod shortcuts;
 mod system;
 mod welcome;
 
-use keyleap_core::geometry::Rect;
-use keyleap_core::name::APP_NAME;
-use keyleap_core::paint::{DARK, LABEL_HEIGHT, LABEL_PADDING, LETTER_WIDTH, Mark, Palette, icon, label};
-use keyleap_core::raster::{Canvas, Font};
+use tagleap_core::geometry::Rect;
+use tagleap_core::name::APP_NAME;
+use tagleap_core::paint::{DARK, LABEL_HEIGHT, LABEL_PADDING, LETTER_WIDTH, Mark, Palette, icon, label};
+use tagleap_core::raster::{Canvas, Font};
 
 use crate::colors::Colors;
 use crate::copy::{self, Pair, say};
@@ -113,7 +113,7 @@ fn brand(state: &State, pen: &mut Pen<'_, '_>) {
         pixels: &mut pixels,
     };
     let palette = state.system.contrast.unwrap_or(if state.system.dark {
-        keyleap_core::paint::LIGHT
+        tagleap_core::paint::LIGHT
     } else {
         DARK
     });

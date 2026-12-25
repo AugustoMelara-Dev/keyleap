@@ -1,7 +1,7 @@
 //! What a fixture says should get a label, and how that compares with what
 //! did. Pure text, so it is tested on any machine.
 
-use keyleap_core::geometry::Rect;
+use tagleap_core::geometry::Rect;
 
 /// The list a fixture keeps next to it, one name per line under headings:
 ///

@@ -1,5 +1,5 @@
 [package]
-name = "keyleap-page"
+name = "tagleap-page"
 version.workspace = true
 edition.workspace = true
 rust-version.workspace = true
@@ -10,7 +10,7 @@ publish.workspace = true
 crate-type = ["cdylib", "rlib"]
 
 [dependencies]
-keyleap-core = { path = "../../crates/core" }
+tagleap-core = { path = "../../crates/core" }
 # The same version as the wasm-bindgen program that site/build runs.
 wasm-bindgen = "=0.2.130"
 

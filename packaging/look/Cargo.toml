@@ -7,7 +7,7 @@ license.workspace = true
 publish.workspace = true
 
 [dependencies]
-keyleap-core = { path = "../../crates/core" }
+tagleap-core = { path = "../../crates/core" }
 miniz_oxide = "0.8.9"
 
 [lints.rust]

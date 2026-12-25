@@ -17,7 +17,7 @@ use std::path::PathBuf;
 pub const VERSION: &str = env!("CARGO_PKG_VERSION");
 
 /// Puts the icon, the version and the manifest into the programs of the package
-/// whose build script calls this. `file` like `keyleap.exe`; `description` is
+/// whose build script calls this. `file` like `tagleap.exe`; `description` is
 /// what Task Manager shows.
 ///
 /// The resource file is written here instead of calling a resource compiler:

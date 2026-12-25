@@ -11,11 +11,11 @@
 | `remove.pas` | Asks once, removes everything and says so |
 | `desktop.ps1` | Hands and eyes for `check.ps1` |
 
-A program of ours gets its icon, version and manifest with a `build.rs` of one line, and `packaging` and `keyleap-core` as build dependencies:
+A program of ours gets its icon, version and manifest with a `build.rs` of one line, and `packaging` and `tagleap-core` as build dependencies:
 
 ```rust
 fn main() {
-    packaging::dress("keyleap-settings.exe", "Keyleap settings");
+    packaging::dress("tagleap-settings.exe", "TagLeap settings");
 }
 ```
 

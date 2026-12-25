@@ -1,7 +1,7 @@
 //! What the icon of the app and its menu look like, used with labels.
 
-use keyleap_core::geometry::Rect;
-use keyleap_core::name::APP_NAME;
+use tagleap_core::geometry::Rect;
+use tagleap_core::name::APP_NAME;
 use windows::Win32::UI::Input::KeyboardAndMouse::*;
 
 use super::{Set, slowly};

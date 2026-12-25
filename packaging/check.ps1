@@ -85,7 +85,7 @@ Set-Look 'light'
 $process = Start-Setup '/LANG=en', "/LOG=$Evidence\install.log"
 $window = Find-Window $name 'Install'
 $clock = [Diagnostics.Stopwatch]::StartNew()
-Send-Key $window 'k'
+Send-Key $window ($name.Substring(0, 1).ToLower())
 $running = Wait-Until { [Native.User]::FindWindowW("${name}Host", $null) -ne [IntPtr]::Zero }
 Test-That 'the app runs after one key' $running "$($clock.ElapsedMilliseconds) ms from the key"
 Test-That 'the installer closes by itself' ($process.WaitForExit(15000))
@@ -133,7 +133,7 @@ Test-That 'the page says Update' $window
 if ($window) {
     Start-Sleep -Milliseconds 500
     Save-Picture $window "$Evidence\update.png"
-    Send-Key $window 'k'
+    Send-Key $window ($name.Substring(0, 1).ToLower())
     Test-That 'one key updates' ($process.WaitForExit(20000))
     $new = Wait-Until { Get-Resident }
     Test-That 'the app closed and came back' ($new -and $new.Id -ne $old)

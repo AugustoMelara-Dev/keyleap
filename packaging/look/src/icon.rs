@@ -1,7 +1,7 @@
 //! The icon of the programs and of the installer.
 
-use keyleap_core::paint::{DARK, Mark, icon};
-use keyleap_core::raster::{Canvas, plate};
+use tagleap_core::paint::{DARK, Mark, icon};
+use tagleap_core::raster::{Canvas, plate};
 
 use crate::png;
 

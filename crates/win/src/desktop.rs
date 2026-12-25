@@ -1,13 +1,13 @@
 //! Windows, as the core asks for it.
 
-use keyleap_core::config::Shortcut;
-use keyleap_core::front::Platform;
-use keyleap_core::geometry::{Point, Screen};
-use keyleap_core::keys::{Meaning, Modifiers};
-use keyleap_core::paint::{Mark, Palette};
-use keyleap_core::session::{Amount, Click, Direction, Notice, Purpose, Refusal, Scope, Turn, View};
-use keyleap_core::target::TargetId;
-use keyleap_core::words;
+use tagleap_core::config::Shortcut;
+use tagleap_core::front::Platform;
+use tagleap_core::geometry::{Point, Screen};
+use tagleap_core::keys::{Meaning, Modifiers};
+use tagleap_core::paint::{Mark, Palette};
+use tagleap_core::session::{Amount, Click, Direction, Notice, Purpose, Refusal, Scope, Turn, View};
+use tagleap_core::target::TargetId;
+use tagleap_core::words;
 use windows::Win32::Foundation::HWND;
 use windows::Win32::UI::WindowsAndMessaging::GetForegroundWindow;
 

@@ -1,8 +1,8 @@
 //! Every word of the window, in both languages.
 
-use keyleap_core::config::{Language, Theme};
-use keyleap_core::name::APP_NAME;
-use keyleap_core::words::Tongue;
+use tagleap_core::config::{Language, Theme};
+use tagleap_core::name::APP_NAME;
+use tagleap_core::words::Tongue;
 
 use crate::state::Note;
 use crate::view::Section;

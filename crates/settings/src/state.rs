@@ -2,10 +2,10 @@
 
 use std::collections::{BTreeMap, BTreeSet};
 
-use keyleap_core::config::{ACTIVATIONS, Config, Shortcut, Theme};
-use keyleap_core::paint::{self, Palette};
-use keyleap_core::raster::Font;
-use keyleap_core::words::Tongue;
+use tagleap_core::config::{ACTIVATIONS, Config, Shortcut, Theme};
+use tagleap_core::paint::{self, Palette};
+use tagleap_core::raster::Font;
+use tagleap_core::words::Tongue;
 
 use crate::colors::{self, Colors};
 use crate::copy::{self, say};
@@ -17,7 +17,7 @@ const EASE: &str = "sadfjklewcmpghiruoqtvnxyzb";
 /// Tried in this order when another program keeps the shortcut.
 const ALTERNATIVES: [&str; 5] = ["Alt+Period", "Alt+J", "F8", "Ctrl+Shift+Space", "Alt+Shift+J"];
 /// Our own windows: turning the shortcuts off here would be a trap.
-const OURS: [&str; 2] = ["keyleap.exe", "keyleap-settings.exe"];
+const OURS: [&str; 2] = ["tagleap.exe", "tagleap-settings.exe"];
 /// Ticks of the first run before saying that the app did not start.
 const PATIENCE: u32 = 6;
 

@@ -1,24 +1,24 @@
-<h1 align="center">Keyleap</h1>
+<h1 align="center">TagLeap</h1>
 
 <p align="center"><b>Cada botón tiene su letra. La escribís y hacés clic.</b></p>
 
-<p align="center"><img src="docs/media/keyleap.gif" width="960" alt="Aparecen etiquetas sobre los botones de una carpeta. Con dos letras se hace clic en uno y las etiquetas se van."></p>
+<p align="center"><img src="docs/media/tagleap.gif" width="960" alt="Aparecen etiquetas sobre los botones de una carpeta. Con dos letras se hace clic en uno y las etiquetas se van."></p>
 
-<p align="center"><a href="https://augustomelara-dev.github.io/keyleap/es/">Probalo en tu navegador</a> · <a href="https://github.com/AugustoMelara-Dev/keyleap/releases/latest">Descargar para Windows</a> · <a href="README.md">English</a></p>
+<p align="center"><a href="https://augustomelara-dev.github.io/tagleap/es/">Probalo en tu navegador</a> · <a href="https://github.com/AugustoMelara-Dev/tagleap/releases/latest">Descargar para Windows</a> · <a href="README.md">English</a></p>
 
 Presionás `Alt+.` y sobre todo lo que se puede tocar en la ventana aparece una tecla chiquita con sus letras. Las escribís y se hace el clic. Tus manos no salieron del teclado.
 
 ## Instalar
 
 ```powershell
-winget install AugustoMelara.Keyleap
+winget install AugustoMelara.TagLeap
 ```
 
-O descargá el instalador de [Releases](https://github.com/AugustoMelara-Dev/keyleap/releases/latest). Funciona desde Windows 10 (1809), en x64 y ARM64, no pide administrador y se desinstala desde **Configuración → Aplicaciones** sin dejar nada. En el mismo lugar hay una versión portable.
+O descargá el instalador de [Releases](https://github.com/AugustoMelara-Dev/tagleap/releases/latest). Funciona desde Windows 10 (1809), en x64 y ARM64, no pide administrador y se desinstala desde **Configuración → Aplicaciones** sin dejar nada. En el mismo lugar hay una versión portable.
 
-En el instalador, presioná `K` o `Enter`. Después Keyleap se abre y te enseña las teclas con tres clics. Desde ahí espera al lado del reloj.
+En el instalador, presioná `T` o `Enter`. Después TagLeap se abre y te enseña las teclas con tres clics. Desde ahí espera al lado del reloj.
 
-**Windows te va a advertir.** Keyleap todavía no tiene firma, así que Windows dice que no sabe quién lo hizo. Elegí **Más información** y después **Ejecutar de todas formas**, o [compilalo vos](CONTRIBUTING.md) (guía en inglés). Cada versión trae sus sumas SHA-256 y el registro de cómo se compiló.
+**Windows te va a advertir.** TagLeap todavía no tiene firma, así que Windows dice que no sabe quién lo hizo. Elegí **Más información** y después **Ejecutar de todas formas**, o [compilalo vos](CONTRIBUTING.md) (guía en inglés). Cada versión trae sus sumas SHA-256 y el registro de cómo se compiló.
 
 ## Teclas
 
@@ -46,7 +46,7 @@ Los atajos se pueden cambiar, igual que las letras, el tamaño y los colores de 
 
 ## Hace clic en lo que mostraba la letra, o no hace clic
 
-Un clic en el lugar equivocado puede borrar un archivo o mandar un mensaje. Antes de cada clic, Keyleap comprueba que el botón siga ahí, que sea el mismo y que nada lo tape. Si la ventana se movió, el botón ya no está o algo lo cubre, cancela y te avisa.
+Un clic en el lugar equivocado puede borrar un archivo o mandar un mensaje. Antes de cada clic, TagLeap comprueba que el botón siga ahí, que sea el mismo y que nada lo tape. Si la ventana se movió, el botón ya no está o algo lo cubre, cancela y te avisa.
 
 ## Tu teclado
 
@@ -64,7 +64,7 @@ Le pregunta a cada programa por sus botones con UI Automation, igual que los lec
 
 Lo que no puede hacer:
 
-- Clic en programas abiertos como administrador. Windows no lo permite sin firma, y Keyleap te lo dice.
+- Clic en programas abiertos como administrador. Windows no lo permite sin firma, y TagLeap te lo dice.
 - Ver adentro de juegos, mapas y programas que no informan lo que tienen. Para esos está la cuadrícula.
 
 ## Otras herramientas
@@ -79,10 +79,10 @@ Hay varias muy buenas, y puede que otra te sirva más.
 | [Neverclick](https://www.neverclick.com) | Tus programas no informan sus botones: esta mira la pantalla |
 | [Mouseless](https://mouseless.click) | Preferís una cuadrícula antes que etiquetas |
 | [Fluent Search](https://fluentsearch.net) | También querés un lanzador y un buscador de archivos |
-| **Keyleap** | Querés etiquetas bien terminadas, sin configurar nada y con código que podés leer |
+| **TagLeap** | Querés etiquetas bien terminadas, sin configurar nada y con código que podés leer |
 
 ## Ayudar
 
-Contar en qué programa falla ayuda mucho: [abrí un issue](https://github.com/AugustoMelara-Dev/keyleap/issues/new/choose), en español si querés. Para compilarlo o cambiarlo está [CONTRIBUTING.md](CONTRIBUTING.md), y lo que viene, en [ROADMAP.md](ROADMAP.md).
+Contar en qué programa falla ayuda mucho: [abrí un issue](https://github.com/AugustoMelara-Dev/tagleap/issues/new/choose), en español si querés. Para compilarlo o cambiarlo está [CONTRIBUTING.md](CONTRIBUTING.md), y lo que viene, en [ROADMAP.md](ROADMAP.md).
 
 [Licencia MIT](LICENSE). Las letras son [Atkinson Hyperlegible](https://www.brailleinstitute.org/freefont/), del Braille Institute, con licencia SIL Open Font.

@@ -23,6 +23,6 @@ Free code signing provided by [SignPath.io](https://signpath.io), certificate by
 
 **Para el texto de la solicitud:**
 
-> Keyleap is a small, MIT-licensed accessibility tool for Windows. It puts a letter on every clickable element so that people can click without a mouse. Because it reads the keyboard while labels are on screen, users rightly want to know who built it, and a signature is what they miss most. Releases are built by a public GitHub Actions workflow from the repository, with SHA-256 sums and build provenance. It has no network code and no telemetry.
+> TagLeap is a small, MIT-licensed accessibility tool for Windows. It puts a letter on every clickable element so that people can click without a mouse. Because it reads the keyboard while labels are on screen, users rightly want to know who built it, and a signature is what they miss most. Releases are built by a public GitHub Actions workflow from the repository, with SHA-256 sums and build provenance. It has no network code and no telemetry.
 
 Con la firma se puede pedir después `uiAccess`, que permite tocar programas de administrador. Microsoft lo reserva para tecnología de asistencia y exige instalar en Program Files: sería otra decisión.

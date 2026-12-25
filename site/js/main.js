@@ -1,4 +1,4 @@
-import load, { Keyleap } from "./core/keyleap_page.js";
+import load, { TagLeap } from "./core/tagleap_page.js";
 import { density, Desktop, paint } from "./desktop.js";
 import { Keyboard } from "./keyboard.js";
 import { listenToMap, mapPicture } from "./map.js";
@@ -36,13 +36,13 @@ const desktop = new Desktop(byId("download"), {
 });
 
 try {
-  await load({ module_or_path: new URL("./core/keyleap_page_bg.wasm", import.meta.url) });
+  await load({ module_or_path: new URL("./core/tagleap_page_bg.wasm", import.meta.url) });
 } catch (error) {
   // The page still reads well as a page. Only the demonstration is off.
   document.documentElement.classList.add("still");
   throw error;
 }
-const core = new Keyleap(desktop, words.lang);
+const core = new TagLeap(desktop, words.lang);
 desktop.attach(core);
 const keyboard = new Keyboard(core, {
   start,

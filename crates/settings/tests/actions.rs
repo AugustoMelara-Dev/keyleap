@@ -3,11 +3,11 @@
 mod common;
 
 use common::{shortcut, state, system};
-use keyleap_core::config::{Config, Shortcut};
-use keyleap_core::geometry::Rect;
-use keyleap_settings::pages;
-use keyleap_settings::state::{Effect, Note, Resident, State, Trouble};
-use keyleap_settings::view::{Control, Id, PRACTICES, Section};
+use tagleap_core::config::{Config, Shortcut};
+use tagleap_core::geometry::Rect;
+use tagleap_settings::pages;
+use tagleap_settings::state::{Effect, Note, Resident, State, Trouble};
+use tagleap_settings::view::{Control, Id, PRACTICES, Section};
 
 fn key(key: u32) -> Shortcut {
     Shortcut {
@@ -130,7 +130,7 @@ fn whatever_ends_a_recording_gives_the_shortcuts_back() {
         |s| s.key(key(0x09)),
         |s| s.clicked(Id::Shortcut(0), true),
         |s| s.clicked(Id::Shortcut(2), true),
-        |s| s.clicked(Id::Section(keyleap_settings::view::Section::Labels), true),
+        |s| s.clicked(Id::Section(tagleap_settings::view::Section::Labels), true),
         State::stop_recording,
     ];
     for end in ends {
@@ -290,7 +290,7 @@ fn an_ampersand_in_the_name_of_a_program_is_just_a_sign() {
 
 #[test]
 fn programs_stay_in_their_place_until_the_section_opens_again() {
-    use keyleap_settings::view::Section;
+    use tagleap_settings::view::Section;
     let mut s = state("en-US");
     s.clicked(Id::Section(Section::Programs), true);
     s.set_programs(open(&["chrome.exe", "discord.exe"]));
@@ -307,7 +307,7 @@ fn programs_stay_in_their_place_until_the_section_opens_again() {
 #[test]
 fn our_own_window_cannot_be_left_out() {
     let mut s = state("en-US");
-    s.set_programs(open(&["keyleap-settings.exe", "code.exe"]));
+    s.set_programs(open(&["tagleap-settings.exe", "code.exe"]));
     assert_eq!(s.programs, ["code.exe"]);
     s.clicked(Id::Program(0), true);
     assert_eq!(s.config.excluded, ["code.exe"]);

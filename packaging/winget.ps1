@@ -8,7 +8,7 @@ $name = [regex]::Match($facts, 'AppName "(.+?)"').Groups[1].Value
 $version = [regex]::Match($facts, 'AppVersion "(.+?)"').Groups[1].Value
 $setup = "$name-$version-setup.exe"
 $hash = (Get-FileHash "target\package\out\$setup" -Algorithm SHA256).Hash
-$repo = 'https://github.com/AugustoMelara-Dev/keyleap'
+$repo = 'https://github.com/AugustoMelara-Dev/tagleap'
 $id = "AugustoMelara.$name"
 # Old enough for the winget that people have, and still accepted.
 $schema = '1.10.0'
@@ -49,7 +49,7 @@ Publisher: Augusto Melara
 PublisherUrl: https://github.com/AugustoMelara-Dev
 PublisherSupportUrl: $repo/issues
 PackageName: $name
-PackageUrl: https://augustomelara-dev.github.io/keyleap/
+PackageUrl: https://augustomelara-dev.github.io/tagleap/
 License: MIT
 LicenseUrl: $repo/blob/main/LICENSE
 ShortDescription: Every button gets a letter. Type it and it's clicked.

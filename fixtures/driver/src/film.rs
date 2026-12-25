@@ -425,10 +425,14 @@ fn looks(set: &Set, fixture: &Fixture) -> Result<String, String> {
         let _back = look.start();
         half(look.name())?;
     }
-    let _back = crate::scale::set(200)?;
+    // Windows only offers 200 % on a large display, and the runner decides.
+    let (scale, _back) = match crate::scale::set(200) {
+        Ok(back) => (200, back),
+        Err(_) => (175, crate::scale::set(175)?),
+    };
     pause(2500);
-    half("200")?;
-    Ok("light, dark, high contrast and 200 %".into())
+    half("large")?;
+    Ok(format!("light, dark, high contrast and {scale} %"))
 }
 
 /// Search has no shortcut until someone picks one.

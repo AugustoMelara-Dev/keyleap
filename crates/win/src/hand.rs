@@ -18,7 +18,7 @@ use crate::mouse;
 use crate::reader::{Answer, Shared};
 use crate::tree::{Automation, Element};
 use crate::verify::{safe_point, unchanged, wheel_point, window_at};
-use crate::windows_list::{is_above_us, on_screen};
+use crate::windows_list::{has_title_bar, is_above_us, on_screen};
 
 /// How long after a click a menu may take to show up.
 const MENU_LIMIT: Duration = Duration::from_millis(2000);
@@ -138,7 +138,11 @@ impl Hand<'_> {
             if self.shared.wanted.load(Ordering::SeqCst) != 0 {
                 return false;
             }
-            let new = on_screen().into_iter().filter(|w| !before.contains(w));
+            // A program or a page that opens is not a menu, and nobody asked
+            // for letters there.
+            let new = on_screen()
+                .into_iter()
+                .filter(|&w| !before.contains(&w) && !has_title_bar(w));
             let mut menus: Vec<(HWND, Vec<Rect>)> = new
                 .map(|w| (w, self.automation.menu_items(w).unwrap_or_default()))
                 .collect();

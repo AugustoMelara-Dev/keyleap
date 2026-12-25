@@ -154,13 +154,13 @@ function Test-NothingLeft {
 
 '--- Removing it by hand'
 Start-Process "$app\unins000.exe"
-$question = Find-Window $name 'Yes'
+$question = Find-Window $name 'Remove'
 Test-That 'it asks once' $question
 Save-Picture $question "$Evidence\uninstall-1.png"
-Send-Key $question '%y'
+Send-Key $question '{ENTER}'
 $window = Find-Window $name "Removing $name" 5
 if ($window) { Save-Picture $window "$Evidence\uninstall-2.png" }
-$window = Find-Window $name 'OK' 30
+$window = Find-Window $name 'Nothing was left behind.' 30
 Test-That 'it says that it is done' $window
 if ($window) {
     Save-Picture $window "$Evidence\uninstall-3.png"

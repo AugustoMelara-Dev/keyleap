@@ -1,6 +1,6 @@
 /* The sections below the first screen. Each has its own shape. */
 main > section + section {
-  margin-top: clamp(96px, 13vw, 176px);
+  margin-top: clamp(80px, 9vw, 128px);
 }
 
 .links a {
@@ -37,13 +37,18 @@ main > section + section {
 }
 
 .keys dt {
+  display: grid;
+  grid-template-columns: 154px 1fr;
+  align-items: center;
+}
+
+.keys dt span {
   display: flex;
   align-items: center;
-  gap: 8px;
+  gap: 6px;
 }
 
 .keys dt b {
-  margin-left: 8px;
   font-size: 1.375rem;
   font-weight: 600;
   letter-spacing: -0.01em;
@@ -100,6 +105,14 @@ main > section + section {
 .map .street {
   stroke: var(--divider);
   stroke-width: 20;
+}
+
+/* The grid of the app, waiting on the map. */
+#rest {
+  position: absolute;
+  inset: 0;
+  z-index: 1;
+  pointer-events: none;
 }
 
 .cafe {
@@ -259,9 +272,9 @@ main > section + section {
 /* The licence, in a panel that scrolls. */
 .open {
   display: grid;
-  grid-template-columns: 1fr 1fr;
+  grid-template-columns: 5fr 7fr;
   gap: 48px 64px;
-  align-items: center;
+  align-items: start;
 }
 
 .open p {
@@ -270,11 +283,16 @@ main > section + section {
 }
 
 .licence {
-  height: 340px;
-  padding: 28px 32px;
+  padding: 24px 8px 24px 32px;
   border: 1px solid var(--border);
   border-radius: 8px;
   background: var(--field);
+}
+
+/* Twelve whole lines. */
+#licence {
+  height: 20.25rem;
+  padding-right: 24px;
   overflow: auto;
   overscroll-behavior: contain;
   white-space: pre-line;
@@ -285,7 +303,7 @@ footer {
   align-items: center;
   justify-content: space-between;
   gap: 24px;
-  margin-top: clamp(96px, 13vw, 176px);
+  margin-top: clamp(80px, 9vw, 128px);
   padding-block: 40px 56px;
   border-top: 1px solid var(--divider);
 }
@@ -307,6 +325,15 @@ footer p {
 }
 
 @media (max-width: 760px) {
+  .keys dt b {
+    font-size: 1.125rem;
+  }
+
+  /* On a map this small it would cover all of it. */
+  #rest {
+    display: none;
+  }
+
   .keys dl > div {
     grid-template-columns: minmax(0, 1fr);
     padding-block: 16px;

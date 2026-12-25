@@ -123,6 +123,43 @@ begin
   Exec(ExpandConstant('{cmd}'), Command, ExpandConstant('{sys}'), SW_HIDE, ewNoWait, Code);
 end;
 
+function IsAsked: Boolean;
+var
+  I: Integer;
+begin
+  Result := False;
+  for I := 1 to ParamCount do
+    if CompareText(ParamStr(I), '/ASKED') = 0 then
+      Result := True;
+end;
+
+{ Inno asks with Yes and No, and nothing changes that. So we ask with our own
+  words, and then start it again without its questions. }
+function InitializeUninstall: Boolean;
+var
+  Labels: TArrayOfString;
+  Code: Integer;
+begin
+  Result := UninstallSilent;
+  if Result then
+    Exit;
+  Labels := [CustomMessage('RemoveYes'), CustomMessage('RemoveNo')];
+  if TaskDialogMsgBox(CustomMessage('Remove'), CustomMessage('RemoveText'), mbConfirmation, MB_OKCANCEL, Labels, 0) = IDOK then
+    Exec(ExpandConstant('{uninstallexe}'), '/SILENT /ASKED', '', SW_SHOW, ewNoWait, Code);
+end;
+
+procedure SayGone;
+var
+  Labels: TArrayOfString;
+  Text: String;
+begin
+  Text := CustomMessage('GoneText');
+  if DirExists(ExpandConstant('{app}')) then
+    Text := FmtMessage(CustomMessage('GoneMost'), [ExpandConstant('{app}')]);
+  Labels := [CustomMessage('Close')];
+  TaskDialogMsgBox(CustomMessage('Gone'), Text, mbConfirmation, MB_OK, Labels, 0);
+end;
+
 procedure CurUninstallStepChanged(Step: TUninstallStep);
 begin
   if Step = usUninstall then begin
@@ -131,6 +168,9 @@ begin
       Abort;
     end;
     ForgetTrayIcon;
-  end else if Step = usDone then
+  end else if Step = usDone then begin
+    if IsAsked then
+      SayGone;
     RemoveOwnCopy;
+  end;
 end;

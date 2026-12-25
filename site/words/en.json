@@ -6,6 +6,7 @@
   "description": "Press a shortcut and every button on screen gets a letter. Type it and it's clicked. Free and open source, for Windows.",
   "skip": "Skip to how it works",
   "show": "Show labels",
+  "hide": "Hide labels",
   "letters": "Letters of the labels",
   "close": "Close the labels",
   "nav": { "name": "Site" },
@@ -15,11 +16,13 @@
     "second": "Type it and it’s clicked.",
     "text": "Keyleap labels everything you can click in Windows. Your hands stay on the keyboard.",
     "download": "Download for Windows",
-    "terms": "Free. Open source."
+    "terms": "Free. Open source.",
+    "send": "Send it to your PC",
+    "copied": "Link copied. Open it on your PC."
   },
   "say": {
     "start": "This is it, working. <b>Type any letter you see.</b>",
-    "start_touch": "This is it, working. <b>Tap a letter below.</b>",
+    "start_touch": "A Windows app, working right here. <b>Tap a letter.</b>",
     "left": "You clicked “{name}” without the mouse.",
     "right": "Right click on “{name}”.",
     "double": "Double click on “{name}”.",
@@ -83,7 +86,7 @@
     "first": "It clicks what showed the letter.",
     "second": "Or it clicks nothing.",
     "text": "If the window moved, the button is gone or something covers it, Keyleap cancels and tells you.",
-    "proof": "We made it click 1,000 times in a row on Windows Server 2025. All 1,000 landed on their button.",
+    "proof": "We made it click a thousand times in a row on Windows Server 2025. Every click landed on its button.",
     "link": "See that run"
   },
   "private": {

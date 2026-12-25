@@ -115,8 +115,6 @@ procedure InitializeWizard;
 var
   Old: String;
 begin
-  { Windows shows the dotted lines of the focus once somebody uses Tab. }
-  SendMessage(WizardForm.Handle, WM_CHANGEUISTATE, UIS_SET or (UISF_HIDEFOCUS shl 16), 0);
   WizardForm.ClientWidth := Px(640);
   WizardForm.ClientHeight := Px(368);
   WizardForm.KeyPreview := True;
@@ -187,6 +185,8 @@ var
   Asking: Boolean;
 begin
   Asking := Page = wpWelcome;
+  { Windows shows the dotted lines of the focus once somebody uses Tab. }
+  PostMessage(WizardForm.Handle, WM_CHANGEUISTATE, UIS_SET or (UISF_HIDEFOCUS shl 16), 0);
   { Esc and the X need this button, and they are enough: it stays, out of view. }
   WizardForm.CancelButton.Left := -WizardForm.ClientWidth;
   WizardForm.CancelButton.TabStop := False;

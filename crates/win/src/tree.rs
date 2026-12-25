@@ -43,6 +43,7 @@ pub(crate) struct Element {
     pub writes: bool,
     /// Part of a web page, not of the browser.
     pub in_page: bool,
+    in_menu: bool,
 }
 
 // SAFETY: as for `Row`; the window handle is a plain number.
@@ -186,6 +187,17 @@ impl Automation {
         if walk.elements.is_empty() {
             walk.elements = walk.maybe;
         }
+        let class = class_of(visible.window);
+        // Firefox answers for its menus with its whole window, page included.
+        let of_menu = |e: &Element| e.in_menu && !e.in_page;
+        let menu_only = class.starts_with("Mozilla")
+            && class != "MozillaWindowClass"
+            && walk.elements.iter().any(of_menu);
+        if menu_only {
+            walk.elements.retain(of_menu);
+            walk.pages.clear();
+            walk.full_pages = 0;
+        }
         walk.elements.retain(|element| {
             let over_page = !element.in_page && walk.pages.iter().any(|p| p.contains(element.area.center()));
             !is_missing_icon(element) && (!over_page || self.is_there(element))
@@ -196,7 +208,6 @@ impl Automation {
             let holds_others = e.kind == UIA_GroupControlTypeId && !e.writes;
             !(purpose == Purpose::Click && holds_others && is_taken(&e.area, &controls))
         });
-        let class = class_of(visible.window);
         let browser = class.starts_with("Chrome_WidgetWin") || class == "MozillaWindowClass";
         Ok(Reading {
             incomplete: walk.full_pages < walk.pages.len() || (browser && walk.pages.is_empty()),
@@ -252,6 +263,7 @@ impl Walk<'_> {
             clip: self.visible.area,
             holder: None,
             in_page: false,
+            in_menu: false,
         };
         let mut stack = vec![(root.clone(), start, 0)];
         while let Some((element, mut place, depth)) = stack.pop() {
@@ -275,6 +287,7 @@ impl Walk<'_> {
                     self.full_pages += usize::from(!children.is_empty());
                     place.in_page = true;
                 }
+                place.in_menu |= kind == UIA_MenuControlTypeId;
                 // Their arrows and thumbs move with the wheel and the letters.
                 let whole = [UIA_ScrollBarControlTypeId, UIA_SliderControlTypeId].contains(&kind);
                 if depth >= MAX_DEPTH || whole {
@@ -358,6 +371,7 @@ impl Walk<'_> {
                 row: place.row.clone(),
                 writes,
                 in_page: place.in_page,
+                in_menu: place.in_menu || kind == UIA_MenuItemControlTypeId,
             });
         }
         Ok(())
@@ -374,4 +388,5 @@ struct Place {
     holder: Option<IUIAutomationElement>,
     /// Part of a web page, not of the browser.
     in_page: bool,
+    in_menu: bool,
 }

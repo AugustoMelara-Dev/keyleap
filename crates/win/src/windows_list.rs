@@ -92,6 +92,13 @@ fn is_on_screen(window: HWND) -> bool {
     }
 }
 
+/// A window like any other, which has a menu of its own behind its icon.
+pub(crate) fn has_title_bar(window: HWND) -> bool {
+    // SAFETY: a plain question.
+    let style = unsafe { GetWindowLongW(window, GWL_STYLE) } as u32;
+    style & WS_CAPTION.0 == WS_CAPTION.0
+}
+
 /// Without the invisible borders Windows adds around a frame.
 pub(crate) fn area_of(window: HWND) -> Option<Rect> {
     let mut rect = RECT::default();

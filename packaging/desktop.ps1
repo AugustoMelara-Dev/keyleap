@@ -58,7 +58,7 @@ function Save-Picture($Window, [string]$Path) {
 function Set-Look([string]$Look) {
     # Windows applies its theme again after this, light mode included: only when
     # the contrast really changes.
-    if (($Look -eq 'contrast') -ne ($script:look -eq 'contrast')) {
+    if (($Look -eq 'contrast') -ne ($script:shown -eq 'contrast')) {
         $value = [Native.User+HighContrast]::new()
         $value.Size = [Runtime.InteropServices.Marshal]::SizeOf($value)
         $value.Flags = [int]($Look -eq 'contrast')
@@ -69,5 +69,5 @@ function Set-Look([string]$Look) {
     $key = 'HKCU:\Software\Microsoft\Windows\CurrentVersion\Themes\Personalize'
     New-Item $key -Force -ErrorAction SilentlyContinue | Out-Null
     Set-ItemProperty $key AppsUseLightTheme ([int]($Look -ne 'dark')) -Type DWord
-    $script:look = $Look
+    $script:shown = $Look
 }

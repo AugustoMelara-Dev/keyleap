@@ -16,10 +16,13 @@ let asked = false;
 notes(words.notes);
 listenToMap(words.grid);
 document.documentElement.classList.add("ready");
-if (touch.matches) said.innerHTML = words.say.start_touch;
+if (touch.matches) {
+  said.innerHTML = words.say.start_touch;
+  offerToSend();
+}
 
 const desktop = new Desktop(byId("download"), {
-  changed: offerLetters,
+  changed,
   told: (text) => (said.textContent = text),
   clicked(how, name) {
     said.textContent = words.say[how].replace("{name}", name);
@@ -45,7 +48,8 @@ function start(what, polite = false) {
   if (what === "grid") byId("map").scrollIntoView({ block: "center", behavior: "instant" });
   if (what === "scroll") byId("licence").scrollIntoView({ block: "nearest", behavior: "instant" });
   asked ||= !polite;
-  desktop.within = polite ? byId("hero") : null;
+  // On a phone the notes fit above the letters, and the rest does not.
+  desktop.within = polite ? byId(touch.matches ? "notes" : "hero") : null;
   desktop.measure();
   keyboard.started(what, polite);
   core.activate(what);
@@ -53,6 +57,42 @@ function start(what, polite = false) {
     const { width, height, data } = mapPicture(density());
     core.setUnder(width, height, data);
   }
+}
+
+/** A program for Windows is of no use on a phone: what helps is its address. */
+function offerToSend() {
+  for (const link of document.querySelectorAll("[data-get]")) {
+    const text = link.querySelector("span");
+    text.textContent = words.hero.send;
+    link.addEventListener("click", async (event) => {
+      event.preventDefault();
+      const url = location.origin + location.pathname;
+      if (navigator.share) return navigator.share({ title: document.title, url }).catch(() => {});
+      await navigator.clipboard.writeText(url);
+      text.textContent = words.hero.copied;
+    });
+  }
+}
+
+/** The grid of the app waits on the map, so that its button needs no words. */
+function restGrid() {
+  const canvas = byId("rest");
+  const { clientWidth, clientHeight } = byId("map");
+  const quiet = () => {};
+  const idle = new Keyleap({ read: quiet, draw: quiet, clear: quiet, tell: quiet }, words.lang);
+  setColors(idle);
+  const by = density();
+  idle.setScreen(0, 0, Math.round(clientWidth * by), Math.round(clientHeight * by), Math.round(by * 100));
+  idle.activate("grid");
+  paint(canvas, idle.picture());
+  idle.free();
+}
+
+function changed() {
+  const showing = core.isShowing;
+  byId("show").textContent = showing && keyboard.what === "labels" ? words.hide : words.show;
+  byId("rest").style.visibility = showing && keyboard.what === "grid" ? "hidden" : "";
+  offerLetters();
 }
 
 /** The letters that lead somewhere, one button for each. */
@@ -77,9 +117,14 @@ function offerLetters() {
   letters.children[focused]?.focus();
 }
 
-function dress() {
+function setColors(core) {
   if (matchMedia("(forced-colors: active)").matches) core.setContrast(...systemColors());
   else core.setTheme(matchMedia("(prefers-color-scheme: dark)").matches);
+}
+
+function dress() {
+  setColors(core);
+  restGrid();
   for (const canvas of document.querySelectorAll("canvas[data-label]")) {
     paint(canvas, core.label(canvas.dataset.label, 0, Math.round(devicePixelRatio * 150)));
   }
@@ -103,14 +148,18 @@ for (const query of ["(forced-colors: active)", "(prefers-color-scheme: dark)"])
   matchMedia(query).addEventListener("change", dress);
 }
 for (const button of document.querySelectorAll("[data-start]")) {
-  button.addEventListener("click", () => start(button.dataset.start));
+  button.addEventListener("click", () => {
+    const { start: what } = button.dataset;
+    if (what === "labels" && core.isShowing && keyboard.what === what) keyboard.press("Escape");
+    else start(what);
+  });
 }
 
 // A click with the mouse, or a new width, may have moved anything.
 addEventListener(
   "click",
   (event) => {
-    if (event.isTrusted && core.isShowing && !letters.contains(event.target)) core.screenChanged();
+    if (event.isTrusted && core.isShowing && !event.target.closest("#letters, [data-start]")) core.screenChanged();
   },
   true,
 );

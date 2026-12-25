@@ -6,6 +6,7 @@
   "description": "Presionás un atajo y cada botón de la pantalla recibe una letra. La escribís y hacés clic. Gratis y de código abierto, para Windows.",
   "skip": "Ir a cómo funciona",
   "show": "Mostrar etiquetas",
+  "hide": "Ocultar etiquetas",
   "letters": "Letras de las etiquetas",
   "close": "Cerrar las etiquetas",
   "nav": { "name": "Sitio" },
@@ -15,11 +16,13 @@
     "second": "La escribís y hacés clic.",
     "text": "Keyleap le pone una etiqueta a todo lo que se puede tocar en Windows. Tus manos no salen del teclado.",
     "download": "Descargar para Windows",
-    "terms": "Gratis. Código abierto."
+    "terms": "Gratis. Código abierto.",
+    "send": "Mandátelo a tu PC",
+    "copied": "Enlace copiado. Abrilo en tu PC."
   },
   "say": {
     "start": "Esto ya es Keyleap funcionando. <b>Escribí cualquier letra que veas.</b>",
-    "start_touch": "Esto ya es Keyleap funcionando. <b>Tocá una letra de abajo.</b>",
+    "start_touch": "Una app de Windows, funcionando acá. <b>Tocá una letra.</b>",
     "left": "Hiciste clic en “{name}” sin el mouse.",
     "right": "Clic derecho en “{name}”.",
     "double": "Doble clic en “{name}”.",
@@ -83,7 +86,7 @@
     "first": "El clic cae donde estaba la letra.",
     "second": "O no cae.",
     "text": "Si la ventana se movió, el botón ya no está o algo lo tapa, Keyleap cancela y te avisa.",
-    "proof": "Lo pusimos a hacer 1,000 clics seguidos en Windows Server 2025. Los 1,000 cayeron en su botón.",
+    "proof": "Lo pusimos a hacer mil clics seguidos en Windows Server 2025. Los mil cayeron en su botón.",
     "link": "Ver esa corrida"
   },
   "private": {

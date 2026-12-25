@@ -248,8 +248,8 @@ html:not(.ready) :is(.caption, .notes),
   position: sticky;
   bottom: 0;
   z-index: 11;
-  display: flex;
-  flex-wrap: wrap;
+  display: grid;
+  grid-template-columns: repeat(auto-fit, minmax(40px, 1fr));
   gap: 6px;
   margin-inline: calc(-1 * var(--side));
   padding: 10px var(--side);
@@ -264,7 +264,6 @@ html:not(.ready) :is(.caption, .notes),
 }
 
 .letters button {
-  flex: 1 0 34px;
   height: 48px;
   padding: 0 4px;
   border: 1px solid var(--border);
@@ -305,7 +304,7 @@ html:not(.ready) :is(.caption, .notes),
   }
 
   .hero h1 {
-    font-size: clamp(2.25rem, 11.5vw, 2.75rem);
+    font-size: clamp(1.875rem, 10vw, 2.75rem);
   }
 
   .caption {
@@ -329,8 +328,18 @@ html:not(.ready) :is(.caption, .notes),
     margin-top: 16px;
   }
 
+  /* While there are letters, Esc is among them. */
+  .hero:has(.letters:not([hidden])) .caption button {
+    display: none;
+  }
+
   .pitch {
     order: 2;
     margin-top: 40px;
   }
+}
+
+/* What to do stays in one piece. */
+#said b {
+  white-space: nowrap;
 }

@@ -74,7 +74,7 @@ unsafe fn is_the_same_row(automation: &Automation, element: &Element, row: &Row,
     };
     let namesake = |other: &Element| other.is_row() && other.name == row.name && !itself(other);
     let tells_apart = !row.name.as_str().is_empty() && !others.iter().any(namesake);
-    if tells_apart && element.is_row() {
+    if tells_apart && element.is_row() && element.name == row.name {
         // Its own name, already compared.
         return true;
     }

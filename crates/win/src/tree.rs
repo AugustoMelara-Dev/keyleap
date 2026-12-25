@@ -163,12 +163,19 @@ impl Automation {
             x: center.x,
             y: center.y,
         };
+        let started = std::time::Instant::now();
         // SAFETY: as in `read`.
         let hit = unsafe {
             self.uia
                 .ElementFromPointBuildCache(point, &self.single)
                 .and_then(|hit| hit.CachedBoundingRectangle())
         };
+        eprintln!(
+            "HIT {:?} kind {} {:?} -> {hit:?}",
+            started.elapsed(),
+            element.kind.0,
+            element.reported
+        );
         hit.ok().map(rect_of)
     }
 
@@ -306,6 +313,7 @@ impl Walk<'_> {
     unsafe fn visit(&mut self, root: &IUIAutomationElement) {
         let start = Place {
             row: None,
+            in_line: false,
             spot: None,
             clip: self.visible.area,
             holder: None,
@@ -321,11 +329,19 @@ impl Walk<'_> {
                     .GetCachedChildren()
                     .and_then(|all| (0..all.Length()?).map(|i| all.GetElement(i)).collect())
                     .unwrap_or_default();
-                if is_item(kind) {
+                // The cells of a table are items too, but it is the line that says
+                // what a button in one of them is for.
+                let cell = place.in_line && kind == UIA_DataItemControlTypeId;
+                if is_item(kind) && !cell {
                     place.row = Some(Arc::new(Row {
                         reference: element.clone(),
                         name: name_of(&element),
                     }));
+                }
+                if kind == UIA_DataItemControlTypeId {
+                    place.in_line = true;
+                } else if [UIA_TableControlTypeId, UIA_DataGridControlTypeId].contains(&kind) {
+                    place.in_line = false;
                 }
                 let _ = self.consider(&element, kind, &place, &children);
                 if kind == UIA_DocumentControlTypeId {
@@ -442,6 +458,8 @@ impl Walk<'_> {
 #[derive(Clone)]
 struct Place {
     row: Option<Arc<Row>>,
+    /// That row is a line of a table, and no other table is in between.
+    in_line: bool,
     spot: Option<Rc<Spot>>,
     /// What the panels around it let see.
     clip: Rect,

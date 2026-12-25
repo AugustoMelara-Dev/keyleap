@@ -82,3 +82,6 @@
 | 2026-12-25 | En la cuadrícula, las letras respetan el tamaño elegido aunque tapen algo | Un juez pidió achicarlas a 175 %. Quien agranda la pantalla necesita letras grandes |
 | 2026-12-25 | La barra del instalador se dibuja a mano, y el desinstalador no tiene barra | La de Windows es verde, un color que acá no dice nada, y quitar tarda un instante |
 | 2026-12-25 | En la página, el mapa muestra cuadros sin letras hasta que se abre la cuadrícula | Letras que todavía no responden engañarían |
+| 2026-12-25 | Una quinta ronda de jueces, solo donde algo cambió | El encargo ponía cuatro. Augusto pidió después que todo quedara profesional |
+| 2026-12-25 | En el primer uso, el ícono de la ventana no lleva etiqueta | No es un botón para practicar, y abre un menú que confunde |
+| 2026-12-25 | La última ventana del desinstalador se pone al frente a mano, sin una prueba que haya fallado antes | Quedó detrás de otra una sola vez (package 51733091519, en una captura). Con otra ventana abierta a propósito, la prueba pasó también sin el arreglo: no se pudo repetir. La prueba queda |

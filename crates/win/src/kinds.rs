@@ -7,7 +7,7 @@ use windows::Win32::UI::WindowsAndMessaging::{HTCAPTION, HTTOP, HTTOPLEFT};
 
 use crate::tree::Element;
 use crate::verify::part_of_frame;
-use crate::windows_list::{area_of, rect_of};
+use crate::windows_list::{area_of, is_lesson, rect_of};
 
 /// With more than this in sight, what is left is a border.
 const NEARLY_ALL: f64 = 97.0;
@@ -120,7 +120,8 @@ pub(crate) unsafe fn own_line(
 }
 
 /// Every window says that it has a system menu at its corner, also the ones
-/// that draw their own frame and have something else there.
+/// that draw their own frame and have something else there. The one of the first
+/// run is no button to practise with.
 pub(crate) fn is_missing_icon(element: &Element, all: &[Element]) -> bool {
     let (area, window) = (element.area, element.window);
     let at_the_corner = || {
@@ -132,7 +133,8 @@ pub(crate) fn is_missing_icon(element: &Element, all: &[Element]) -> bool {
     };
     element.kind == UIA_MenuItemControlTypeId
         && at_the_corner()
-        && (all.iter().any(drawn_over)
+        && (is_lesson(window)
+            || all.iter().any(drawn_over)
             || part_of_frame(window, area.center())
                 .is_some_and(|part| [HTCAPTION, HTTOPLEFT, HTTOP].contains(&part)))
 }

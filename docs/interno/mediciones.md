@@ -89,4 +89,6 @@ Tres corridas de ese día encontraron clics que caían mal: 51714220701 (algo a 
 
 Las propiedades del núcleo pasaron con 100 000 casos cada una: 130 pruebas, 0 fallas, 213 s.
 
-Líneas de producto en `crates/*/src`, sin pruebas ni lo generado: 10 206 de código, 12 275 con comentarios y renglones vacíos.
+La misma tarde, ya con el nombre nuevo y las barras alineadas: 95 % de las veces, Explorador 90, Edge 72, Edge con 300 enlaces 114, Chrome 52, Firefox 30, VS Code 45, Bloc de notas 27 y barra de tareas 46 ms ([matrix 51733091474](https://github.com/AugustoMelara-Dev/keyleap/actions/runs/51733091474)). Mil clics, todos en su botón y sin perder teclas, en 261 s; memoria en KB: 3756, 3844, 3780, 4568, 3984, 4480, 4460, 4280, 4252, 4596 ([windows 51733091523](https://github.com/AugustoMelara-Dev/keyleap/actions/runs/51733091523)).
+
+Líneas de producto en `crates/*/src`, sin pruebas ni lo generado: 10 473 de código, 12 587 con comentarios y renglones vacíos.

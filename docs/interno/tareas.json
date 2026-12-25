@@ -186,7 +186,7 @@
       "packaging"
     ],
     "comando": "workflow judge-round",
-    "estado": "cerrada sin llegar a 9: cuatro rondas, notas en ESTADO.md"
+    "estado": "cerrada sin llegar a 9: cinco rondas, notas en ESTADO.md"
   },
   {
     "id": "4.2",
@@ -299,7 +299,7 @@
   {
     "id": "6.3",
     "ola": 6,
-    "que": "Elegir el nombre, publicar y firmar",
+    "que": "Renombrar el repo, buscar la marca, publicar y firmar",
     "archivos": [
       "docs/interno/LANZAR.md"
     ],

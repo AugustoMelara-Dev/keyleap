@@ -27,8 +27,13 @@ pub(crate) const LESSON: PCWSTR = w!("TagLeapLesson");
 
 /// Whether the person is learning right now, in our own first run.
 pub fn is_lesson_in_front() -> bool {
+    // SAFETY: nothing to break: it only asks.
+    is_lesson(unsafe { GetForegroundWindow() })
+}
+
+pub(crate) fn is_lesson(window: HWND) -> bool {
     // SAFETY: a static name and a handle that may be gone, which only fails.
-    unsafe { !GetPropW(GetForegroundWindow(), LESSON).is_invalid() }
+    unsafe { !GetPropW(window, LESSON).is_invalid() }
 }
 
 /// Every monitor with its scale, times what the person chose.

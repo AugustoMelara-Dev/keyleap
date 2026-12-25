@@ -14,6 +14,11 @@
   li button { width: 100%; height: 100%; }
   [role=treeitem] { width: 300px; height: 24px; }
   .card { width: 300px; height: 40px; border: 1px solid; margin: 4px 0; }
+  article { width: 300px; height: 44px; border: 1px solid; margin: 4px 0; }
+  article p { margin: 0; line-height: 18px; }
+  [role=combobox] { position: absolute; width: 300px; height: 36px; border: 1px solid; }
+  [role=combobox] button { position: absolute; top: 4px; left: 120px; width: 60px; height: 28px; padding: 0; }
+  .side { position: absolute; left: 480px; top: 20px; }
   #switch { position: fixed; right: 0; top: 0; width: 200px; height: 100vh; background: gainsboro; }
 </style>
 <body>
@@ -23,6 +28,11 @@
 <section><ul style="margin:0;padding:0"><li tabindex="0" aria-label="Song" data-says="Song"></li></ul></section>
 <section style="height:110px" id="cards"></section>
 <section role="tree" aria-label="Files" id="files"></section>
+<div class="side">
+  <section style="height:220px" id="feed"></section>
+  <section><div role="combobox" tabindex="0" aria-label="Team" aria-expanded="false" data-says="Team"><button aria-label="Drop Norway" data-says="Drop Norway">x</button></div></section>
+  <section><ul style="margin:0;padding:0"><li><a href="#lamp">Blue lamp</a> <span id="clock">0</span></li></ul></section>
+</div>
 <div id="switch"></div>
 <script>
   const find = (selector) => document.querySelector(selector);
@@ -44,12 +54,21 @@
       file.firstChild.textContent = files[i] ?? "";
       file.dataset.says = `report ${files[i]}`;
     });
+    const feed = ["Cid", "Dan", "Eva", "Fay", "Gus"].slice(changed ? 1 : 0);
+    [...find("#feed").children].forEach((post, i) => {
+      post.firstChild.textContent = feed[i];
+      post.lastChild.lastChild.dataset.says = `Remove ${feed[i]}`;
+    });
   };
   for (let i = 0; i < 2; i++) {
     find("#cards").insertAdjacentHTML("beforeend", `<div class="card"><span></span> <button>Delete</button></div>`);
     find("#files").insertAdjacentHTML("beforeend", `<div role="treeitem" tabindex="0" aria-label="report.docx"><span></span></div>`);
   }
+  for (let i = 0; i < 4; i++) {
+    find("#feed").insertAdjacentHTML("beforeend", `<article><p></p><div><button>Edit</button> <button>Remove</button></div></article>`);
+  }
   fill();
+  setInterval(() => { find("#clock").textContent = Date.now() % 100000; }, 100);
 
   const change = () => {
     changed = !changed;

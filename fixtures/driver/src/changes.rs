@@ -11,13 +11,18 @@ use crate::tries::{Asking, Landing, label_named, land};
 
 /// The name on the label, and what the page says that a click on it reached.
 /// Of several with one name, the first.
-const CASES: [(&str, &str); 5] = [
+const CASES: [(&str, &str); 6] = [
     ("Buy now", "Buy now"),
     ("Letter", "Letter"),
     ("Song", "Song"),
     ("Delete", "Delete Ana"),
     ("report.docx", "report first"),
+    ("Remove", "Remove Cid"),
 ];
+
+/// These stay what they are: one has a button in its middle, and the other is
+/// next to a clock.
+const STEADY: [(&str, &str); 2] = [("Team", "Team"), ("Blue lamp", "Blue lamp")];
 
 fn point_at(x: i32, y: i32) {
     // SAFETY: plain values.
@@ -79,5 +84,9 @@ pub fn run(asking: Asking, app: &Opened, report: &mut Report) {
         report.check(&format!("{name:?} as it was"), same);
         let changed = after_it_changed(asking, app, name, says);
         report.check(&format!("{name:?} after it changed"), changed);
+    }
+    for (name, says) in STEADY {
+        let clicked = as_it_was(asking, app, name, says);
+        report.check(&format!("{name:?}, only itself"), clicked);
     }
 }

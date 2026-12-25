@@ -15,6 +15,7 @@ scripts/verify
    El GIF y los textos de `docs/interno/lanzamiento.md` llevan el nombre viejo: hay que rehacerlos.
 3. Hacé `PROBAR-EN-MI-LAPTOP.md` y arreglá lo que salga. Poné los tiempos de tu laptop en `docs/compatibility.md`.
 4. Activá la verificación en dos pasos de tu cuenta: https://github.com/settings/security
+   Y en el repo, **Settings → Security → Private vulnerability reporting → Enable**: `SECURITY.md` manda a usar ese botón y hoy está apagado.
 
 ## Unir
 

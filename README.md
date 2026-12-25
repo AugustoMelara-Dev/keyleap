@@ -14,7 +14,9 @@ Press `Alt+.` and a small key with one or two letters appears over everything yo
 winget install AugustoMelara.Keyleap
 ```
 
-Or download the installer from [Releases](https://github.com/AugustoMelara-Dev/keyleap/releases/latest). It works on Windows 10 (1809) and later, x64 and ARM64, asks for no administrator and removes itself without leaving anything behind. There is a portable version too.
+Or download the installer from [Releases](https://github.com/AugustoMelara-Dev/keyleap/releases/latest). It works on Windows 10 (1809) and later, x64 and ARM64, asks for no administrator and removes itself from **Settings → Apps** without leaving anything behind. There is a portable version in the same place.
+
+In the installer, press `K` or `Enter`. Then Keyleap opens and teaches you the keys with three clicks. After that it waits next to the clock.
 
 **Windows will warn you.** Keyleap is not signed yet, so Windows says it does not know who made it. Choose **More info** and then **Run anyway**, or [build it yourself](CONTRIBUTING.md). Each release has its SHA-256 sums and a record of the workflow that built it.
 
@@ -24,14 +26,14 @@ Or download the installer from [Releases](https://github.com/AugustoMelara-Dev/k
 |---|---|
 | `Alt+.` | Labels in the window you are using |
 | `Alt+Shift+.` | Labels in every window and the taskbar, on every monitor |
-| `Alt+,` | A grid that reaches any point, for games, maps and old programs |
-| `Alt+-` | Choose a panel, then scroll it with `J` and `K` |
+| `Alt+,` | A grid that reaches any point, for games, maps and old programs. Type the letters of a square to enlarge it, and `Enter` to click its centre |
+| `Alt+-` | Scroll. If there are several panels, type the letters of one. `J` or `↓` goes down, `K` or `↑` goes up, `Esc` ends |
 
 With labels on screen:
 
 | Press | What happens |
 |---|---|
-| The letters | Click |
+| The letters, without capitals | Click |
 | `Shift` + last letter | Right click |
 | `Alt` + last letter | Double click |
 | `Ctrl` + last letter | Middle click |
@@ -40,7 +42,7 @@ With labels on screen:
 | `Tab` | Keep clicking: labels come back after each one |
 | `Esc` | Close, always |
 
-All the shortcuts can be changed in the settings, and so can the letters, the size and the colours of the labels.
+All the shortcuts can be changed, and so can the letters, the size and the colours of the labels: right-click the icon next to the clock and choose **Settings**.
 
 ## It clicks what showed the letter, or nothing
 

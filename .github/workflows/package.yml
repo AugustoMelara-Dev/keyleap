@@ -63,6 +63,35 @@ jobs:
           path: evidence
           retention-days: 7
 
+  # Someone who only read the README: written without looking at the code.
+  newcomer:
+    needs: package
+    runs-on: windows-latest
+    timeout-minutes: 12
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+      - uses: actions/download-artifact@9000827ccba6bdab643e8b6fd33ac0654aef8333 # v8.0.2
+        with:
+          name: package
+          path: out
+      - name: Install it and use it for the first time
+        timeout-minutes: 8
+        shell: pwsh
+        run: |
+          Set-DisplayResolution -Width 1920 -Height 1080 -Force -ErrorAction Continue
+          (New-Object -ComObject Shell.Application).MinimizeAll()
+          $setup = (Get-ChildItem out\*-setup.exe).FullName
+          packaging\newcomer.ps1 -Installer $setup -Evidence evidence
+          exit $LASTEXITCODE
+      - uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
+        if: always()
+        with:
+          name: package-evidence-newcomer
+          path: evidence
+          retention-days: 7
+
   # The same file, on the other kind of processor.
   arm:
     needs: package

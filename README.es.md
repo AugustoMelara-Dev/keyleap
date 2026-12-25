@@ -14,7 +14,9 @@ Presionás `Alt+.` y sobre todo lo que se puede tocar en la ventana aparece una 
 winget install AugustoMelara.Keyleap
 ```
 
-O descargá el instalador de [Releases](https://github.com/AugustoMelara-Dev/keyleap/releases/latest). Funciona desde Windows 10 (1809), en x64 y ARM64, no pide administrador y se desinstala sin dejar nada. También hay una versión portable.
+O descargá el instalador de [Releases](https://github.com/AugustoMelara-Dev/keyleap/releases/latest). Funciona desde Windows 10 (1809), en x64 y ARM64, no pide administrador y se desinstala desde **Configuración → Aplicaciones** sin dejar nada. En el mismo lugar hay una versión portable.
+
+En el instalador, presioná `K` o `Enter`. Después Keyleap se abre y te enseña las teclas con tres clics. Desde ahí espera al lado del reloj.
 
 **Windows te va a advertir.** Keyleap todavía no tiene firma, así que Windows dice que no sabe quién lo hizo. Elegí **Más información** y después **Ejecutar de todas formas**, o [compilalo vos](CONTRIBUTING.md) (guía en inglés). Cada versión trae sus sumas SHA-256 y el registro de cómo se compiló.
 
@@ -24,14 +26,14 @@ O descargá el instalador de [Releases](https://github.com/AugustoMelara-Dev/key
 |---|---|
 | `Alt+.` | Etiquetas en la ventana que estás usando |
 | `Alt+Shift+.` | Etiquetas en todas las ventanas y la barra de tareas, en todos los monitores |
-| `Alt+,` | Una cuadrícula que llega a cualquier punto, para juegos, mapas y programas viejos |
-| `Alt+-` | Elegís un panel y lo movés con `J` y `K` |
+| `Alt+,` | Una cuadrícula que llega a cualquier punto, para juegos, mapas y programas viejos. Escribís las letras de un cuadro para agrandarlo, y `Enter` hace clic en su centro |
+| `Alt+-` | Desplazar. Si hay varios paneles, escribís las letras de uno. `J` o `↓` baja, `K` o `↑` sube y `Esc` termina |
 
 Con las etiquetas en pantalla:
 
 | Presionás | Qué pasa |
 |---|---|
-| Las letras | Clic |
+| Las letras, sin mayúsculas | Clic |
 | `Shift` + la última letra | Clic derecho |
 | `Alt` + la última letra | Doble clic |
 | `Ctrl` + la última letra | Clic central |
@@ -40,7 +42,7 @@ Con las etiquetas en pantalla:
 | `Tab` | Seguir haciendo clic: las etiquetas vuelven después de cada uno |
 | `Esc` | Cerrar, siempre |
 
-Los atajos se cambian en los ajustes, igual que las letras, el tamaño y los colores de las etiquetas.
+Los atajos se pueden cambiar, igual que las letras, el tamaño y los colores de las etiquetas: clic derecho en el ícono al lado del reloj y **Ajustes**.
 
 ## Hace clic en lo que mostraba la letra, o no hace clic
 

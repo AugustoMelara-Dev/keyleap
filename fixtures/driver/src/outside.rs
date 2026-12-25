@@ -200,8 +200,8 @@ pub fn answer(name: &'static str) -> bool {
     pressing.join().is_ok_and(|pressed| pressed.is_ok())
 }
 
-/// Why a click was refused: what is at the middle of a place, and what holds the
-/// field that is written there, from the inside out. Kinds and places, no names.
+/// Why a click was refused: what is at the middle of a place, and everything
+/// that says to be there, from the inside out. Kinds and places, no names.
 pub fn story(place: Rect) -> String {
     let telling = std::thread::spawn(move || -> Result<String> {
         // SAFETY: as in `read`.
@@ -230,10 +230,6 @@ pub fn story(place: Rect) -> String {
             if let Ok(focused) = uia.GetFocusedElement() {
                 said += &format!("; focus{}", up(focused));
             }
-            let edits = uia.CreatePropertyCondition(
-                UIA_ControlTypePropertyId,
-                &VARIANT::from(UIA_EditControlTypeId.0),
-            )?;
             let window = uia.ElementFromPoint(point)?;
             let mut root = window;
             while let Ok(parent) = walker.GetParentElement(&root)
@@ -241,12 +237,16 @@ pub fn story(place: Rect) -> String {
             {
                 root = parent;
             }
-            let all = root.FindAll(TreeScope_Descendants, &edits)?;
+            let request = uia.CreateCacheRequest()?;
+            request.AddProperty(UIA_BoundingRectanglePropertyId)?;
+            request.SetTreeFilter(&uia.RawViewCondition()?)?;
+            let all = root.FindAllBuildCache(TreeScope_Descendants, &uia.RawViewCondition()?, &request)?;
             for i in 0..all.Length()? {
-                let edit = all.GetElement(i)?;
-                let r = edit.CurrentBoundingRectangle()?;
-                if (r.left, r.top) == (place.left, place.top) {
-                    said += &format!("; field{}", up(edit));
+                let element = all.GetElement(i)?;
+                let r = element.CachedBoundingRectangle()?;
+                let rect = Rect::new(r.left, r.top, r.right, r.bottom);
+                if rect.intersect(&place).area() * 2 >= rect.area().max(place.area()) {
+                    said += &format!("; there{}", up(element));
                 }
             }
             Ok(said)

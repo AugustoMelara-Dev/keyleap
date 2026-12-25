@@ -8,6 +8,7 @@ on:
     paths:
       - ".github/workflows/package.yml"
       - "packaging/**"
+      - "crates/*/src/**"
 
 permissions:
   contents: read
